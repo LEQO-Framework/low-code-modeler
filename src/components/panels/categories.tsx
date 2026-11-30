@@ -185,7 +185,7 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Identity (I)",
           aliases: ["Identity", "Pauli-I", "ID"],
           type: consts.GateNode,
-          icon: ["identity.svg", "PaletteIcon_I_Beginner.svg"],
+          icon: ["identity.svg", "PaletteIcon_I_Beginner.png"],
           description: "Identity gate: leaves the state unchanged.",
           completionGuaranteed: true,
           compactOptions: [true, false],
