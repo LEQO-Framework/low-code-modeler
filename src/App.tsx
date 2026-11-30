@@ -73,6 +73,8 @@ import {
   PluginNode,
 } from "./constants";
 import Joyride from "react-joyride";
+import { TourProvider } from "./components/tours/TourProvider";
+import { TourEnv } from "./components/tours/registry";
 import { ConfigModal } from "./components/modals/configModal";
 import { QunicornModal } from "./components/modals/qunicornModal";
 import { SendRequestModal } from "./components/modals/backendModal";
@@ -1286,7 +1288,50 @@ If none apply, return { "algorithms": [] }.
         "This is the properties panel, where you can configure the properties of blocks or the model.",
       placement: "left",
     },
+    {
+      target: ".toolbar-container",
+      content:
+        "Qonstruct contains several features which can be accessed via the toolbar.",
+    },
   ];
+
+  const tourEnv = useMemo<TourEnv>(() => ({
+    openModal: (id) => {
+      switch (id) {
+        case "templates":          return setIsManageTemplatesOpen(true);
+        // case "domainProfiles":     return openDomainProfileEditor(null, null);
+        // case "history":            return openHistoryModal();   // async fetch, waitFor covers it
+        // case "modelGeneration":    return setIsPromptModalOpen(true);
+        // case "algorithmDetection": return setQuantumAlgorithmModalStep(1);
+        // case "transformation":     return setModalOpen(true);
+      }
+    },
+    closeModal: (id) => { switch (id) {
+        case "templates":          return setIsManageTemplatesOpen(false);
+        // case "domainProfiles":     return openDomainProfileEditor(null, null);
+        // case "history":            return openHistoryModal();   // async fetch, waitFor covers it
+        // case "modelGeneration":    return setIsPromptModalOpen(true);
+        // case "algorithmDetection": return setQuantumAlgorithmModalStep(1);
+        // case "transformation":     return setModalOpen(true);
+      } },
+  }), [/* setters are stable; add openHistoryModal etc. */]);
+
+  const restoreAfterMainTour = () => {
+    setExpanded(false);
+    setSelectedNode(null); // in case the tour ends at step 4 or 5 with a tutorial node selected
+
+    const toolbar = document.querySelector(".toolbar-container");
+    if (toolbar) {
+      (toolbar as HTMLElement).style.overflowX = "auto";
+    }
+
+    if (modeledDiagram) {
+      console.log("Load old diagram.");
+      overwriteFlow(JSON.parse(modeledDiagram));
+      setModeledDiagram(null); // so a later tour can't restore an old snapshot
+    }
+  };
+
 
   const [, setProcessingModalOpen] = useState(false);
 
@@ -5608,90 +5653,8 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
   );
 
   return (
-    <>
-      <Joyride
-        steps={joyrideSteps}
-        run={runTour}
-        continuous
-        showSkipButton
-        showProgress
-        styles={{
-          options: {
-            primaryColor: "#007bff",
-            zIndex: 10000,
-          },
-        }}
-        callback={(data) => {
-          const { index, type } = data;
-          console.log("HELP");
-          console.log(index);
-          console.log(type);
-          if (type === "step:before" && index === 0) {
-            // open both side panels if they're not opened
-
-            setIsPaletteOpen(true);
-            setIsPanelOpen(true);
-
-            let fileContent = reactFlowInstance.toObject();
-            const validMetadata = {
-              ...metadata,
-              containsPlaceholder: containsPlaceholder,
-              id: `flow-${Date.now()}`,
-              timestamp: new Date().toISOString(),
-            };
-
-            console.log(validMetadata);
-            console.log(metadata);
-
-            const flowWithMetadata = {
-              metadata: validMetadata,
-              ...fileContent,
-            };
-            setModeledDiagram(JSON.stringify(flowWithMetadata));
-            //setExpanded(true);
-          }
-          if (type === "step:before" && index === 3) {
-            startTour2();
-            setExpanded(true);
-          }
-          if (type === "step:before" && index === 4) {
-            const id = "086a4f77-2562-44d3-b0df-7cfe83ae369a";
-            const node = nodes.find((n) => n.id === id);
-            setSelectedNode(node);
-            console.log("NODES", nodes);
-            console.log("SELECTED NODE", node);
-          }
-          if (type === "step:before" && index === 5) {
-            setExpanded(false);
-            const id = "e2a719bf-516c-4601-84d1-de643b05ea02";
-            const node = nodes.find((n) => n.id === id);
-            setSelectedNode(node);
-            console.log("NODES", nodes);
-            console.log("SELECTED NODE", node);
-          }
-          if (type === "step:before" && index === 6) {
-            setExpanded(false);
-            setSelectedNode(null);
-          }
-          if (type === "step:after" && index === 7) {
-            startTour3();
-          }
-          if (["finished", "skipped"].includes(data.status)) {
-            setRunTour(false);
-
-            setExpanded(false);
-            const toolbar = document.querySelector(".toolbar-container");
-            if (toolbar) {
-              (toolbar as HTMLElement).style.overflowX = "auto";
-            }
-            if (modeledDiagram) {
-              console.log("Load old diagram.");
-              overwriteFlow(JSON.parse(modeledDiagram));
-            }
-          }
-        }}
-      />
-
+      <TourProvider env={tourEnv} onMainTourEnd={restoreAfterMainTour}>
+      
       <div className="toolbar-container bg-gray-100 w-full">
         <Toolbar
           onSave={handleSaveClick}
@@ -6548,7 +6511,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           </div>
         </div>
       </main>
-    </>
+    </TourProvider>
   );
 }
 
