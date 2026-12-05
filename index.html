@@ -7,6 +7,21 @@
     <title>Low-Code Modeler</title>
     <meta name="description" content="Model quantum algorithms" />
     <meta name="theme-color" content="#ffffff" />
+    <script>
+      // apply the dark mode before the first paint (see src/hooks/useTheme.ts)
+      (function () {
+        try {
+          var stored = localStorage.getItem("qonstruct-theme");
+          var dark = stored
+            ? stored === "dark"
+            : window.matchMedia("(prefers-color-scheme: dark)").matches;
+          if (dark) {
+            document.documentElement.classList.add("dark");
+            document.documentElement.style.colorScheme = "dark";
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,0 +1,225 @@
+/*
+ * Dark mode (class "dark" on <html>, see src/hooks/useTheme.ts).
+ *
+ * The UI uses fixed Tailwind colours (bg-white, text-gray-700, ...) almost everywhere,
+ * so instead of adding dark: variants to hundreds of elements this file maps those
+ * colours for the application chrome: toolbar, palette, side panels, dialogs and the
+ * canvas background.
+ *
+ * Blocks on the canvas (.react-flow__node) keep their light colours on purpose: their
+ * colours encode the kind of block (quantum, classical, control flow), and their
+ * contents are designed for a light background. Every rule below therefore excludes
+ * elements inside a block via :not(.react-flow__node *).
+ */
+
+html.dark {
+  --dm-bg: #0f172a; /* page, canvas */
+  --dm-surface: #111827; /* toolbar, palette, panels */
+  --dm-raised: #1e293b; /* cards, inputs, dialogs */
+  --dm-hover: #334155;
+  --dm-border: #334155;
+  --dm-border-strong: #475569;
+  --dm-text: #e5e7eb;
+  --dm-text-muted: #94a3b8;
+  --dm-text-faint: #64748b;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: var(--dm-bg);
+  color: var(--dm-text);
+}
+
+/* ---- backgrounds ---- */
+html.dark .bg-white:not(.react-flow__node *),
+html.dark .bg-gray-50:not(.react-flow__node *) {
+  background-color: var(--dm-raised);
+}
+
+html.dark .bg-gray-100:not(.react-flow__node *) {
+  background-color: var(--dm-surface);
+}
+
+html.dark .bg-gray-200:not(.react-flow__node *) {
+  background-color: var(--dm-hover);
+}
+
+html.dark .bg-gray-300:not(.react-flow__node *) {
+  background-color: var(--dm-border-strong);
+}
+
+html.dark .hover\:bg-gray-50:hover:not(.react-flow__node *),
+html.dark .hover\:bg-gray-100:hover:not(.react-flow__node *),
+html.dark .hover\:bg-gray-200:hover:not(.react-flow__node *),
+html.dark .hover\:bg-gray-300:hover:not(.react-flow__node *),
+html.dark .hover\:bg-white:hover:not(.react-flow__node *),
+html.dark .hover\:bg-slate-100:hover:not(.react-flow__node *) {
+  background-color: var(--dm-hover);
+}
+
+/* ---- text ---- */
+html.dark .text-black:not(.react-flow__node *),
+html.dark .text-gray-900:not(.react-flow__node *),
+html.dark .text-gray-800:not(.react-flow__node *),
+html.dark .text-gray-700:not(.react-flow__node *) {
+  color: var(--dm-text);
+}
+
+html.dark .text-gray-600:not(.react-flow__node *),
+html.dark .text-gray-500:not(.react-flow__node *),
+html.dark .text-slate-600:not(.react-flow__node *),
+html.dark .text-slate-500:not(.react-flow__node *) {
+  color: var(--dm-text-muted);
+}
+
+html.dark .text-gray-400:not(.react-flow__node *) {
+  color: var(--dm-text-faint);
+}
+
+html.dark .hover\:text-gray-600:hover:not(.react-flow__node *),
+html.dark .hover\:text-gray-700:hover:not(.react-flow__node *),
+html.dark .hover\:text-gray-800:hover:not(.react-flow__node *),
+html.dark .hover\:text-gray-900:hover:not(.react-flow__node *),
+html.dark .hover\:text-black:hover:not(.react-flow__node *) {
+  color: #ffffff;
+}
+
+html.dark .text-blue-700:not(.react-flow__node *) {
+  color: #93c5fd;
+}
+
+/* ---- borders ---- */
+html.dark .border-gray-50:not(.react-flow__node *),
+html.dark .border-gray-100:not(.react-flow__node *),
+html.dark .border-gray-200:not(.react-flow__node *),
+html.dark .border-gray-300:not(.react-flow__node *),
+html.dark .border-slate-300:not(.react-flow__node *) {
+  border-color: var(--dm-border);
+}
+
+html.dark .border-gray-400:not(.react-flow__node *),
+html.dark .border-black:not(.react-flow__node *) {
+  border-color: var(--dm-border-strong);
+}
+
+/* ---- form fields ---- */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(.react-flow__node *),
+html.dark textarea:not(.react-flow__node *),
+html.dark select:not(.react-flow__node *) {
+  background-color: var(--dm-bg);
+  color: var(--dm-text);
+  border-color: var(--dm-border-strong);
+}
+
+html.dark input:not(.react-flow__node *)::placeholder,
+html.dark textarea:not(.react-flow__node *)::placeholder {
+  color: var(--dm-text-faint);
+}
+
+/* ---- dialogs and menus from index.css / globals.css ---- */
+html.dark .modal-main,
+html.dark .context-menu {
+  background: var(--dm-raised);
+  color: var(--dm-text);
+}
+
+html.dark .context-menu button:hover {
+  background: var(--dm-hover);
+}
+
+html.dark .modal-divider {
+  border-top-color: var(--dm-border);
+}
+
+/* ---- palette ---- */
+html.dark .palette-tile {
+  border-color: var(--dm-border);
+}
+
+html.dark .palette-tile:hover {
+  border-color: #60a5fa;
+}
+
+/* the previews are pictures of light blocks: keep them on a light card */
+html.dark .palette-tile-preview {
+  background-color: #f1f5f9;
+  border-radius: 4px;
+}
+
+/* category icons are black line drawings */
+html.dark .palette-category-icon {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* ---- canvas ---- */
+html.dark .react-flow {
+  background-color: var(--dm-bg);
+}
+
+html.dark .react-flow__background circle,
+html.dark .react-flow__background path {
+  fill: #334155;
+  stroke: #334155;
+}
+
+html.dark .react-flow__controls {
+  box-shadow: 0 0 2px 1px rgba(0, 0, 0, 0.5);
+}
+
+html.dark .react-flow__controls-button {
+  background: var(--dm-raised);
+  border-bottom-color: var(--dm-border);
+  color: var(--dm-text);
+  fill: var(--dm-text);
+}
+
+html.dark .react-flow__controls-button:hover {
+  background: var(--dm-hover);
+}
+
+html.dark .react-flow__controls-button svg {
+  fill: var(--dm-text);
+}
+
+html.dark .react-flow__minimap {
+  background-color: var(--dm-raised);
+}
+
+html.dark .react-flow__minimap-mask {
+  fill: rgba(15, 23, 42, 0.65);
+}
+
+html.dark .react-flow__attribution {
+  background: transparent;
+}
+
+html.dark .react-flow__attribution a {
+  color: var(--dm-text-faint);
+}
+
+html.dark .react-flow__selection {
+  background: rgba(96, 165, 250, 0.12);
+  border-color: #60a5fa;
+}
+
+html.dark .react-flow__node.selected,
+html.dark .react-flow__node.selected.selectable:focus,
+html.dark .react-flow__node.selected.selectable:focus-visible {
+  outline-color: #60a5fa;
+}
+
+/* small canvas buttons (lasso, touch multi-select) */
+html.dark {
+  --canvas-button-bg: var(--dm-raised);
+  --canvas-button-fg: var(--dm-text);
+  --canvas-button-border: var(--dm-border-strong);
+}
+
+/* edge labels (e.g. on classical edges) */
+html.dark .react-flow__edge-textbg {
+  fill: var(--dm-raised);
+}
+
+html.dark .react-flow__edge-text {
+  fill: var(--dm-text);
+}
