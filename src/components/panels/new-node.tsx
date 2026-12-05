@@ -930,13 +930,18 @@ export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
   const renderTile = (node: Node) => {
     const src = iconSrc(node);
     const name = nodeName(node);
-    // only symbols share a row; pictures of whole blocks get the full width
-    const large = !!src && !COMPACT_TILE_TYPES.has(node.type);
     // multi-qubit gates (CNOT, SWAP, Toffoli, ...) are tall and narrow pictures: give
     // them a taller preview so they are not shrunk to a sliver
     const aspect = src ? iconAspects[src] : undefined;
+    // only symbols share a row; pictures of whole blocks, and wide pictures such as
+    // the qubit array, get the full width
+    const large =
+      !!src &&
+      (!COMPACT_TILE_TYPES.has(node.type) ||
+        (aspect !== undefined && aspect < 0.6));
+    // large blocks: same width for all, the height follows the picture
     const previewHeight = large
-      ? "h-56"
+      ? ""
       : aspect && aspect > 2.2
         ? "h-64"
         : aspect && aspect > 1.4
@@ -978,7 +983,11 @@ export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
                   [src]: naturalHeight / naturalWidth,
                 }));
               }}
-              className="max-h-full max-w-full object-contain pointer-events-none"
+              className={
+                large
+                  ? "w-full h-auto pointer-events-none"
+                  : "max-h-full max-w-full object-contain pointer-events-none"
+              }
             />
           ) : (
             <span className="text-xs font-semibold text-gray-700">
