@@ -19,6 +19,7 @@ import ReactFlow, {
   applyNodeChanges,
   NodeChange,
   XYPosition,
+  useStoreApi,
 } from "reactflow";
 import "reactflow/dist/style.css";
 import { v4 as uuidv4 } from "uuid";
@@ -41,6 +42,10 @@ import { analyzeComponents } from "./lib/componentAnalyzer";
 import { useShallow } from "zustand/react/shallow";
 import { findNodeDefinition, handleDragOver } from "./lib/utils";
 import useKeyBindings from "./hooks/useKeyBindings";
+import {
+  useCoarsePointer,
+  useLongPressContextMenu,
+} from "./hooks/useTouchSupport";
 import { toSvg } from "html-to-image";
 import {
   captureFlowPreview,
@@ -281,14 +286,36 @@ const getNodeCenter = (node: Node) => {
   };
 };
 
+/**
+ * Extra distance (in flow units) around a dragged node within which it still "hits" an
+ * edge. Without it the node's center had to lie almost exactly on the edge.
+ */
+const EDGE_SPLIT_MARGIN = 28;
+
+/** Maximum distance (in flow units) between a dragged node's center and an edge to split it. */
+const getEdgeSplitTolerance = (node: Node) =>
+  Math.max((node.width ?? 0) / 2, (node.height ?? 0) / 2, 32) +
+  EDGE_SPLIT_MARGIN;
+
+/**
+ * Finds the point of a rendered edge that is closest to `point` (flow coordinates).
+ *
+ * The path is first sampled densely along its whole length and the best sample is then
+ * refined locally. (Sampling only a handful of points first missed the nearest segment of
+ * long step edges, which made edges hard to hit while dragging a node onto them.)
+ *
+ * @param maxScreenDistance optional: edges whose bounding box is farther away than this
+ *   (in screen pixels) are skipped without sampling.
+ */
 const getClosestRenderedEdgePoint = (
   edgeId: string,
   point: { x: number; y: number },
   reactFlowInstance: any,
+  maxScreenDistance?: number,
 ) => {
-  const edgeElement = Array.from(
-    document.querySelectorAll<SVGGElement>(".react-flow__edge"),
-  ).find((element) => element.dataset.testid === `rf__edge-${edgeId}`);
+  const edgeElement = document.querySelector<SVGGElement>(
+    `.react-flow__edge[data-testid="rf__edge-${CSS.escape(edgeId)}"]`,
+  );
   const path = edgeElement?.querySelector<SVGPathElement>(
     ".react-flow__edge-path",
   );
@@ -299,62 +326,69 @@ const getClosestRenderedEdgePoint = (
   if (!matrix) return null;
 
   const pointOnScreen = reactFlowInstance.flowToScreenPosition(point);
+
+  if (maxScreenDistance !== undefined) {
+    const box = path.getBBox();
+    const a = new DOMPoint(box.x, box.y).matrixTransform(matrix);
+    const b = new DOMPoint(box.x + box.width, box.y + box.height).matrixTransform(
+      matrix,
+    );
+    if (
+      pointOnScreen.x < Math.min(a.x, b.x) - maxScreenDistance ||
+      pointOnScreen.x > Math.max(a.x, b.x) + maxScreenDistance ||
+      pointOnScreen.y < Math.min(a.y, b.y) - maxScreenDistance ||
+      pointOnScreen.y > Math.max(a.y, b.y) + maxScreenDistance
+    ) {
+      return null;
+    }
+  }
+
   const totalLength = path.getTotalLength();
+  if (!Number.isFinite(totalLength)) return null;
 
-  let searchStartProgress = 0;
-  let searchEndProgress = 1;
-  let closest: {
-    distance: number;
-    screenPoint: { x: number; y: number };
-    progress: number;
-  } | null = null;
-
-  const refinementSteps = 5;
-  const samplesPerStep = 10;
-  for (let step = 0; step < refinementSteps; step += 1) {
-    const progressStep =
-      (searchEndProgress - searchStartProgress) / samplesPerStep;
-
-    for (let index = 0; index <= samplesPerStep; index += 1) {
-      const pathProgress = searchStartProgress + progressStep * index;
-      const pathPoint = path.getPointAtLength(totalLength * pathProgress);
-
-      const screenPoint = new DOMPoint(
-        pathPoint.x,
-        pathPoint.y,
-      ).matrixTransform(matrix);
-
-      const distance = Math.hypot(
+  const sampleAt = (progress: number) => {
+    const pathPoint = path.getPointAtLength(totalLength * progress);
+    const screenPoint = new DOMPoint(pathPoint.x, pathPoint.y).matrixTransform(
+      matrix,
+    );
+    return {
+      progress,
+      distance: Math.hypot(
         pointOnScreen.x - screenPoint.x,
         pointOnScreen.y - screenPoint.y,
-      );
-
-      if (!closest || distance < closest.distance) {
-        closest = {
-          distance,
-          progress: pathProgress,
-          screenPoint: {
-            x: screenPoint.x,
-            y: screenPoint.y,
-          },
-        };
-      }
-    }
-
-    if (closest) {
-      searchStartProgress = Math.max(0, closest.progress - progressStep);
-      searchEndProgress = Math.min(1, closest.progress + progressStep);
-    }
-  }
-
-  if (!closest) {
-    return null;
-  } else {
-    return {
-      distance: closest.distance,
-      point: reactFlowInstance.screenToFlowPosition(closest.screenPoint),
+      ),
+      screenPoint: { x: screenPoint.x, y: screenPoint.y },
     };
+  };
+
+  // dense pass: one sample about every 8 flow units, so no segment is skipped
+  const coarseSamples = Math.min(
+    500,
+    Math.max(16, Math.ceil(totalLength / 8)),
+  );
+  let closest = sampleAt(0);
+  for (let index = 1; index <= coarseSamples; index += 1) {
+    const candidate = sampleAt(index / coarseSamples);
+    if (candidate.distance < closest.distance) closest = candidate;
   }
+
+  // local refinement around the best sample
+  let window = 1 / coarseSamples;
+  for (let step = 0; step < 4; step += 1) {
+    const start = Math.max(0, closest.progress - window);
+    const end = Math.min(1, closest.progress + window);
+    const samples = 8;
+    for (let index = 0; index <= samples; index += 1) {
+      const candidate = sampleAt(start + ((end - start) * index) / samples);
+      if (candidate.distance < closest.distance) closest = candidate;
+    }
+    window /= 4;
+  }
+
+  return {
+    distance: closest.distance,
+    point: reactFlowInstance.screenToFlowPosition(closest.screenPoint),
+  };
 };
 
 function App() {
@@ -554,6 +588,19 @@ function App() {
     };
   };
 
+  /**
+   * Like toContextMenuPosition, for drag events: when a block is dragged with a finger,
+   * React Flow passes a TouchEvent, which has no clientX/clientY of its own. Returns no
+   * position (keeps the current one) if the event has no coordinates.
+   */
+  const toContextMenuPositionFromEvent = (event: any) => {
+    const touch = event?.changedTouches?.[0] ?? event?.touches?.[0];
+    const clientX = touch?.clientX ?? event?.clientX;
+    const clientY = touch?.clientY ?? event?.clientY;
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return {};
+    return toContextMenuPosition(clientX, clientY);
+  };
+
   const onNodeContextMenu = useCallback(
     (event: React.MouseEvent, node: Node) => {
       event.preventDefault();
@@ -681,6 +728,17 @@ function App() {
   const [isPatternImplementationOpen, setIsPatternImplementationOpen] =
     useState(false);
   const [lassoMode, setLassoMode] = useState(false);
+
+  // ---- touch support
+  const isCoarsePointer = useCoarsePointer();
+  // touch has no Shift key: this toggle makes every tap add to / remove from the selection
+  const [touchMultiSelect, setTouchMultiSelect] = useState(false);
+  const reactFlowStoreApi = useStoreApi();
+  useEffect(() => {
+    reactFlowStoreApi.setState({ multiSelectionActive: touchMultiSelect });
+  }, [touchMultiSelect, reactFlowStoreApi]);
+  // holding a finger on a block or the canvas opens the context menu
+  useLongPressContextMenu(reactFlowWrapper);
 
   const [mathMode, setMathMode] = useState(false);
   const [qasmEditorMode, setQasmEditorMode] = useState(false);
@@ -2753,6 +2811,7 @@ If none apply, return { "algorithms": [] }.
       currentNodes.map((current) => [current.id, current]),
     );
     const draggedCenter = getNodeCenter(draggedNode);
+    const tolerance = getEdgeSplitTolerance(draggedNode);
     const closest = currentEdges
       .filter(
         (edge) =>
@@ -2766,6 +2825,7 @@ If none apply, return { "algorithms": [] }.
           edge.id,
           draggedCenter,
           reactFlowInstance,
+          tolerance * reactFlowInstance.getZoom(),
         );
         if (!renderedPoint) return null;
         return {
@@ -2782,11 +2842,6 @@ If none apply, return { "algorithms": [] }.
           !best || candidate.distance < best.distance ? candidate : best,
         undefined,
       );
-    const tolerance = Math.max(
-      (draggedNode.width ?? 0) / 2,
-      (draggedNode.height ?? 0) / 2,
-      32,
-    );
     if (!closest || closest.distance > tolerance) return;
 
     const closestEdge = closest.edge;
@@ -3137,7 +3192,7 @@ If none apply, return { "algorithms": [] }.
         console.log("moving context menu for node", node.id);
         setContextMenu((prev) => ({
           ...prev,
-          ...toContextMenuPosition(evt.clientX, evt.clientY),
+          ...toContextMenuPositionFromEvent(evt),
         }));
       }
     },
@@ -3515,6 +3570,40 @@ If none apply, return { "algorithms": [] }.
       collaborationModeOn,
       cursors,
     ],
+  );
+
+  /**
+   * Adds a palette block from its drag data, as if it had been dropped at `point`
+   * (screen coordinates) or, without a point, in the middle of the visible canvas.
+   * Used for touch (where HTML5 drag and drop does not exist), tap, double-click and
+   * Enter in the palette search. Returns false when the point is outside the canvas.
+   */
+  const placeFromPalette = useCallback(
+    (data: Record<string, string>, point?: { x: number; y: number }) => {
+      const bounds = reactFlowWrapper.current?.getBoundingClientRect();
+      if (!bounds || !reactFlowInstance) return false;
+      if (
+        point &&
+        (point.x < bounds.left ||
+          point.x > bounds.right ||
+          point.y < bounds.top ||
+          point.y > bounds.bottom)
+      ) {
+        return false;
+      }
+      const target = point ?? {
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2,
+      };
+      onDrop({
+        preventDefault: () => {},
+        clientX: target.x,
+        clientY: target.y,
+        dataTransfer: { getData: (key: string) => data[key] ?? "" },
+      });
+      return true;
+    },
+    [onDrop, reactFlowInstance],
   );
 
   const onNodesDelete = useCallback(
@@ -4678,6 +4767,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
 
         if (draggedNode) {
           const draggedCenter = getNodeCenter(draggedNode);
+          const tolerance = getEdgeSplitTolerance(draggedNode);
           const closest = currentEdges
             .filter(
               (edge) =>
@@ -4693,6 +4783,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                 edge.id,
                 draggedCenter,
                 reactFlowInstance,
+                tolerance * reactFlowInstance.getZoom(),
               );
               if (!renderedPoint) return null;
 
@@ -4711,11 +4802,6 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                 !best || candidate.distance < best.distance ? candidate : best,
               undefined,
             );
-          const tolerance = Math.max(
-            (draggedNode.width ?? 0) / 2,
-            (draggedNode.height ?? 0) / 2,
-            32,
-          );
           const closestEdge = closest?.edge;
           const sourceAndTargetDomain = getHandleDomain(
             closestEdge?.sourceHandle ?? "",
@@ -4901,7 +4987,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         console.log("drag contextmenu to nodeid: ", node.id);
         setContextMenu((prev) => ({
           ...prev,
-          ...toContextMenuPosition(event.clientX, event.clientY),
+          ...toContextMenuPositionFromEvent(event),
         }));
       } else {
         setContextMenu((prev) => ({ ...prev, visible: false }));
@@ -6006,7 +6092,12 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           <div
             className={`transition-all duration-300 ${isPaletteOpen ? "w-[300px] lg:w-[350px]" : "w-0 overflow-hidden"}`}
           >
-            {isPaletteOpen && <Palette onAddNode={addNodeToCanvas} />}
+            {isPaletteOpen && (
+              <Palette
+                onAddNode={addNodeToCanvas}
+                onPlaceNode={placeFromPalette}
+              />
+            )}
           </div>
 
           {/* Button zum Einklappen  */}
@@ -6022,8 +6113,14 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         </div>
 
         <div
-          className="relative h-[calc(100vh_-_60px)] flex-grow"
+          className={`relative h-[calc(100vh_-_60px)] flex-grow${isCoarsePointer ? " touch-canvas" : ""}`}
           ref={reactFlowWrapper}
+          onPointerDownCapture={() => {
+            // pressing and releasing Shift resets React Flow's flag; keep the toggle on
+            if (touchMultiSelect) {
+              reactFlowStoreApi.setState({ multiSelectionActive: true });
+            }
+          }}
         >
           <EdgeHighlightProvider
             highlightedEdgeId={highlightedEdgeId}
@@ -6038,7 +6135,8 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
               panOnDrag={!lassoMode} // ← Panning deaktivieren wenn Lasso aktiv
               selectionMode={SelectionMode.Partial} // ← Nodes die teilweise im Lasso sind auch
               deleteKeyCode={["Backspace", "Delete"]}
-              multiSelectionKeyCode="Shift"
+              // Shift as before; Ctrl/Cmd as in most editors
+              multiSelectionKeyCode={["Shift", "Control", "Meta"]}
               selectionKeyCode="Shift"
               onSelectionEnd={onSelectionEnd}
               onSelectionChange={onSelectionChange}
@@ -6060,6 +6158,8 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
               onEdgesDelete={onEdgesDelete} // TODO: weglassen oder onEdgesDeleteSync erstellen?
               onConnect={collaborationModeOn ? onConnectSync : onConnect} // TODO: onConnect if no collab mode
               onConnectEnd={onConnectEnd}
+              // a connection snaps to a handle within this distance (default 20px)
+              connectionRadius={isCoarsePointer ? 48 : 36}
               // Canvas
               onPaneClick={onPaneClick}
               onDrop={onDrop}
@@ -6108,12 +6208,62 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
               {/* Controls */}
               <Controls />
 
+              {/* Touch: multi-select toggle (replaces Shift+click) */}
+              {isCoarsePointer && (
+                <button
+                  type="button"
+                  className="touch-multiselect-button"
+                  onClick={() => setTouchMultiSelect((on) => !on)}
+                  aria-pressed={touchMultiSelect}
+                  title={
+                    touchMultiSelect
+                      ? "Multi-select on: taps add blocks to the selection"
+                      : "Multi-select: tap several blocks to select them"
+                  }
+                  style={{
+                    position: "absolute",
+                    bottom: "194px",
+                    left: "14px",
+                    zIndex: 10,
+                    width: "28px",
+                    height: "28px",
+                    background: touchMultiSelect
+                      ? "#6366f1"
+                      : "var(--canvas-button-bg, white)",
+                    color: touchMultiSelect
+                      ? "white"
+                      : "var(--canvas-button-fg, #374151)",
+                    border: "1px solid var(--canvas-button-border, #e2e8f0)",
+                    borderRadius: "4px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    boxShadow: "0 1px 4px rgba(0,0,0,0.15)",
+                  }}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    aria-hidden
+                  >
+                    <rect x="1.5" y="1.5" width="8" height="8" rx="1" />
+                    <rect x="6.5" y="6.5" width="8" height="8" rx="1" />
+                  </svg>
+                </button>
+              )}
+
               {/* Lasso Button – separat positioniert über den Controls */}
               <div
                 className="lasso-button"
                 style={{
                   position: "absolute",
-                  bottom: "130px", // anbinden an Controls nicht möglich, daher Position separat festlegen
+                  // anbinden an Controls nicht möglich, daher Position separat festlegen
+                  // (touch: the control buttons are larger, see canvas-interaction.css)
+                  bottom: isCoarsePointer ? "158px" : "130px",
                   left: "14px",
                   zIndex: 10,
                 }}
@@ -6135,8 +6285,10 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                   style={{
                     width: "28px",
                     height: "24px",
-                    background: lassoMode ? "#6366f1" : "white",
-                    border: "1px solid #e2e8f0",
+                    background: lassoMode
+                      ? "#6366f1"
+                      : "var(--canvas-button-bg, white)",
+                    border: "1px solid var(--canvas-button-border, #e2e8f0)",
                     borderRadius: "4px",
                     display: "flex",
                     alignItems: "center",
@@ -6144,7 +6296,9 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                     cursor: "pointer",
                     fontSize: "14px",
                     boxShadow: "0 1px 4px rgba(0,0,0,0.15)",
-                    color: lassoMode ? "white" : "#374151",
+                    color: lassoMode
+                      ? "white"
+                      : "var(--canvas-button-fg, #374151)",
                   }}
                 >
                   <svg
