@@ -3,6 +3,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./styles/globals.css";
+import "./styles/canvas-interaction.css";
+import "./styles/dark.css";
 import { registerSW } from "virtual:pwa-register";
 import { ReactFlowProvider } from "reactflow";
 

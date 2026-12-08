@@ -21,6 +21,11 @@ export const shortcuts: ShortcutCategory[] = [
         description: "Select multiple nodes",
       },
       {
+        id: "multi-select-ctrl",
+        keys: "Ctrl + Click",
+        description: "Select multiple nodes (Cmd + Click on macOS)",
+      },
+      {
         id: "select-all",
         keys: "Ctrl + A",
         description: "Select all nodes",
@@ -76,7 +81,18 @@ export const shortcuts: ShortcutCategory[] = [
       {
         id: "enter",
         keys: "Enter",
-        description: "Add top search result to canvas",
+        description:
+          "Add the top palette search result, or the focused palette block, to the canvas",
+      },
+      {
+        id: "palette-double-click",
+        keys: "Double-click",
+        description: "Add a palette block to the middle of the canvas",
+      },
+      {
+        id: "clear-search",
+        keys: "Esc",
+        description: "Clear the palette search",
       },
     ],
   },

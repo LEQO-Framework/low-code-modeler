@@ -38,6 +38,9 @@ It provides a visual modeling interface that allows users to create quantum appl
 - **JSON and diagram import/export**  
   Import and export models using supported JSON and diagram formats.
 
+- **Dark mode and touch support**  
+  Switch between light and dark mode in the toolbar. On touch devices, tap or drag palette blocks onto the canvas, long-press for the context menu, and use the multi-select button on the canvas instead of Shift + Click.
+
 ## Requirements
 
 Before running Qonstruct locally, make sure the following software is installed:

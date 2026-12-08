@@ -1,0 +1,69 @@
+/*
+ * Canvas interaction: selection highlight, hit areas and touch.
+ */
+
+/* ===== Selection =====
+ * The blocks only changed their 1px border colour when selected, which was hard to see
+ * (especially with several blocks selected via Shift+click). A ring around the whole
+ * block makes every selected block obvious. */
+.react-flow__node.selected,
+.react-flow__node.selected.selectable:focus,
+.react-flow__node.selected.selectable:focus-visible {
+  /* React Flow removes the outline of the focused (last clicked) block */
+  outline: 3px solid #3b82f6;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* ===== Larger hit areas (invisible, the look does not change) ===== */
+
+/* connection handles are only 10–15px; give them an invisible margin to grab */
+.react-flow__handle::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+}
+
+/* ===== Touch (class set on the canvas wrapper when the device has a touch screen) ===== */
+
+.touch-canvas .react-flow__handle::after {
+  inset: -14px;
+}
+
+.touch-canvas .edge-bend-handle {
+  width: 26px !important;
+  height: 26px !important;
+}
+
+.touch-canvas .react-flow__controls-button {
+  width: 32px;
+  height: 32px;
+}
+
+/* no text selection / iOS callout on a long press (it opens the context menu instead) */
+.touch-canvas .react-flow__pane,
+.touch-canvas .react-flow__node {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.touch-canvas .react-flow__node input,
+.touch-canvas .react-flow__node textarea,
+.touch-canvas .react-flow__node [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* palette blocks: vertical swipes scroll the palette, sideways drags pick up the block */
+.palette-tile {
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+}
+
+@media (any-pointer: coarse) {
+  .palette-tile {
+    min-height: 44px;
+  }
+}

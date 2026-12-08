@@ -122,16 +122,19 @@ export default function BendableStepEdge({
         style={{ stroke: color }}
         markerEnd={highlightedMarkerEnd}
         path={d}
+        // invisible hit area around the line, so it is easier to click or tap
+        interactionWidth={28}
       />
       {(selected || dragBend) && (
         <EdgeLabelRenderer>
           <div
-            className="nodrag nopan"
+            className="nodrag nopan edge-bend-handle"
             style={{
               position: "absolute",
               transform: `translate(-50%, -50%) translate(${centerX}px, ${centerY}px)`,
               width: 14,
               height: 14,
+              touchAction: "none",
               borderRadius: "50%",
               background: "#fff",
               border: `2px solid ${color}`,
