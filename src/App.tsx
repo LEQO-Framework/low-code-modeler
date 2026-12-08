@@ -39,6 +39,7 @@ import { nodesConfig, tutorial } from "./config/site";
 import { appendHistory, useStore } from "./config/store";
 import { expandsWithoutQasm, openBlock } from "./lib/circuitLevel";
 import { analyzeComponents } from "./lib/componentAnalyzer";
+import { buildTemplateInsertion } from "./lib/templateInsert";
 import { useShallow } from "zustand/react/shallow";
 import { findNodeDefinition, handleDragOver } from "./lib/utils";
 import useKeyBindings from "./hooks/useKeyBindings";
@@ -1584,8 +1585,24 @@ If none apply, return { "algorithms": [] }.
             const children = allNodes.filter(
               (n) => n.parentNode === groupId && n.type !== "groupNode",
             );
-            // check whether the handle ID contains a child node ID
-            const match = children.find((n) => handleId.includes(n.id));
+            // the handle ID ends with the ID of the node it belongs to, which can also
+            // sit in a nested group
+            const isInside = (n: Node) => {
+              let parentId = n.parentNode;
+              while (parentId) {
+                if (parentId === groupId) return true;
+                parentId = allNodes.find((p) => p.id === parentId)?.parentNode;
+              }
+              return false;
+            };
+            const match = allNodes
+              .filter(
+                (n) =>
+                  n.type !== "groupNode" &&
+                  handleId.endsWith(n.id) &&
+                  isInside(n),
+              )
+              .toSorted((a, b) => b.id.length - a.id.length)[0];
             if (match) return match;
             // fallback: for a group handle (groupInput/groupOutput),
             // take the first or last child node
@@ -3635,35 +3652,55 @@ If none apply, return { "algorithms": [] }.
 
       const label = event.dataTransfer.getData("application/reactflow/label");
 
-      if (label == qaoa) {
-        loadFlow(qaoa_algorithm);
-        return;
-      } else if (label == swap_test) {
-        loadFlow(swap_test_algorithm);
-        return;
-      } else if (label == hadamard_test_imaginary_part) {
-        loadFlow(hadamard_test_imaginary_part_algorithm);
-        return;
-      } else if (label == hadamard_test_real_part) {
-        loadFlow(hadamard_test_real_part_algorithm);
-        return;
-      } else if (label == grover) {
-        loadFlow(grover_algorithm);
-        return;
-      } else if (label == quantum_k_means) {
-        loadFlow(quantum_k_means_algorithm);
-        return;
-      } else if (label.startsWith(custom_template)) {
-        const userTemplateFlowData = JSON.parse(
-          event.dataTransfer.getData("application/reactflow/templateFlowData"),
+      // Templates are added to the current model inside a collapsible group
+      // instead of replacing the whole model.
+      const builtInTemplates: Record<string, any> = {
+        [qaoa]: qaoa_algorithm,
+        [swap_test]: swap_test_algorithm,
+        [hadamard_test_imaginary_part]: hadamard_test_imaginary_part_algorithm,
+        [hadamard_test_real_part]: hadamard_test_real_part_algorithm,
+        [grover]: grover_algorithm,
+        [quantum_k_means]: quantum_k_means_algorithm,
+      };
+      let templateFlow = builtInTemplates[label];
+      if (!templateFlow && label.startsWith(custom_template)) {
+        const raw = event.dataTransfer.getData(
+          "application/reactflow/templateFlowData",
         );
-
-        if (userTemplateFlowData) {
-          loadFlow(userTemplateFlowData);
-        } else {
+        templateFlow = raw ? JSON.parse(raw) : null;
+        if (!templateFlow) {
           console.error(`User Template ${label} not found.`);
+          return;
         }
-
+      }
+      if (templateFlow) {
+        if (!reactFlowInstance || !reactFlowWrapper?.current) return;
+        const bounds = reactFlowWrapper.current.getBoundingClientRect();
+        const dropPosition = reactFlowInstance.project({
+          x: event.clientX - bounds.left,
+          y: event.clientY - bounds.top,
+        });
+        const groupLabel = label.startsWith(custom_template)
+          ? (templateFlow.metadata?.[0]?.name ??
+            templateFlow.metadata?.name ??
+            label)
+          : label;
+        const inserted = buildTemplateInsertion(
+          templateFlow,
+          dropPosition,
+          groupLabel,
+        );
+        if (inserted.nodes.length === 0) return;
+        const withTypes = inserted.nodes.map((n) => withPortTypes(n));
+        reactFlowInstance.setNodes((nds) => [
+          ...nds.map((n) => (n.selected ? { ...n, selected: false } : n)),
+          ...withTypes,
+        ]);
+        reactFlowInstance.setEdges((eds) => [...eds, ...inserted.edges]);
+        if (collaborationModeOn) {
+          withTypes.forEach((n) => nodesMap.set(n.id, n));
+          inserted.edges.forEach((e) => edgesMap.set(e.id, e));
+        }
         return;
       }
 
