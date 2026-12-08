@@ -985,6 +985,10 @@ const getInputOutputExplanations = (
     return {};
   }
 
+  if (selectedNode.type === "groupNode") {
+    return getGroupInputOutputExplanations(selectedNode);
+  }
+
   const label = selectedNode.data?.label;
 
   // Quantum register / qubit array nodes: output only.
@@ -1096,7 +1100,9 @@ const PropertyInputOutput: React.FC<PropertyInputOutputProps> = ({
         <div>
           <div className="font-semibold text-sm text-gray-700">Input</div>
 
-          <div className="text-sm text-gray-600 mt-1">{input}</div>
+          <div className="text-sm text-gray-600 mt-1 whitespace-pre-line">
+            {input}
+          </div>
         </div>
       )}
 
@@ -1104,7 +1110,9 @@ const PropertyInputOutput: React.FC<PropertyInputOutputProps> = ({
         <div>
           <div className="font-semibold text-sm text-gray-700">Output</div>
 
-          <div className="text-sm text-gray-600 mt-1">{output}</div>
+          <div className="text-sm text-gray-600 mt-1 whitespace-pre-line">
+            {output}
+          </div>
         </div>
       )}
     </div>
@@ -1239,9 +1247,56 @@ const isCustomExplanationNode = (node: Node | null): boolean =>
   node?.type === AlgorithmNode ||
   node?.type === ClassicalAlgorithmNode;
 
+const GROUP_EXPLANATION =
+  "A group bundles several nodes into one block that can be moved, locked and collapsed as a whole. " +
+  "Its ports are the ports of the nodes inside it, each named after the node and port it stands for. " +
+  "A group port and the port of the inner node are the same port, so only one of them can be connected.";
+
+/** Explanation of a group: the description of its template, if it was made from one. */
+const getGroupExplanation = (group: Node): string =>
+  group.data?.description
+    ? `${group.data.description}\n\n${GROUP_EXPLANATION}`
+    : GROUP_EXPLANATION;
+
+type GroupPortData =
+  | string
+  | { id: string; label?: string; description?: string };
+
+/** Inputs and outputs of a group: its fixed template ports, or its free inner ports. */
+const getGroupInputOutputExplanations = (
+  group: Node,
+): NodeInputOutputExplanation => {
+  const ports = group.data?.templatePorts as
+    | { inputs: GroupPortData[]; outputs: GroupPortData[] }
+    | undefined;
+  if (!ports) {
+    return {
+      input:
+        "The inputs of the nodes inside the group that are not connected inside it.",
+      output:
+        "The outputs of the nodes inside the group that are not connected inside it.",
+    };
+  }
+  const describe = (list: GroupPortData[]) =>
+    list.length === 0
+      ? "None."
+      : list
+          .map((port) =>
+            typeof port === "string"
+              ? "• " + port
+              : `• ${port.label ?? port.id}${port.description ? ": " + port.description : ""}`,
+          )
+          .join("\n");
+  return { input: describe(ports.inputs), output: describe(ports.outputs) };
+};
+
 const getNodeExplanation = (selectedNode: Node | null) => {
   if (!selectedNode) {
     return "";
+  }
+
+  if (selectedNode.type === "groupNode") {
+    return getGroupExplanation(selectedNode);
   }
 
   if (selectedNode.type === GateNode) {
@@ -1713,7 +1768,7 @@ export const TextPanel = () => {
                       </div>
                     </>
                   ) : (
-                    <div className="mt-1 min-h-28 border border-gray-300 rounded-md sm:text-sm p-2 bg-gray-50 text-gray-700">
+                    <div className="mt-1 min-h-28 border border-gray-300 rounded-md sm:text-sm p-2 bg-gray-50 text-gray-700 whitespace-pre-line">
                       {getNodeExplanation(selectedNode)}
                     </div>
                   )}

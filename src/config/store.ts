@@ -1040,6 +1040,47 @@ export const useStore = create<RFState>()(
           return false;
         }
 
+        // A port of a group is the port of a node inside it (handle ids end with the id
+        // of their node), so the group port and the inner port are one port: if it is
+        // already connected through the other one, it cannot be used again.
+        const isGroup = (nodeId: string | null | undefined) =>
+          currentNodes.find((n) => n.id === nodeId)?.type === "groupNode";
+        const usedThroughOther = (
+          handleId: string | null | undefined,
+          nodeId: string | null,
+          end: "source" | "target",
+        ) =>
+          !!handleId &&
+          currentEdges.some((e) => {
+            const otherNode = end === "source" ? e.source : e.target;
+            const otherHandle = end === "source" ? e.sourceHandle : e.targetHandle;
+            return (
+              otherHandle === handleId &&
+              otherNode !== nodeId &&
+              (isGroup(otherNode) || isGroup(nodeId))
+            );
+          });
+        const throughGroup = (nodeId: string | null) =>
+          isGroup(nodeId)
+            ? "on the node inside the group"
+            : "through its group port";
+        if (
+          usedThroughOther(connection.sourceHandle, connection.source, "source")
+        ) {
+          setTypeError(
+            `This output is already connected ${throughGroup(connection.source)}. A group port and the port of the node inside the group are the same port, so only one of them can be used.`,
+          );
+          return false;
+        }
+        if (
+          usedThroughOther(connection.targetHandle, connection.target, "target")
+        ) {
+          setTypeError(
+            `This input is already connected ${throughGroup(connection.target)}. A group port and the port of the node inside the group are the same port, so only one of them can be used.`,
+          );
+          return false;
+        }
+
         for (let node of currentNodes) {
           if (node.id === connection.source) {
             nodeDataSource = node;

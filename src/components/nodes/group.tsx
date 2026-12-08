@@ -3,7 +3,14 @@
  * Platzierung: src/components/nodes/group.tsx
  */
 
-import { memo, useState, useCallback, useEffect } from "react";
+import {
+  Fragment,
+  memo,
+  useState,
+  useCallback,
+  useEffect,
+  useMemo,
+} from "react";
 import {
   NodeResizer,
   Handle,
@@ -11,6 +18,10 @@ import {
   Node,
   Edge,
   useReactFlow,
+  useUpdateNodeInternals,
+  useStore as useFlowStore,
+  internalsSymbol,
+  ReactFlowState,
 } from "reactflow";
 import { appendHistory, useStore } from "@/config/store";
 import {
@@ -99,187 +110,207 @@ interface ProxyHandle {
   color: string;
   index: number;
   total: number;
+  /** short name: the node the port belongs to and, if it has several, which port */
+  label: string;
+  /** explanation shown on hover */
+  description: string;
+  /** the inner port is already connected directly, so the group port is not free */
+  taken: boolean;
+}
+
+/** The node a handle belongs to: handle ids end with the id of their node. */
+function findHandleOwner(handleId: string, nodes: Node[]): Node | undefined {
+  return nodes
+    .filter((n) => n.type !== "groupNode" && handleId.endsWith(n.id))
+    .sort((a, b) => b.id.length - a.id.length)[0];
+}
+
+/** Names a port after the node it reflects, e.g. "Measurement · result". */
+function describePort(
+  handleId: string,
+  type: "source" | "target",
+  nodes: Node[],
+): { label: string; description: string } {
+  const owner = findHandleOwner(handleId, nodes);
+  const kind = handleId.toLowerCase().includes("classical")
+    ? "classical"
+    : handleId.toLowerCase().includes("ancilla")
+      ? "ancilla"
+      : "quantum";
+  const direction = type === "source" ? "output" : "input";
+  if (!owner) {
+    return {
+      label: `${kind} ${direction}`,
+      description: `${kind[0].toUpperCase()}${kind.slice(1)} ${direction} of this group.`,
+    };
+  }
+  const nodeLabel: string = owner.data?.label || owner.type || "Node";
+  const index = Number(
+    handleId.slice(0, -owner.id.length).match(/(\d+)$/)?.[1] ?? 0,
+  );
+
+  let role: string | undefined;
+  if (owner.type === "measurementNode" && type === "source")
+    role = index === 0 ? "result" : "qubits";
+  else if (owner.data?.label === "CNOT") role = ["control", "target"][index];
+  else if (owner.data?.label === "Toffoli")
+    role = ["control 1", "control 2", "target"][index];
+  else if (type === "source" && owner.data?.outputs?.[index]?.identifier)
+    role = owner.data.outputs[index].identifier;
+
+  const label = role ? `${nodeLabel} · ${role}` : nodeLabel;
+  const description =
+    `${kind[0].toUpperCase()}${kind.slice(1)} ${direction} of “${nodeLabel}”` +
+    `${role ? ` (${role})` : ""} inside this group. ` +
+    `It is the same port as on that node, so only one of the two can be connected.`;
+  return { label, description };
+}
+/** A handle of a child node as React Flow measured it on the canvas. */
+interface ChildHandle {
+  nodeId: string;
+  id: string;
+  type: "source" | "target";
+  /** center of the handle, relative to the group */
+  x: number;
+  y: number;
 }
 
 /**
- * Computes the proxy handles of a group from the edges:
- * - output: sourceHandle of a child node that is NOT connected internally
- * - input: targetHandle of a child node that is NOT connected internally
- * The handles are derived from the edges directly, so data.inputs is not needed.
+ * Reads the handles of a group's direct children from React Flow's measured handle
+ * bounds, so the proxy handles use the real handle ids of every node type (also the
+ * ones built by OutputPort, e.g. "classicalHandlemeasurementNodeOutput0<id>"). The
+ * bounds are kept while a node is hidden, so this also works for a collapsed group.
+ * Encoded as strings so that the store selector can compare them shallowly.
+ */
+const childHandlesSelector =
+  (groupId: string) =>
+  (s: ReactFlowState): string[] => {
+    const result: string[] = [];
+    s.nodeInternals.forEach((n) => {
+      if (n.parentNode !== groupId) return;
+      const bounds = (n as any)[internalsSymbol]?.handleBounds;
+      for (const type of ["source", "target"] as const) {
+        for (const h of bounds?.[type] ?? []) {
+          if (!h.id) continue;
+          // the fallback handles of a nested group are not real ports
+          if (h.id.startsWith("groupInput") || h.id.startsWith("groupOutput"))
+            continue;
+          result.push(
+            `${type}\u0000${Math.round(n.position.y + h.y + (h.height ?? 0) / 2)}\u0000${n.id}\u0000${h.id}\u0000${Math.round(n.position.x + h.x + (h.width ?? 0) / 2)}`,
+          );
+        }
+      }
+    });
+    return result;
+  };
+
+const parseChildHandles = (encoded: string[]): ChildHandle[] =>
+  encoded.map((s) => {
+    const [type, y, nodeId, id, x] = s.split("\u0000");
+    return {
+      type: type as "source" | "target",
+      x: Number(x),
+      y: Number(y),
+      nodeId,
+      id,
+    };
+  });
+
+/**
+ * Computes the proxy handles of a group: every handle of a child node that is not
+ * connected to another child of the same group. A group port and the inner port it
+ * reflects are one port, so a port whose inner handle is connected directly to a node
+ * outside the group is shown as taken.
  */
 function getProxyHandles(
-  childNodes: Node[],
+  childHandles: ChildHandle[],
   edges: Edge[],
+  nodes: Node[],
 ): { inputs: ProxyHandle[]; outputs: ProxyHandle[]; hasInputs: boolean } {
-  const childIds = new Set(childNodes.map((n) => n.id));
-
-  // internal edges (both ends are child nodes)
+  const childIds = new Set(childHandles.map((h) => h.nodeId));
+  const key = (nodeId: string, handleId?: string | null) =>
+    `${nodeId}\u0000${handleId}`;
   const internalEdges = edges.filter(
     (e) => childIds.has(e.source) && childIds.has(e.target),
   );
-
-  // handle IDs from internal edges, used as a prefix set for comparison
-  const internalSourceHandles = internalEdges
-    .map((e) => e.sourceHandle)
-    .filter(Boolean) as string[];
-  const internalTargetHandles = internalEdges
-    .map((e) => e.targetHandle)
-    .filter(Boolean) as string[];
-
-  // external edges
-  const externalEdges = edges.filter(
-    (e) =>
-      (childIds.has(e.source) && !childIds.has(e.target)) ||
-      (!childIds.has(e.source) && childIds.has(e.target)),
+  const internalSources = new Set(
+    internalEdges.map((e) => key(e.source, e.sourceHandle)),
   );
-  const externalSourceHandles = externalEdges
-    .map((e) => e.sourceHandle)
-    .filter(Boolean) as string[];
-  const externalTargetHandles = externalEdges
-    .map((e) => e.targetHandle)
-    .filter(Boolean) as string[];
+  const internalTargets = new Set(
+    internalEdges.map((e) => key(e.target, e.targetHandle)),
+  );
+  const directSources = new Set(
+    edges
+      .filter((e) => childIds.has(e.source))
+      .map((e) => key(e.source, e.sourceHandle)),
+  );
+  const directTargets = new Set(
+    edges
+      .filter((e) => childIds.has(e.target))
+      .map((e) => key(e.target, e.targetHandle)),
+  );
 
-  // Checks whether a handle ID matches one of the stored handles,
-  // supporting both exact and prefix-based matches.
-  const isHandleUsed = (handleId: string, usedHandles: string[]): boolean => {
-    return usedHandles.some(
-      (h) => h === handleId || h.startsWith(handleId) || handleId.startsWith(h),
-    );
-  };
+  const free = (
+    type: "source" | "target",
+    internal: Set<string>,
+    direct: Set<string>,
+  ) =>
+    childHandles
+      .filter((h) => h.type === type && !internal.has(key(h.nodeId, h.id)))
+      .sort((a, b) => a.y - b.y)
+      .map(
+        (h, index, all): ProxyHandle => ({
+          id: h.id,
+          type,
+          color: getHandleColor(h.id),
+          index,
+          total: all.length,
+          ...describePort(h.id, type, nodes),
+          taken: direct.has(key(h.nodeId, h.id)),
+        }),
+      );
 
-  const inputs: ProxyHandle[] = [];
-  const outputs: ProxyHandle[] = [];
+  const inputs = free("target", internalTargets, directTargets);
+  const outputs = free("source", internalSources, directSources);
+  return { inputs, outputs, hasInputs: inputs.length > 0 };
+}
 
-  childNodes.forEach((child) => {
-    const nodeType = child.type ?? "";
+/** A port of a template group as stored in its data (see templateInsert.ts). */
+type TemplatePortData =
+  | string
+  | { id: string; label?: string; description?: string };
 
-    // Number of qubit wires of this node. For most node types this is exactly 1, but a
-    // gateNode can have several wires (CNOT = 2, Toffoli = 3). The real handle IDs carry
-    // the wire index right before the node ID (e.g. "quantumHandleGateOutput0<id>",
-    // "...Output1<id>", "...Output2<id>"; see the lines in store.ts using
-    // sourceHandle.includes("Output1") / .endsWith("Output2")). Previously only index 0
-    // was generated here, so the second and third wire of a CNOT/Toffoli gate could never
-    // show up as a proxy handle of the group.
-    //
-    // IMPORTANT: the wire count is deliberately derived from data.label and NOT from
-    // data.identifiers.length. The latter is correct at node creation time (see addNode in
-    // store.ts: CNOT gets 2 entries, Toffoli 3), but the onConnect logic in store.ts
-    // overwrites it on EVERY incoming edge via `targetData["identifiers"] =
-    // sourceIdentifier`, i.e. with the identifiers of the connected source node. A single
-    // qubit node attached to a CNOT only has 1 identifier, which makes
-    // CNOT.data.identifiers fall back to length 1 after connecting. data.label is not
-    // affected by this and is therefore the stable signal.
-    const wireCount =
-      child.data?.label === "Toffoli"
-        ? 3
-        : child.data?.label === "CNOT"
-          ? 2
-          : 1;
-    const outputWireCount = nodeType === "gateNode" ? wireCount : 1;
-    const inputWireCount = nodeType === "gateNode" ? wireCount : 1;
-
-    // build the output handle prefix from the known pattern (without wire index and ID)
-    let outputPrefix: string | null = null;
-    if (nodeType === "gateNode") outputPrefix = "quantumHandleGateOutput";
-    else if (nodeType === "qubitNode")
-      outputPrefix = "quantumHandleQubitOutput";
-    else if (nodeType === "measurementNode")
-      outputPrefix = "quantumHandleMeasurementOutput";
-    else if (nodeType === "statePreparationNode")
-      outputPrefix = "quantumHandleStatePreparationOutput";
-    else if (nodeType === "quantumOperatorNode")
-      outputPrefix = "quantumHandleQuantumOperatorOutput";
-    else if (nodeType === "algorithmNode")
-      outputPrefix = "quantumHandleAlgorithmOutput";
-    else if (nodeType === "ancillaNode")
-      outputPrefix = "ancillaHandleAncillaOutput";
-    else if (nodeType === "uncomputeNode")
-      outputPrefix = "quantumHandleUncomputeOutput";
-    else if (nodeType === "dataTypeNode")
-      outputPrefix = "classicalHandleDataTypeOutput";
-    else if (nodeType === "classicalAlgorithmNode")
-      outputPrefix = "classicalHandleClassicalAlgorithmOutput";
-    else if (nodeType === "classicalOperatorNode")
-      outputPrefix = "classicalHandleClassicalOperatorOutput";
-
-    // one output proxy per wire: neither connected internally nor already externally
-    if (outputPrefix) {
-      for (let wireIndex = 0; wireIndex < outputWireCount; wireIndex++) {
-        const outputHandleId = `${outputPrefix}${wireIndex}${child.id}`;
-        if (
-          !isHandleUsed(outputHandleId, internalSourceHandles) &&
-          !isHandleUsed(outputHandleId, externalSourceHandles)
-        ) {
-          outputs.push({
-            id: outputHandleId,
-            type: "source",
-            color: getHandleColor(outputHandleId),
-            index: outputs.length,
-            total: 0,
-          });
-        }
-      }
-    }
-
-    // build the input handle prefix from the known pattern (without wire index and ID)
-    let inputPrefix: string | null = null;
-    // gateNode: only gets an input if it is NOT a pure |0⟩ qubit source. This used to be
-    // checked via child.data?.inputs?.length > 0, but that field does not reliably reflect
-    // the actual connections (for freshly grouped or chained gates it can wrongly be
-    // empty). "Qubit Circuit" is the structurally stable marker of a qubit source,
-    // independent of the current connection state.
-    if (nodeType === "gateNode" && child.data?.label !== "Qubit Circuit")
-      inputPrefix = "quantumHandleGateInput";
-    else if (nodeType === "measurementNode")
-      inputPrefix = "quantumHandleMeasurementInput";
-    else if (nodeType === "statePreparationNode")
-      inputPrefix = "classicalHandleStatePreparationInput";
-    else if (nodeType === "quantumOperatorNode")
-      inputPrefix = "quantumHandleQuantumOperatorInput";
-    else if (nodeType === "algorithmNode")
-      inputPrefix = "quantumHandleAlgorithmInput";
-    else if (nodeType === "uncomputeNode")
-      inputPrefix = "quantumHandleUncomputeInput";
-    else if (nodeType === "classicalAlgorithmNode")
-      inputPrefix = "classicalHandleClassicalAlgorithmInput";
-    else if (nodeType === "classicalOperatorNode")
-      inputPrefix = "classicalHandleClassicalOperatorInput";
-    // qubitNode and dataTypeNode have no inputs
-
-    // one input proxy per wire: neither connected internally nor already externally
-    if (inputPrefix) {
-      for (let wireIndex = 0; wireIndex < inputWireCount; wireIndex++) {
-        const inputHandleId = `${inputPrefix}${wireIndex}${child.id}`;
-        if (
-          !isHandleUsed(inputHandleId, internalTargetHandles) &&
-          !isHandleUsed(inputHandleId, externalTargetHandles)
-        ) {
-          inputs.push({
-            id: inputHandleId,
-            type: "target",
-            color: getHandleColor(inputHandleId),
-            index: inputs.length,
-            total: 0,
-          });
-        }
-      }
-    }
+/**
+ * The fixed ports of a template group. A port is taken when its inner handle is
+ * already connected directly, i.e. by an edge that does not start or end at the group.
+ */
+function templateProxyHandles(
+  ports: TemplatePortData[],
+  type: "source" | "target",
+  groupId: string,
+  edges: Edge[],
+  nodes: Node[],
+): ProxyHandle[] {
+  return ports.map((port, index) => {
+    const p = typeof port === "string" ? { id: port } : port;
+    const generic = describePort(p.id, type, nodes);
+    return {
+      id: p.id,
+      type,
+      color: getHandleColor(p.id),
+      index,
+      total: ports.length,
+      label: p.label ?? generic.label,
+      description: p.description
+        ? `${p.description} Same port as on the node inside the group, so only one of the two can be connected.`
+        : generic.description,
+      taken: edges.some((e) =>
+        type === "source"
+          ? e.source !== groupId && e.sourceHandle === p.id
+          : e.target !== groupId && e.targetHandle === p.id,
+      ),
+    };
   });
-
-  // refresh index and total
-  inputs.forEach((h, i) => {
-    h.index = i;
-    h.total = inputs.length;
-  });
-  outputs.forEach((h, i) => {
-    h.index = i;
-    h.total = outputs.length;
-  });
-
-  // hasInputs: true when unoccupied input proxy handles actually exist
-  const hasInputs = inputs.length > 0;
-
-  return { inputs, outputs, hasInputs };
 }
 
 export const GroupNode = memo((node: Node) => {
@@ -288,29 +319,140 @@ export const GroupNode = memo((node: Node) => {
   const { setNodes, getNodes, getEdges, setEdges } = useReactFlow();
 
   const [isEditingLabel, setIsEditingLabel] = useState(false);
+  // the group port whose link to the inner port is shown (hover on either of them)
+  const [hoveredPort, setHoveredPort] = useState<string | null>(null);
   const [editableLabel, setEditableLabel] = useState(data.label || "Group");
   const collapsed = data.collapsed === true;
   const locked = data.locked === true;
 
   const childNodes = nodes.filter((n) => n.parentNode === id);
-  const groupType = getGroupType(childNodes);
+  // a group made from a template (see templateInsert.ts) has fixed ports and type
+  const templatePorts = data.templatePorts as
+    | {
+        inputs: TemplatePortData[];
+        outputs: TemplatePortData[];
+        groupType?: GroupType;
+      }
+    | undefined;
+  const groupType = templatePorts?.groupType ?? getGroupType(childNodes);
   const groupStyle = getGroupStyle(groupType);
   const color = groupStyle.color;
   const borderRadius = groupStyle.borderRadius;
   const borderStyle = collapsed ? "solid" : groupStyle.borderStyle;
 
-  // proxy handles only while the group is expanded
+  const encodedChildHandles = useFlowStore(
+    useMemo(() => childHandlesSelector(id), [id]),
+    shallow,
+  );
+  const edges = useFlowStore((s) => s.edges);
+  const childHandles = useMemo(
+    () => parseChildHandles(encodedChildHandles),
+    [encodedChildHandles],
+  );
+
+  // template groups have fixed ports; other groups offer every handle of their
+  // children that is not connected inside the group. Both stay while collapsed, so
+  // edges attached to them keep their handle.
   const {
     inputs: proxyInputs,
     outputs: proxyOutputs,
     hasInputs: groupHasInputs,
-  } = !collapsed
-    ? getProxyHandles(childNodes, getEdges())
-    : {
-        inputs: [] as ProxyHandle[],
-        outputs: [] as ProxyHandle[],
-        hasInputs: false,
-      };
+  } = useMemo(
+    () =>
+      templatePorts
+        ? {
+            inputs: templateProxyHandles(
+              templatePorts.inputs,
+              "target",
+              id,
+              edges,
+              nodes,
+            ),
+            outputs: templateProxyHandles(
+              templatePorts.outputs,
+              "source",
+              id,
+              edges,
+              nodes,
+            ),
+            hasInputs: templatePorts.inputs.length > 0,
+          }
+        : getProxyHandles(childHandles, edges, nodes),
+    [templatePorts, childHandles, edges, nodes, id],
+  );
+
+  // Hovering a port of an inner node highlights the group port it is reflected by
+  // (the inner nodes are not rendered inside the group, so this listens on the page).
+  const proxyIds = useMemo(
+    () => new Set([...proxyInputs, ...proxyOutputs].map((h) => h.id)),
+    [proxyInputs, proxyOutputs],
+  );
+  useEffect(() => {
+    if (collapsed || proxyIds.size === 0) return;
+    const childIds = new Set(childHandles.map((h) => h.nodeId));
+    const onOver = (event: MouseEvent) => {
+      const handle = (event.target as Element | null)?.closest?.(
+        ".react-flow__handle",
+      ) as HTMLElement | null;
+      const handleId = handle?.dataset.handleid;
+      const nodeId = handle?.dataset.nodeid;
+      if (handleId && nodeId && childIds.has(nodeId) && proxyIds.has(handleId))
+        setHoveredPort(handleId);
+    };
+    const onOut = (event: MouseEvent) => {
+      const handle = (event.target as Element | null)?.closest?.(
+        ".react-flow__handle",
+      ) as HTMLElement | null;
+      if (handle && childIds.has(handle.dataset.nodeid ?? ""))
+        setHoveredPort(null);
+    };
+    document.addEventListener("mouseover", onOver);
+    document.addEventListener("mouseout", onOut);
+    return () => {
+      document.removeEventListener("mouseover", onOver);
+      document.removeEventListener("mouseout", onOut);
+    };
+  }, [collapsed, proxyIds, childHandles]);
+
+  // the link drawn from the hovered group port to the inner port it reflects
+  const hoveredLink = useMemo(() => {
+    if (!hoveredPort || collapsed) return null;
+    const port = [...proxyInputs, ...proxyOutputs].find(
+      (h) => h.id === hoveredPort,
+    );
+    const inner = childHandles.find((h) => h.id === hoveredPort);
+    if (!port || !inner) return null;
+    return { port, inner };
+  }, [hoveredPort, collapsed, proxyInputs, proxyOutputs, childHandles]);
+  // React Flow measures handles only when a node is resized, so the group is
+  // re-measured whenever its ports change; otherwise edges cannot attach to new ports
+  const updateNodeInternals = useUpdateNodeInternals();
+  const portKey = [...proxyInputs, ...proxyOutputs].map((h) => h.id).join("|");
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [id, portKey, collapsed, updateNodeInternals]);
+
+  // explanation of the group: what it does (templates) and which ports it offers
+  const portList = (handles: ProxyHandle[]) =>
+    handles.length
+      ? handles
+          .map((h) => `• ${h.label}${h.taken ? " (connected inside)" : ""}`)
+          .join("\n")
+      : "• none";
+  const groupExplanation = [
+    data.description,
+    `Inputs:\n${portList(proxyInputs)}`,
+    `Outputs:\n${portList(proxyOutputs)}`,
+    "Each port of the group is the port of the node inside it that it is named after. Connect either the group port or the port on the inner node, not both.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  // a collapsed group stays tall enough to keep its ports apart
+  const collapsedHeight = Math.max(
+    COLLAPSED_HEIGHT,
+    28 * Math.max(proxyInputs.length, proxyOutputs.length) + 20,
+  );
 
   const getChildBounds = useCallback(() => {
     const allNodes = getNodes();
@@ -384,7 +526,7 @@ export const GroupNode = memo((node: Node) => {
                 ? (n.style?.width ?? EXPANDED_MIN_WIDTH)
                 : (bounds?.width ?? EXPANDED_MIN_WIDTH),
               height: newCollapsed
-                ? COLLAPSED_HEIGHT
+                ? collapsedHeight
                 : (bounds?.height ?? EXPANDED_MIN_HEIGHT),
             },
           };
@@ -392,7 +534,7 @@ export const GroupNode = memo((node: Node) => {
         return n;
       });
     });
-  }, [collapsed, id, setNodes, getChildBounds]);
+  }, [collapsed, id, setNodes, getChildBounds, collapsedHeight]);
 
   // A subprocess opened from a compact block (e.g. Grover's algorithm) collapses back
   // into that block instead of into a generic collapsed group.
@@ -793,6 +935,31 @@ export const GroupNode = memo((node: Node) => {
             )}
           </div>
 
+          <span
+            title={groupExplanation}
+            aria-label="About this group"
+            style={{
+              flexShrink: 0,
+              width: "18px",
+              height: "18px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: "50%",
+              border: `1px solid ${color}66`,
+              color,
+              fontSize: "11px",
+              fontWeight: 700,
+              fontStyle: "italic",
+              fontFamily: "serif",
+              marginRight: "6px",
+              cursor: "help",
+              userSelect: "none",
+            }}
+          >
+            i
+          </span>
+
           {collapsed && childNodes.length > 0 && (
             <span
               style={{
@@ -895,52 +1062,113 @@ export const GroupNode = memo((node: Node) => {
         </div>
       </div>
 
-      {/* Proxy Input-Handles (links) */}
-      {!collapsed &&
-        proxyInputs.length > 0 &&
-        proxyInputs.map((h) => (
-          <Handle
-            key={h.id}
-            type="target"
-            id={h.id}
-            position={Position.Left}
-            isConnectable={true}
-            style={{
-              top: handleTop(h.index, h.total),
-              backgroundColor: h.color,
-              border: "1px solid black",
-              width: 13,
-              height: 13,
-              zIndex: 10,
-              borderRadius: h.color === "#F5A843" ? "50%" : 0,
-            }}
+      {/* While a port is hovered: dashed link from the group port to the port of the
+          inner node it reflects, which is ringed. Drawing only, not an edge. */}
+      {hoveredLink && (
+        <svg
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            overflow: "visible",
+            pointerEvents: "none",
+            zIndex: 5,
+          }}
+        >
+          <line
+            x1={hoveredLink.port.type === "target" ? 0 : "100%"}
+            y1={handleTop(hoveredLink.port.index, hoveredLink.port.total)}
+            x2={hoveredLink.inner.x}
+            y2={hoveredLink.inner.y}
+            stroke={hoveredLink.port.color}
+            strokeWidth={2}
+            strokeDasharray="5 4"
           />
-        ))}
+          <circle
+            cx={hoveredLink.inner.x}
+            cy={hoveredLink.inner.y}
+            r={11}
+            fill="none"
+            stroke={hoveredLink.port.color}
+            strokeWidth={2}
+          />
+        </svg>
+      )}
 
-      {/* Proxy Output-Handles (rechts) */}
-      {!collapsed &&
-        proxyOutputs.length > 0 &&
-        proxyOutputs.map((h) => (
-          <Handle
-            key={h.id}
-            type="source"
-            id={h.id}
-            position={Position.Right}
-            isConnectable={true}
-            style={{
-              top: handleTop(h.index, h.total),
-              backgroundColor: h.color,
-              border: "1px solid black",
-              width: 13,
-              height: 13,
-              zIndex: 10,
-              borderRadius: h.color === "#F5A843" ? "50%" : 0,
-            }}
-          />
-        ))}
+      {/* Proxy handles: inputs on the left, outputs on the right, each named after
+          the port of the node inside the group that it reflects */}
+      {[...proxyInputs, ...proxyOutputs].map((h) => {
+        const isInput = h.type === "target";
+        const top = handleTop(h.index, h.total);
+        const hint = h.taken
+          ? `${h.description} Already connected on the node inside the group.`
+          : h.description;
+        const hovered = hoveredPort === h.id;
+        const hover = {
+          onMouseEnter: () => setHoveredPort(h.id),
+          onMouseLeave: () =>
+            setHoveredPort((current) => (current === h.id ? null : current)),
+        };
+        return (
+          <Fragment key={`${h.type}-${h.id}`}>
+            <Handle
+              type={h.type}
+              id={h.id}
+              position={isInput ? Position.Left : Position.Right}
+              isConnectable={!h.taken}
+              title={hint}
+              {...hover}
+              style={{
+                top,
+                backgroundColor: h.color,
+                border: "1px solid black",
+                width: 13,
+                height: 13,
+                zIndex: 10,
+                borderRadius: h.color === "#F5A843" ? "50%" : 0,
+                opacity: h.taken ? 0.35 : 1,
+                cursor: h.taken ? "not-allowed" : undefined,
+                boxShadow: hovered ? `0 0 0 4px ${h.color}88` : undefined,
+              }}
+            />
+            <span
+              title={hint}
+              {...hover}
+              style={{
+                position: "absolute",
+                top,
+                // above the edge leaving the port, outside the group border
+                transform: "translateY(-120%)",
+                ...(isInput
+                  ? { right: "calc(100% + 6px)", textAlign: "right" as const }
+                  : { left: "calc(100% + 6px)" }),
+                maxWidth: 150,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontSize: 10,
+                lineHeight: "12px",
+                fontWeight: 600,
+                // same color as the port; a thin dark outline keeps the light
+                // port colors readable on the canvas
+                color: h.color,
+                textShadow:
+                  "0 0 1px rgba(0,0,0,0.55), 0 0 1px rgba(0,0,0,0.55)",
+                opacity: h.taken ? 0.5 : 1,
+                textDecoration: h.taken ? "line-through" : undefined,
+                pointerEvents: "auto",
+                userSelect: "none",
+              }}
+            >
+              {h.label}
+            </span>
+          </Fragment>
+        );
+      })}
 
       {/* Fallback wenn keine Proxy-Handles */}
-      {(collapsed || proxyInputs.length === 0) && groupHasInputs && (
+      {!templatePorts && proxyInputs.length === 0 && groupHasInputs && (
         <Handle
           type="target"
           id={`groupInput0${id}`}
@@ -959,7 +1187,7 @@ export const GroupNode = memo((node: Node) => {
           }}
         />
       )}
-      {(collapsed || proxyOutputs.length === 0) && (
+      {!templatePorts && proxyOutputs.length === 0 && (
         <Handle
           type="source"
           id={`groupOutput0${id}`}
