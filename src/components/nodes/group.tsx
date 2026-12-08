@@ -122,7 +122,7 @@ interface ProxyHandle {
 function findHandleOwner(handleId: string, nodes: Node[]): Node | undefined {
   return nodes
     .filter((n) => n.type !== "groupNode" && handleId.endsWith(n.id))
-    .sort((a, b) => b.id.length - a.id.length)[0];
+    .toSorted((a, b) => b.id.length - a.id.length)[0];
 }
 
 /** Names a port after the node it reflects, e.g. "Measurement · result". */
@@ -216,6 +216,18 @@ const parseChildHandles = (encoded: string[]): ChildHandle[] =>
     };
   });
 
+/** Identifies a handle of a node: handle ids alone may repeat across nodes. */
+const handleKey = (nodeId: string, handleId?: string | null) =>
+  `${nodeId}\u0000${handleId}`;
+
+/** The ports of a group as a bullet list, for its explanation. */
+const portList = (handles: ProxyHandle[]) =>
+  handles.length
+    ? handles
+        .map((h) => `• ${h.label}${h.taken ? " (connected inside)" : ""}`)
+        .join("\n")
+    : "• none";
+
 /**
  * Computes the proxy handles of a group: every handle of a child node that is not
  * connected to another child of the same group. A group port and the inner port it
@@ -228,26 +240,24 @@ function getProxyHandles(
   nodes: Node[],
 ): { inputs: ProxyHandle[]; outputs: ProxyHandle[]; hasInputs: boolean } {
   const childIds = new Set(childHandles.map((h) => h.nodeId));
-  const key = (nodeId: string, handleId?: string | null) =>
-    `${nodeId}\u0000${handleId}`;
   const internalEdges = edges.filter(
     (e) => childIds.has(e.source) && childIds.has(e.target),
   );
   const internalSources = new Set(
-    internalEdges.map((e) => key(e.source, e.sourceHandle)),
+    internalEdges.map((e) => handleKey(e.source, e.sourceHandle)),
   );
   const internalTargets = new Set(
-    internalEdges.map((e) => key(e.target, e.targetHandle)),
+    internalEdges.map((e) => handleKey(e.target, e.targetHandle)),
   );
   const directSources = new Set(
     edges
       .filter((e) => childIds.has(e.source))
-      .map((e) => key(e.source, e.sourceHandle)),
+      .map((e) => handleKey(e.source, e.sourceHandle)),
   );
   const directTargets = new Set(
     edges
       .filter((e) => childIds.has(e.target))
-      .map((e) => key(e.target, e.targetHandle)),
+      .map((e) => handleKey(e.target, e.targetHandle)),
   );
 
   const free = (
@@ -256,8 +266,8 @@ function getProxyHandles(
     direct: Set<string>,
   ) =>
     childHandles
-      .filter((h) => h.type === type && !internal.has(key(h.nodeId, h.id)))
-      .sort((a, b) => a.y - b.y)
+      .filter((h) => h.type === type && !internal.has(handleKey(h.nodeId, h.id)))
+      .toSorted((a, b) => a.y - b.y)
       .map(
         (h, index, all): ProxyHandle => ({
           id: h.id,
@@ -266,7 +276,7 @@ function getProxyHandles(
           index,
           total: all.length,
           ...describePort(h.id, type, nodes),
-          taken: direct.has(key(h.nodeId, h.id)),
+          taken: direct.has(handleKey(h.nodeId, h.id)),
         }),
       );
 
@@ -433,12 +443,6 @@ export const GroupNode = memo((node: Node) => {
   }, [id, portKey, collapsed, updateNodeInternals]);
 
   // explanation of the group: what it does (templates) and which ports it offers
-  const portList = (handles: ProxyHandle[]) =>
-    handles.length
-      ? handles
-          .map((h) => `• ${h.label}${h.taken ? " (connected inside)" : ""}`)
-          .join("\n")
-      : "• none";
   const groupExplanation = [
     data.description,
     `Inputs:\n${portList(proxyInputs)}`,

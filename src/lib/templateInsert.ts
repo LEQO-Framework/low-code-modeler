@@ -118,7 +118,7 @@ export function buildTemplateInsertion(
   // could match unrelated text, so those are only replaced in id fields below
   const longIds = [...idMap.keys()]
     .filter((id) => id.length >= 8)
-    .sort((a, b) => b.length - a.length);
+    .toSorted((a, b) => b.length - a.length);
   const ports = TEMPLATE_PORTS[label]?.(templateNodes) ?? null;
   let serialized = JSON.stringify({
     nodes: templateNodes,
@@ -189,7 +189,10 @@ export function buildTemplateInsertion(
   };
 
   const children = nodes.map((n) => {
-    const { positionAbsolute, dragging, ...rest } = n as any;
+    // React Flow recomputes these, so they are left out of the copy
+    const rest: any = { ...n };
+    delete rest.positionAbsolute;
+    delete rest.dragging;
     if (n.parentNode) return { ...rest, selected: false };
     return {
       ...rest,

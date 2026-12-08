@@ -1262,6 +1262,18 @@ type GroupPortData =
   | string
   | { id: string; label?: string; description?: string };
 
+/** The ports of a template group as a bullet list with what each one carries. */
+const describeGroupPorts = (list: GroupPortData[]) =>
+  list.length === 0
+    ? "None."
+    : list
+        .map((port) =>
+          typeof port === "string"
+            ? "• " + port
+            : `• ${port.label ?? port.id}${port.description ? ": " + port.description : ""}`,
+        )
+        .join("\n");
+
 /** Inputs and outputs of a group: its fixed template ports, or its free inner ports. */
 const getGroupInputOutputExplanations = (
   group: Node,
@@ -1277,17 +1289,10 @@ const getGroupInputOutputExplanations = (
         "The outputs of the nodes inside the group that are not connected inside it.",
     };
   }
-  const describe = (list: GroupPortData[]) =>
-    list.length === 0
-      ? "None."
-      : list
-          .map((port) =>
-            typeof port === "string"
-              ? "• " + port
-              : `• ${port.label ?? port.id}${port.description ? ": " + port.description : ""}`,
-          )
-          .join("\n");
-  return { input: describe(ports.inputs), output: describe(ports.outputs) };
+  return {
+    input: describeGroupPorts(ports.inputs),
+    output: describeGroupPorts(ports.outputs),
+  };
 };
 
 const getNodeExplanation = (selectedNode: Node | null) => {

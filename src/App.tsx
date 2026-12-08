@@ -1460,7 +1460,7 @@ If none apply, return { "algorithms": [] }.
                   handleId.endsWith(n.id) &&
                   isInside(n),
               )
-              .sort((a, b) => b.id.length - a.id.length)[0];
+              .toSorted((a, b) => b.id.length - a.id.length)[0];
             if (match) return match;
             // fallback: for a group handle (groupInput/groupOutput),
             // take the first or last child node
