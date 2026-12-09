@@ -8,14 +8,18 @@ import {
   HelpCircle,
   Clock,
   ChevronDown,
-  FileJson,
+  Puzzle,
+  FileCode,
   ImageIcon,
   LayoutTemplate,
   Search,
   BadgeCheck,
   MessageSquareIcon,
   FlaskConical,
+  Moon,
+  Sun,
 } from "lucide-react";
+import { useTheme } from "@/hooks/useTheme";
 
 import {
   Button,
@@ -69,6 +73,7 @@ export default function Toolbar({
   isTestingFeatureEnabled,
   openTesting,
 }: ToolbarProps) {
+  const { theme, toggleTheme } = useTheme();
   return (
     <div className="bg-gray-100 border-b border-gray-300 px-4 h-[70px] overflow-hidden">
       <div className="flex items-center h-full">
@@ -77,6 +82,21 @@ export default function Toolbar({
           <img src="Logo2.png" alt="Qonstruct" className="h-8 w-16" />
 
           <span className="text-lg font-semibold text-gray-800">Qonstruct</span>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={toggleTheme}
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="ml-2 border border-gray-300 hover:bg-gray-200"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </Button>
         </div>
 
         <div className="h-full flex items-center text-gray-400 text-xl shrink-0 ml-[20px]">
@@ -148,12 +168,12 @@ export default function Toolbar({
                   </DropdownMenuItem>
 
                   <DropdownMenuItem onClick={openPatternSolution}>
-                    <FileJson className="h-4 w-4 mr-2" />
+                    <Puzzle className="h-4 w-4 mr-2" />
                     Open Pattern Solution
                   </DropdownMenuItem>
 
                   <DropdownMenuItem onClick={openOpenQASM}>
-                    <FileJson className="h-4 w-4 mr-2" />
+                    <FileCode className="h-4 w-4 mr-2" />
                     Open OpenQASM
                   </DropdownMenuItem>
                 </DropdownMenuContent>
