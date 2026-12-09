@@ -72,9 +72,9 @@ import {
   templates,
   PluginNode,
 } from "./constants";
-import Joyride from "react-joyride";
-import { TourProvider } from "./components/tours/TourProvider";
-import { TourEnv } from "./components/tours/registry";
+import { TourRunner } from "./components/tours/TourRunner";
+import { TourEnv, TourStep } from "./components/tours/registry";
+import { startTour } from "./components/tours/tourstore";
 import { ConfigModal } from "./components/modals/configModal";
 import { QunicornModal } from "./components/modals/qunicornModal";
 import { SendRequestModal } from "./components/modals/backendModal";
@@ -1241,6 +1241,98 @@ If none apply, return { "algorithms": [] }.
 
   const [runTour, setRunTour] = useState(false);
 
+  const tourSnapshot = useRef<string | null>(null);
+
+  const restoreUserDiagram = () => {
+    if (tourSnapshot.current) {
+      overwriteFlow(JSON.parse(tourSnapshot.current));
+      tourSnapshot.current = null;
+    }
+  };
+
+  const mainSteps: TourStep[] = [
+    {
+      target: ".toolbar-container",
+      content: "This is the toolbar where you can save, restore, or send your diagrams.",
+      before: () => {
+        // was: step:before index 0
+        setIsPaletteOpen(true);
+        setIsPanelOpen(true);
+        const flowWithMetadata = {
+          metadata: {
+            ...metadata,
+            containsPlaceholder,
+            id: `flow-${Date.now()}`,
+            timestamp: new Date().toISOString(),
+          },
+          ...reactFlowInstance.toObject(),
+        };
+        tourSnapshot.current = JSON.stringify(flowWithMetadata);
+      },
+    },
+    {
+      target: ".backend-button",
+      content:
+        "This transforms the model into QASM code or workflows, which can then be executed on quantum devices or on a workflow engine.",
+    },
+    {
+      target: ".palette-container",
+      content:
+        "This is the palette, where you can drag and drop blocks. Quantum blocks are depicted in blue and classical blocks are depicted in orange.",
+      placement: "right",
+    },
+    {
+      target: ".react-flow__pane",
+      content: "This is the main diagram canvas.",
+      placement: "top-start",
+      before: () => {
+        // was: index 3 -> startTour2() + setExpanded(true)
+        overwriteFlow(tutorial);
+        setExpanded(true);
+      },
+    },
+    {
+      target: ".experience-mode",
+      content: "This panel allows you to configure the editor based on your preferences.",
+      placement: "right",
+      before: () => {
+        // was: index 4. getNode reads React Flow directly, so it already sees the tutorial nodes.
+        setSelectedNode(reactFlowInstance.getNode("086a4f77-2562-44d3-b0df-7cfe83ae369a"));
+      },
+    },
+    {
+      target: ".classical-node",
+      content: "This is a classical node that requires a value.",
+      before: () => {
+        // was: index 5
+        setExpanded(false);
+        setSelectedNode(reactFlowInstance.getNode("e2a719bf-516c-4601-84d1-de643b05ea02"));
+      },
+    },
+    {
+      target: ".grand-parent",
+      content: "This value is then encoded via the state preparation block into a quantum state.",
+      before: () => {
+        // was: index 6
+        setExpanded(false);
+        setSelectedNode(null);
+      },
+    },
+    {
+      target: ".currentPanel-container",
+      content:
+        "This is the properties panel, where you can configure the properties of blocks or the model.",
+      placement: "left",
+    },
+    {
+      target: ".toolbar-container",
+      content: "Qonstruct contains several features which can be accessed via the toolbar.",
+      // was: step:after index 7 -> startTour3(). Back would lead to tutorial nodes that are gone now.
+      hideBackButton: true,
+      before: restoreUserDiagram,
+    },
+  ];
+
   const joyrideSteps: {
     target: string;
     content: string;
@@ -1295,43 +1387,30 @@ If none apply, return { "algorithms": [] }.
     },
   ];
 
-  const tourEnv = useMemo<TourEnv>(() => ({
+  const tourEnv: TourEnv = {
     openModal: (id) => {
       switch (id) {
-        case "templates":          return setIsManageTemplatesOpen(true);
-        // case "domainProfiles":     return openDomainProfileEditor(null, null);
-        // case "history":            return openHistoryModal();   // async fetch, waitFor covers it
-        // case "modelGeneration":    return setIsPromptModalOpen(true);
-        // case "algorithmDetection": return setQuantumAlgorithmModalStep(1);
-        // case "transformation":     return setModalOpen(true);
+        case "templates":
+          return setIsManageTemplatesOpen(true);
+          //TODO: add other ids
       }
     },
-    closeModal: (id) => { switch (id) {
-        case "templates":          return setIsManageTemplatesOpen(false);
-        // case "domainProfiles":     return openDomainProfileEditor(null, null);
-        // case "history":            return openHistoryModal();   // async fetch, waitFor covers it
-        // case "modelGeneration":    return setIsPromptModalOpen(true);
-        // case "algorithmDetection": return setQuantumAlgorithmModalStep(1);
-        // case "transformation":     return setModalOpen(true);
-      } },
-  }), [/* setters are stable; add openHistoryModal etc. */]);
+    closeModal: (id) => {
+      switch (id) {
+        case "templates":
+          return setIsManageTemplatesOpen(false);
+          // TODO: add other ids
+      }
+    },
+  };
 
   const restoreAfterMainTour = () => {
     setExpanded(false);
-    setSelectedNode(null); // in case the tour ends at step 4 or 5 with a tutorial node selected
-
+    setSelectedNode(null);
     const toolbar = document.querySelector(".toolbar-container");
-    if (toolbar) {
-      (toolbar as HTMLElement).style.overflowX = "auto";
-    }
-
-    if (modeledDiagram) {
-      console.log("Load old diagram.");
-      overwriteFlow(JSON.parse(modeledDiagram));
-      setModeledDiagram(null); // so a later tour can't restore an old snapshot
-    }
+    if (toolbar) (toolbar as HTMLElement).style.overflowX = "auto";
+    restoreUserDiagram(); // no-op if the last step already restored it
   };
-
 
   const [, setProcessingModalOpen] = useState(false);
 
@@ -1699,12 +1778,12 @@ If none apply, return { "algorithms": [] }.
     setHistoryOpen(true);
   };
 
-  const startTour2 = () => {
+/*   const startTour2 = () => {
     setRunTour(true);
     console.log("load tutorial");
     overwriteFlow(tutorial);
     console.log("load toturial");
-  };
+  }; */
 
   interface ValidationItem {
     nodeId: string;
@@ -2522,7 +2601,7 @@ If none apply, return { "algorithms": [] }.
     );
   };
 
-  const startTour3 = () => {
+/*   const startTour3 = () => {
     overwriteFlow(modeledDiagram);
   };
 
@@ -2530,7 +2609,7 @@ If none apply, return { "algorithms": [] }.
     setRunTour(true);
     console.log("load tutorial");
     console.log("load toturial");
-  };
+  }; */
   const handleDeploy = async () => {
     setIsQunicornOpen(true);
     setLoading(true);
@@ -5653,8 +5732,9 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
   );
 
   return (
-      <TourProvider env={tourEnv} onMainTourEnd={restoreAfterMainTour}>
-      
+    <>
+      <TourRunner env={tourEnv} mainSteps={mainSteps} onMainTourEnd={restoreAfterMainTour} />
+
       <div className="toolbar-container bg-gray-100 w-full">
         <Toolbar
           onSave={handleSaveClick}
@@ -5670,9 +5750,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           createDomainProfile={() => openDomainProfileEditor()}
           startQuantumAlgorithmSelection={startQuantumAlgorithmSelection}
           openHistory={() => openHistoryModal()}
-          startTour={() => {
-            startTour();
-          }}
+          startTour={() => startTour("main")}
           onSaveAsTemplate={handleSaveAsTemplate}
           onManageTemplates={handleManageTemplates}
           onGroupSelected={handleGroupSelected}
@@ -6511,7 +6589,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           </div>
         </div>
       </main>
-    </TourProvider>
+    </>
   );
 }
 

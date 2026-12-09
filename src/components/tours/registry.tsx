@@ -11,7 +11,10 @@ export type TourId =
   // | "history"
   // | "transformation";
 
-/** Things a tour may need from App. App passes these in once. */
+// where tour was started from
+export type Origin = "hub" | "modal" | "url" | "menu";
+
+
 export interface TourEnv {
   openModal: (id: TourId) => void;
   closeModal: (id: TourId) => void;
@@ -36,55 +39,7 @@ export const tours: Record<TourId, TourDef> = {
     id: "main", 
     title: "Editor basics", 
     group: "Basics", 
-    steps: [
-      {
-        target: ".toolbar-container",
-        content:
-          "This is the toolbar where you can save, restore, or send your diagrams.",
-      },
-      {
-        target: ".backend-button",
-        content:
-          "This transforms the model into QASM code or workflows, which can then be executed on quantum devices or on a workflow engine.",
-      },
-      {
-        target: ".palette-container",
-        content:
-          "This is the palette, where you can drag and drop blocks. Quantum blocks are depicted in blue and classical blocks are depicted in orange.",
-        placement: "right",
-      },
-      {
-        target: ".react-flow__pane",
-        content: "This is the main diagram canvas.",
-        placement: "top-start",
-      },
-      {
-        target: ".experience-mode",
-        content:
-          "This panel allows you to configure the editor based on your preferences.",
-        placement: "right",
-      },
-      {
-        target: ".classical-node",
-        content: "This is a classical node that requires a value.",
-      },
-      {
-        target: ".grand-parent",
-        content:
-          "This value is then encoded via the state preparation block into a quantum state.",
-      },
-      {
-        target: ".currentPanel-container",
-        content:
-          "This is the properties panel, where you can configure the properties of blocks or the model.",
-        placement: "left",
-      },
-      {
-        target: ".toolbar-container",
-        content:
-          "Qonstruct contains several features which can be accessed via the toolbar.",
-      },
-    ],
+    steps: [],
   },
 
   templates: {
@@ -100,5 +55,6 @@ export const tours: Record<TourId, TourDef> = {
       { target: '[data-tour="templates-save"]', content: "Changes only apply when you press Save Changes. Cancel discards them." },
     ],
   },
-  
-} as const;
+
+  //TODO: add other tours
+};
