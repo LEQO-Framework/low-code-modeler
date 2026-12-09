@@ -29,9 +29,9 @@ export interface TourDef {
   id: TourId;
   title: string;          // shown in the help menu
   group: string;          // "User Templates", "AI Features", …
+  description?: string;   // one line description for feature hub
   steps: TourStep[];
-  /** Selector that has to exist before step 0 can be shown. */
-  readySelector?: string;
+  readySelector?: string; // has to exist before step 0 is shown
 }
 
 export const tours: Record<TourId, TourDef> = {

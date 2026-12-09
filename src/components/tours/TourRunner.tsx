@@ -15,7 +15,7 @@ const waitFor = (selector: string, timeout = 3000) =>
     setTimeout(() => { obs.disconnect(); reject(new Error(`timeout ${selector}`)); }, timeout);
   });
 
-const loadCompleted = () =>
+export const loadCompleted = () =>
   new Set<TourId>(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]"));
 
 const stepsFor = (id: TourId, mainSteps: TourStep[]) =>
@@ -60,7 +60,7 @@ export function TourRunner(props: Props) {
 
   const startTour = useCallback(
     async (id: TourId, o: Origin = "menu") => {
-      endTour(false); // e.g. jumping from the main tour's last step into a sub-tour
+      endTour(o === "hub"); // e.g. jumping from the main tour's last step into a sub-tour
       origin.current = o;
       const { env, mainSteps } = latest.current;
 

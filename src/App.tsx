@@ -135,6 +135,7 @@ import {
 // Namespace import: several example names (grover_algorithm, qaoa, swap_test, ...)
 // collide with templates and label constants imported above.
 import * as exampleModels from "./constants/exampleModels";
+import { FeatureHub } from "./components/tours/FeatureHub";
 
 const BPMN_NS = "http://www.omg.org/spec/BPMN/20100524/MODEL";
 const CAMUNDA_NS = "http://camunda.org/schema/1.0/bpmn";
@@ -1326,8 +1327,10 @@ If none apply, return { "algorithms": [] }.
     },
     {
       target: ".toolbar-container",
-      content: "Qonstruct contains several features which can be accessed via the toolbar.",
-      // was: step:after index 7 -> startTour3(). Back would lead to tutorial nodes that are gone now.
+      content: <FeatureHub />,
+      placement: "bottom",
+      styles: { tooltip: { width: 460 } },
+      locale: { last: "Finish" },
       hideBackButton: true,
       before: restoreUserDiagram,
     },
