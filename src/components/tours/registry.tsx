@@ -203,6 +203,32 @@ export const tours: Record<TourId, TourDef> = {
     description: "Generate a model from a prompt.",
     readySelector: '[data-tour="modelGeneration-modal"]',
     steps: [
+      {
+        target: '[data-tour="modelGeneration-modal"]',
+        placement: "center",
+        content:
+          "Generate a quantum model consisting of the available low-code blocks from a natural-language prompt.",
+      },
+      {
+        target: '[data-tour="gen-prompt"]',
+        content:
+          "Describe the flow, circuit, or workflow you want to generate.",
+      },
+      {
+        target: '[data-tour="gen-mode"]',
+        content:
+          "Choose Compact or Circuit-Level generation mode. TODO: explain compact and circuit level generation mode",
+      },
+      {
+        target: '[data-tour="gen-submit"]',
+        content:
+          "Submit Prompt starts a generation job and closes the modal; rejected prompts notify you via an error message. If no Mistral Token has been entered in Configuration -> Low-Code-Endpoints -> Mistral Token, the quantum model cannot be generated.",
+      },
+/*       {
+        target: '[data-tour="gen-missing-values"]',
+        content:
+          "When extra parameters are needed (such as qubit counts, states, angles, or masks), fill them in here and click Generate Model.",
+      }, */
     ],
   },
 

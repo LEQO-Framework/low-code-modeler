@@ -245,9 +245,11 @@ export default function PromptFlowModal({
           open={true}
           onClose={handleClose}
           className="max-w-2xl"
+          tourId="modelGeneration"
           footer={
             <div className="flex justify-end space-x-2">
               <button
+                data-tour="gen-submit"
                 className={`btn ${!prompt.trim() || loading ? "btn-disabled opacity-50 cursor-not-allowed" : "btn-primary"}`}
                 onClick={handleSubmitPrompt}
                 disabled={!prompt.trim() || loading}
@@ -263,12 +265,15 @@ export default function PromptFlowModal({
           <div className="space-y-4">
             <textarea
               className="w-full border rounded p-2"
+              data-tour="gen-prompt"
               rows={5}
               placeholder="Describe the flow you want to generate..."
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
             />
-            <div className="space-y-2">
+            <div 
+              data-tour="gen-mode"
+              className="space-y-2">
               <label className="block font-medium">
                 Generation Mode:
                 <select
@@ -310,7 +315,9 @@ export default function PromptFlowModal({
             </div>
           }
         >
-          <div className="space-y-4">
+          <div 
+            data-tour="gen-missing-values"
+            className="space-y-4">
             <p className="text-gray-600">
               The following values are required to generate your model. Please
               provide them below.
