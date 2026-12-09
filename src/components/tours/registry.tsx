@@ -244,6 +244,8 @@ export const tours: Record<TourId, TourDef> = {
     ],
   },
 
+  // TODO
+  // extract refresh button from step 2 into an extra step. --> add <div>s and move data-tour attributes
   history: {
     id: "history",
     title: "History",
@@ -251,6 +253,29 @@ export const tours: Record<TourId, TourDef> = {
     description: "Track execution jobs, load models, and view reports.",
     readySelector: '[data-tour="history-modal"]',
     steps: [
+      {
+        target: '[data-tour="history-modal"]',
+        placement: "center",
+        content:
+          "History tracks past and running model generation and execution jobs.",
+      },
+      {
+        target: '[data-tour="history-tabs"]',
+        content:
+          "Switch between Generation and Execution history, or use the refresh button on the right to fetch the latest job statuses.",
+      },
+      {
+        target: '[data-tour="history-generation-table"]',
+        content:
+          "In the Generation tab, inspect prompts, statuses, and semantic scores. Load generated models, supply missing values, or open the PDF pipeline Report.",
+        before: click('[data-tour="history-generation"]')
+      },
+      {
+        target: '[data-tour="history-execution-table"]',
+        content:
+          "In the Execution tab, open model or result files, check status and creation time, and execute circuits or deploy workflows.",
+        before: click('[data-tour="history-execution"]')
+      },
     ],
   },
 };
