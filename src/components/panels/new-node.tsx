@@ -101,7 +101,6 @@ export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
   );
   const [searchQuery, setSearchQuery] = useState<string>("");
   const {
-    ancillaMode,
     completionGuaranteed,
     compact,
     experienceLevel,
@@ -834,7 +833,7 @@ export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
   };
 
   const isNodeVisible = (node: Node) =>
-    (ancillaMode || node.type !== "ancillaNode") &&
+    node.type !== "ancillaNode" &&
     (completionGuaranteed ? node.completionGuaranteed : true) &&
     !!node.compactOptions?.includes(compact);
 
