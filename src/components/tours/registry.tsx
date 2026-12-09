@@ -61,16 +61,12 @@ export const tours: Record<TourId, TourDef> = {
   },
 
   //TODOs:
-  // one step for both tabs (saved profiles and create profile), directly after first step (overview )
-  // add step for save changes button in saved profiles tab
   // show what adding a domain block or enum looks like (i.e. click "add block" button and then undo it after that tutorial step, so no block is actually created)
-  // add extra steps for add domain block and add enum, i.e.
-  // order: 1. overview: "Domain blocks are...", 2. explain add domain block button, 3. detail: For each block a name and category are required. Icon, inputs, outputs, properties, ... can be configured here. (or something like that)
   domainProfiles: {
     id: "domainProfiles",
     title: "Profile Manager",
     group: "Domain Profiles",
-    description: "Create your own domain profiles by defining blocks and enums.",
+    description: "Create your own domain profiles.",
     readySelector: '[data-tour="domainProfiles-modal"]',
     steps: [
       {
@@ -160,8 +156,8 @@ export const tours: Record<TourId, TourDef> = {
     id: "algorithmDetection",
     title: "Algorithm Detection",
     group: "AI Features",
-    description: "",
-    readySelector: '',
+    description: "Find a quantum algorithm for a given problem.",
+    readySelector: '[data-tour="algorithmDetection-modal"]',
     steps: [
     ],
   },
@@ -170,8 +166,8 @@ export const tours: Record<TourId, TourDef> = {
     id: "modelGeneration",
     title: "Model Generation",
     group: "AI Features",
-    description: "",
-    readySelector: '',
+    description: "Generate a model from a prompt.",
+    readySelector: '[data-tour="modelGeneration-modal"]',
     steps: [
     ],
   },
@@ -180,8 +176,8 @@ export const tours: Record<TourId, TourDef> = {
     id: "modelTransformation",
     title: "Model Transformation",
     group: "Transformation & Execution",
-    description: "",
-    readySelector: '',
+    description: "Transform and execute your model.",
+    readySelector: '[data-tour="modelTransformation-modal"]',
     steps: [
     ],
   },
@@ -190,8 +186,8 @@ export const tours: Record<TourId, TourDef> = {
     id: "history",
     title: "History",
     group: "Transformation & Execution",
-    description: "",
-    readySelector: '',
+    description: "Track execution jobs, load models, and view reports.",
+    readySelector: '[data-tour="history-modal"]',
     steps: [
     ],
   },
