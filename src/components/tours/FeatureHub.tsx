@@ -25,7 +25,7 @@ export function FeatureHub({ origin = "hub" }: { origin?: "hub" | "menu" }) {
       <div className="space-y-3">
         {[...groups].map(([group, items]) => (
           <div key={group}>
-            <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+            <div className="mb-1 text-[10px] font-semibold text-gray-600 tracking-wide">
               {group}
             </div>
             <div className="space-y-1">
