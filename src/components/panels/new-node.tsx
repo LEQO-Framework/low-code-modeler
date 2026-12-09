@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   categories as staticCategories,
   Node,
@@ -57,11 +57,44 @@ const operatorIcons: Record<string, string> = {
   ["Grover's Search Algorithm"]: "PaletteIcon_Beginner_Grover.png",
 };
 
+const nodeName = (node: Node) =>
+  typeof (node.displayName ?? node.label) === "string"
+    ? (node.displayName ?? node.label)
+    : "";
+
+/**
+ * Blocks whose palette picture is a small symbol (gates, qubit, splitter/merger,
+ * templates). All other pictures show a whole block with fields and text, which is only
+ * readable at the full width of the palette.
+ */
+const COMPACT_TILE_TYPES = new Set<string>([
+  consts.GateNode,
+  consts.QubitNode,
+  consts.SplitterNode,
+  consts.MergerNode,
+  consts.templates,
+]);
+
+const countBadge = (count: number) => (
+  <span className="shrink-0 rounded-full bg-gray-200 px-2 text-[11px] font-medium text-gray-600">
+    {count}
+  </span>
+);
+
 interface AddNodePanelProps {
   onAddNode?: (def: any, customPosition?: { x: number; y: number }, pluginData?: any) => void;
+  /**
+   * Adds a block from its drag data, as if it was dropped at the given screen point
+   * (or in the middle of the canvas without one). Returns false if nothing was added,
+   * e.g. because the point is outside the canvas.
+   */
+  onPlaceNode?: (
+    data: Record<string, string>,
+    point?: { x: number; y: number },
+  ) => boolean;
 }
 
-export const AddNodePanel = ({ onAddNode }: AddNodePanelProps) => {
+export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeSubcategories, setActiveSubcategories] = useState<Set<string>>(
     new Set(),
@@ -76,22 +109,6 @@ export const AddNodePanel = ({ onAddNode }: AddNodePanelProps) => {
     domainProfile,
     allDomainProfiles,
   } = useStore(selector, shallow);
-
-  const isControlledGate = (label: string) =>
-    [
-      "CNOT",
-      "CZ",
-      "CY",
-      "CH",
-      "SWAP",
-      "CU",
-      "CP(λ)",
-      "CRX(θ)",
-      "CRY(θ)",
-      "CRZ(θ)",
-    ].includes(label);
-  const multiControlledGate = (label: string) =>
-    ["Toffoli", "CSWAP"].includes(label);
 
   // select correct categories (based on domainProfile)
   const categories = useMemo(() => {
@@ -652,37 +669,174 @@ export const AddNodePanel = ({ onAddNode }: AddNodePanelProps) => {
     }
   };
 
-  const onDragStart = (event: React.DragEvent<HTMLDivElement>, node: any) => {
-    event.dataTransfer.setData("application/reactflow", node.type);
-    event.dataTransfer.setData("application/reactflow/dataType", node.dataType);
-    event.dataTransfer.setData("application/reactflow/label", node.label);
+  /** The data a palette entry carries when it is dropped on the canvas. */
+  const getDragData = (node: any): Record<string, string> => {
+    const data: Record<string, string> = {
+      "application/reactflow": node.type ?? "",
+      "application/reactflow/dataType": node.dataType ?? "",
+      "application/reactflow/label": node.label ?? "",
+    };
 
     // For plugin nodes, store additional metadata
     if (node.type === consts.PluginNode) {
       const pluginName = node.label;
       const mockMetadata = getMockPluginMetadata(node, pluginName);
-      const pluginData = {
+      data["application/reactflow/pluginData"] = JSON.stringify({
         name: pluginName,
         mockDataInputs: mockMetadata.dataInputs,
         mockDataOutputs: mockMetadata.dataOutputs,
         ...node.pluginData,
-      };
-      event.dataTransfer.setData(
-        "application/reactflow/pluginData",
-        JSON.stringify(pluginData),
-      );
+      });
     }
 
-    event.dataTransfer.effectAllowed = "move";
     // if node is a custom user template: also pass flow data
     if (node.flowData) {
-      event.dataTransfer.setData(
-        "application/reactflow/templateFlowData",
-        JSON.stringify(node.flowData),
+      data["application/reactflow/templateFlowData"] = JSON.stringify(
+        node.flowData,
       );
     }
-    console.log("drag start", node);
+    return data;
   };
+
+  const onDragStart = (event: React.DragEvent<HTMLDivElement>, node: any) => {
+    // a touch gesture is handled by the touch drag below, not by native drag and drop
+    if (touchGesture.current) {
+      event.preventDefault();
+      return;
+    }
+    Object.entries(getDragData(node)).forEach(([key, value]) =>
+      event.dataTransfer.setData(key, value),
+    );
+    event.dataTransfer.effectAllowed = "move";
+  };
+
+  /**
+   * Adds a palette entry to the canvas: at a screen point (touch drop) or, without a
+   * point, in the middle of the visible canvas (tap, double-click, Enter).
+   */
+  const placeNode = (node: any, point?: { x: number; y: number }) => {
+    if (onPlaceNode) {
+      return onPlaceNode(getDragData(node), point);
+    }
+    if (!point && onAddNode) {
+      const pluginData =
+        node.type === consts.PluginNode
+          ? JSON.parse(getDragData(node)["application/reactflow/pluginData"])
+          : null;
+      onAddNode(node, undefined, pluginData);
+      return true;
+    }
+    return false;
+  };
+
+  // ---- touch: tap adds the block, drag it sideways (or hold it) to drop it on the canvas
+  const touchGesture = useRef<{
+    node: Node;
+    startX: number;
+    startY: number;
+    dragging: boolean;
+    timer: number | undefined;
+  } | null>(null);
+  const [touchGhost, setTouchGhost] = useState<{
+    node: Node;
+    x: number;
+    y: number;
+  } | null>(null);
+  const asideRef = useRef<HTMLElement>(null);
+
+  // while a block is dragged with a finger the palette must not scroll
+  useEffect(() => {
+    const aside = asideRef.current;
+    if (!aside) return;
+    const onTouchMove = (event: TouchEvent) => {
+      if (touchGesture.current?.dragging && event.cancelable) {
+        event.preventDefault();
+      }
+    };
+    aside.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => aside.removeEventListener("touchmove", onTouchMove);
+  }, []);
+
+  const endTouchGesture = () => {
+    if (touchGesture.current?.timer) {
+      window.clearTimeout(touchGesture.current.timer);
+    }
+    touchGesture.current = null;
+    setTouchGhost(null);
+  };
+
+  const startTouchDrag = (x: number, y: number) => {
+    const gesture = touchGesture.current;
+    if (!gesture) return;
+    gesture.dragging = true;
+    navigator.vibrate?.(10);
+    setTouchGhost({ node: gesture.node, x, y });
+  };
+
+  const tileTouchHandlers = (node: Node) => ({
+    onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType !== "touch" || !event.isPrimary) return;
+      endTouchGesture();
+      const { clientX, clientY } = event;
+      touchGesture.current = {
+        node,
+        startX: clientX,
+        startY: clientY,
+        dragging: false,
+        // holding the block still also picks it up
+        timer: window.setTimeout(() => startTouchDrag(clientX, clientY), 350),
+      };
+    },
+    onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => {
+      const gesture = touchGesture.current;
+      if (!gesture || event.pointerType !== "touch") return;
+      if (gesture.dragging) {
+        setTouchGhost({ node: gesture.node, x: event.clientX, y: event.clientY });
+        return;
+      }
+      const dx = event.clientX - gesture.startX;
+      const dy = event.clientY - gesture.startY;
+      if (Math.hypot(dx, dy) < 8) return;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        // sideways, i.e. towards the canvas: drag the block
+        window.clearTimeout(gesture.timer);
+        startTouchDrag(event.clientX, event.clientY);
+      } else {
+        // up/down: the palette scrolls
+        endTouchGesture();
+      }
+    },
+    onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => {
+      const gesture = touchGesture.current;
+      if (!gesture || event.pointerType !== "touch") return;
+      if (gesture.dragging) {
+        placeNode(gesture.node, { x: event.clientX, y: event.clientY });
+      } else {
+        placeNode(gesture.node);
+      }
+      endTouchGesture();
+    },
+    onPointerCancel: endTouchGesture,
+  });
+
+  const iconSrc = (node: any): string | undefined => {
+    if (!node.icon) return undefined;
+    if (node.type === consts.EditableNode) return domainBlockIcon(node as any);
+    if (experienceLevel === "explorer" && operatorIcons[node.label]) {
+      return operatorIcons[node.label];
+    }
+    if (Array.isArray(node.icon)) {
+      return node.type === consts.GateNode || node.type === consts.QubitNode
+        ? node.icon[experienceLevel === "explorer" ? 1 : 0]
+        : node.icon[0];
+    }
+    return node.icon;
+  };
+
+  const isNodeVisible = (node: Node) =>
+    (ancillaMode || node.type !== "ancillaNode") &&
+    (completionGuaranteed ? node.completionGuaranteed : true) &&
+    !!node.compactOptions?.includes(compact);
 
   const toggleCategory = (category: string) => {
     setActiveCategory((prevCategory) =>
@@ -703,8 +857,6 @@ export const AddNodePanel = ({ onAddNode }: AddNodePanelProps) => {
   };
 
   const allNodes = Object.values(categories).flatMap(({ content }) => {
-    console.log("content:", content);
-
     if (Array.isArray(content)) {
       return content;
     }
@@ -738,11 +890,8 @@ export const AddNodePanel = ({ onAddNode }: AddNodePanelProps) => {
             ...(node.displayName ? [node.displayName] : []),
             ...(node.aliases ?? []),
           ].map((l) => l.toLowerCase());
-          const allowedInMode = !(!ancillaMode && node.type === "ancillaNode");
 
-          if (!allowedInMode) continue;
-          if (completionGuaranteed && !node.completionGuaranteed) continue;
-          if (!node.compactOptions.includes(compact)) continue;
+          if (!isNodeVisible(node)) continue;
 
           const startsWithMatch = labels.some((l) => l.startsWith(query));
           const includesMatch =
@@ -762,12 +911,7 @@ export const AddNodePanel = ({ onAddNode }: AddNodePanelProps) => {
     }
 
     if (Array.isArray(nodeGroup)) {
-      return nodeGroup.filter(
-        (node: Node) =>
-          (ancillaMode || node.type !== "ancillaNode") &&
-          (completionGuaranteed ? node.completionGuaranteed : true) &&
-          node.compactOptions?.includes(compact),
-      );
+      return nodeGroup.filter(isNodeVisible);
     }
 
     if (typeof nodeGroup !== "object") {
@@ -778,74 +922,97 @@ export const AddNodePanel = ({ onAddNode }: AddNodePanelProps) => {
       filterNodeGroup(group),
     );
   };
-  //   useEffect(() => {
-  //   console.log(
-  //     "All node labels:",
-  //     allNodes.map((node) => node.label)
-  //   );
-  // }, [allNodes]);
+
+  // height / width of each palette picture, measured when it loads
+  const [iconAspects, setIconAspects] = useState<Record<string, number>>({});
+
+  /** One block of the palette: a small preview with its name below. */
+  const renderTile = (node: Node) => {
+    const src = iconSrc(node);
+    const name = nodeName(node);
+    // multi-qubit gates (CNOT, SWAP, Toffoli, ...) are tall and narrow pictures: give
+    // them a taller preview so they are not shrunk to a sliver
+    const aspect = src ? iconAspects[src] : undefined;
+    // only symbols share a row; pictures of whole blocks, and wide pictures such as
+    // the qubit array, get the full width
+    const large =
+      !!src &&
+      (!COMPACT_TILE_TYPES.has(node.type) ||
+        (aspect !== undefined && aspect < 0.6));
+    // large blocks: same width for all, the height follows the picture
+    const previewHeight = large
+      ? ""
+      : aspect && aspect > 2.2
+        ? "h-64"
+        : aspect && aspect > 1.4
+          ? "h-48"
+          : "h-28";
+    return (
+      <div
+        key={node.label}
+        className={`${large ? "col-span-full " : ""}palette-tile flex flex-col items-center gap-1 rounded-md border border-gray-200 bg-white p-1.5 cursor-grab active:cursor-grabbing hover:border-blue-400 hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition select-none`}
+        onDragStart={(event) => onDragStart(event, node)}
+        onDoubleClick={() => placeNode(node)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            placeNode(node);
+          }
+        }}
+        {...tileTouchHandlers(node)}
+        draggable
+        role="button"
+        tabIndex={0}
+        title={
+          node.description && node.description !== name
+            ? `${name}\n${node.description}`
+            : name
+        }
+      >
+        <div className={`palette-tile-preview ${previewHeight} w-full flex items-center justify-center overflow-hidden`}>
+          {src ? (
+            <img
+              src={src}
+              alt=""
+              draggable={false}
+              onLoad={(event) => {
+                const { naturalWidth, naturalHeight } = event.currentTarget;
+                if (!naturalWidth || iconAspects[src] !== undefined) return;
+                setIconAspects((prev) => ({
+                  ...prev,
+                  [src]: naturalHeight / naturalWidth,
+                }));
+              }}
+              className={
+                large
+                  ? "w-full h-auto pointer-events-none"
+                  : "max-h-full max-w-full object-contain pointer-events-none"
+              }
+            />
+          ) : (
+            <span className="text-xs font-semibold text-gray-700">
+              {name}
+            </span>
+          )}
+        </div>
+        <span className="w-full text-xs leading-tight text-gray-700 text-center line-clamp-2 break-words">
+          {name}
+        </span>
+      </div>
+    );
+  };
+
+  const renderGrid = (nodes: Node[]) => (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2">
+      {nodes.map(renderTile)}
+    </div>
+  );
 
   const renderNodes = (nodeGroup: any): React.ReactNode => {
     if (Array.isArray(nodeGroup)) {
-      const visibleNodes = nodeGroup
-        .filter((node: Node) => node.type !== "ancillaNode")
-        .filter((node: Node) =>
-          completionGuaranteed ? node.completionGuaranteed : true,
-        )
-        .filter((node: Node) => node.compactOptions.includes(compact));
-
+      const visibleNodes = nodeGroup.filter(isNodeVisible);
       if (visibleNodes.length === 0) return null;
-
-      return (
-        <div className="space-y-2 mt-2">
-          {visibleNodes.map((node: Node) => (
-            <div
-              key={node.label}
-              className="group bg-gray-50 text-black-700 hover:border-gray-400 hover:bg-gray-100 py-2 px-3 rounded-md cursor-pointer flex flex-col items-center gap-2 transition-colors"
-              onDragStart={(event) => onDragStart(event, node)}
-              draggable
-              title={node.description || node.label}
-            >
-              {node.icon ? (
-                <img
-                  src={
-                    node.type === consts.EditableNode
-                      ? domainBlockIcon(node as any)
-                      : experienceLevel === "explorer" &&
-                          operatorIcons[node.label]
-                        ? operatorIcons[node.label]
-                        : Array.isArray(node.icon)
-                        ? node.type === consts.GateNode ||
-                          node.type === consts.QubitNode
-                          ? node.icon[experienceLevel === "explorer" ? 1 : 0]
-                          : node.icon[0]
-                        : node.icon
-                  }
-                  alt={typeof node.label === "string" ? node.label : ""}
-                  className={`object-contain ${
-                    node.type === consts.GateNode &&
-                    isControlledGate(node.label)
-                      ? "w-[180px] h-[200px]"
-                      : node.type === consts.GateNode &&
-                          multiControlledGate(node.label)
-                        ? "w-[190px] h-[270px]"
-                        : node.type === consts.GateNode
-                          ? "w-[120px] h-[140px]"
-                          : node.type === consts.SplitterNode ||
-                              node.type === consts.MergerNode
-                            ? "w-[190px] h-[190px]"
-                            : node.type === consts.templates
-                              ? "w-[120px] h-[120px]"
-                              : "w-70 h-70"
-                  }`}
-                />
-              ) : (
-                <span className="font-semibold">{node.label}</span>
-              )}
-            </div>
-          ))}
-        </div>
-      );
+      return renderGrid(visibleNodes);
     }
 
     const entries = Object.entries(nodeGroup).filter(
@@ -855,10 +1022,10 @@ export const AddNodePanel = ({ onAddNode }: AddNodePanelProps) => {
     if (entries.length === 0) return null;
 
     return (
-      <div className="pl-4 space-y-4">
+      <div className="space-y-3">
         {entries.map(([subSubCategory, subSubGroup]) => (
           <div key={subSubCategory}>
-            <div className="text-sm font-semibold text-gray-700 mt-2">
+            <div className="mb-1 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
               {subSubCategory}
             </div>
             {renderNodes(subSubGroup)}
@@ -868,178 +1035,206 @@ export const AddNodePanel = ({ onAddNode }: AddNodePanelProps) => {
     );
   };
 
+  const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      setSearchQuery("");
+      return;
+    }
+    if (e.key === "Enter" && filteredNodes.length > 0) {
+      // add the top result to the middle of the canvas
+      if (placeNode(filteredNodes[0])) setSearchQuery("");
+    }
+  };
+
   return (
     <div className="palette-container h-[calc(100vh_-_60px)] w-full bg-gray-100 overflow-hidden">
-      <aside className="flex flex-col w-full h-full overflow-y-auto p-4 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
-        <input
-          type="text"
-          placeholder="Search nodes..."
-          className="mb-4 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          onKeyDown={(e) => {
-            // console.log("search result, key down: ", e.key)
-            // console.log(filteredNodes)
-            // console.log(onAddNode)
-            if (e.key === "Enter" && filteredNodes.length > 0 && onAddNode) {
-              // get top result
-              const topResult = filteredNodes[0] as any;
-              // console.log("top result", topResult)
-
-              // get mock plugin metadata
-              let resultPluginData = null;
-              if (topResult.type === consts.PluginNode) {
-                const pluginName = topResult.label;
-                const mockMetadata = getMockPluginMetadata(
-                  topResult,
-                  pluginName,
-                );
-                resultPluginData = {
-                  name: pluginName,
-                  mockDataInputs: mockMetadata.dataInputs,
-                  mockDataOutputs: mockMetadata.dataOutputs,
-                  ...topResult.pluginData,
-                };
-              }
-              // add node to canvas
-              onAddNode(topResult, undefined, resultPluginData); // position is undefined --> node added to center of canvas
-
-              // clear search field
-              setSearchQuery("");
-            }
-          }}
-        />
-
-        {searchQuery && (
-          <div className="mb-4">
-            {filteredNodes.map((node: Node) => (
-              <div
-                key={node.label}
-                className="border border-gray-300 bg-gray-50 text-black-700 hover:border-gray-400 hover:bg-gray-100 py-2 px-3 rounded-md cursor-pointer flex flex-col items-center gap-2 transition-colors"
-                onDragStart={(event) => onDragStart(event, node)}
-                draggable
-                title={node.description || node.label}
+      <aside
+        ref={asideRef}
+        className="flex flex-col w-full h-full overflow-y-auto px-3 pb-4 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100"
+      >
+        <div className="sticky top-0 z-10 -mx-3 mb-2 bg-gray-100 px-3 pt-3 pb-2">
+          <div className="relative">
+            <input
+              type="search"
+              placeholder="Search blocks…"
+              aria-label="Search blocks"
+              className="w-full px-3 py-2 pr-8 border border-gray-300 rounded-md bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={onSearchKeyDown}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 rounded text-gray-500 hover:bg-gray-200"
+                onClick={() => setSearchQuery("")}
               >
-                {node.icon ? (
-                  <img
-                    src={
-                      node.type === consts.EditableNode
-                        ? domainBlockIcon(node as any)
-                        : Array.isArray(node.icon)
-                        ? node.type === consts.GateNode
-                          ? node.icon[experienceLevel === "explorer" ? 1 : 0]
-                          : node.icon[0]
-                        : node.icon
-                    }
-                    alt={typeof node.label === "string" ? node.label : ""}
-                    className={`object-contain ${
-                      node.type === consts.GateNode
-                        ? "w-[120px] h-[140px]"
-                        : node.type === consts.SplitterNode ||
-                            node.type === consts.MergerNode
-                          ? "w-[190px] h-[190px]"
-                          : "w-70 h-70"
-                    }`}
-                  />
-                ) : null}
-                <span className="font-semibold text-sm text-center">
-                  {node.displayName ?? node.label}
-                </span>
-              </div>
-            ))}
-            {filteredNodes.length === 0 && (
+                ×
+              </button>
+            )}
+          </div>
+          <p className="mt-1 text-left text-[11px] text-gray-500">
+            Drag a block onto the canvas, or double-click, tap or press Enter
+            to add it.
+          </p>
+        </div>
+
+        {searchQuery ? (
+          <div className="mb-4">
+            {filteredNodes.length > 0 ? (
+              <>
+                <div className="mb-2 text-left text-xs text-gray-500">
+                  {filteredNodes.length} result
+                  {filteredNodes.length === 1 ? "" : "s"} – Enter adds the
+                  first one
+                </div>
+                {renderGrid(filteredNodes)}
+              </>
+            ) : (
               <p className="text-sm text-gray-500 text-center py-2">
-                No nodes found.
+                No blocks found.
               </p>
             )}
           </div>
-        )}
+        ) : (
+          <nav className="space-y-1">
+            {Object.entries(categories).map(
+              ([category, { content, description }]) => {
+                const visibleNodes = filterNodeGroup(content);
+                const shownDescription =
+                  category === consts.dataTypes || category === consts.operator
+                    ? description[completionGuaranteed ? 1 : 0]
+                    : description;
+                if (visibleNodes.length === 0) return null;
+                // data types of a domain profile are stored as "dataTypes"
+                const categoryName =
+                  category === DATA_TYPES_CATEGORY
+                    ? consts.dataTypes
+                    : category;
+                const isOpen = activeCategory === category;
 
-        <nav className="space-y-4">
-          {Object.entries(categories).map(
-            ([category, { content, description }]) => {
-              const visibleNodes = filterNodeGroup(content);
-              const shownDescription =
-                category === consts.dataTypes || category === consts.operator
-                  ? description[completionGuaranteed ? 1 : 0]
-                  : description;
-              if (visibleNodes.length === 0) return null;
-              // data types of a domain profile are stored as "dataTypes"
-              const categoryName =
-                category === DATA_TYPES_CATEGORY ? consts.dataTypes : category;
-
-              return (
-                <div key={category}>
-                  <button
-                    className={`w-full text-left py-2 px-4 font-semibold text-black-700 border-b ${
-                      activeCategory === category
-                        ? "bg-gray-100 text-primary"
-                        : "hover:bg-gray-300"
-                    }`}
-                    onClick={() => toggleCategory(category)}
+                return (
+                  <section
+                    key={category}
+                    className={`rounded-md ${isOpen ? "bg-white shadow-sm" : ""}`}
                   >
-                    <div className="flex items-center gap-2">
-                      {categoryIcons[categoryName] && (
+                    <button
+                      className={`w-full flex items-center gap-2 rounded-md px-2 py-2 text-left font-semibold text-sm ${
+                        isOpen
+                          ? "text-blue-700"
+                          : "text-gray-800 hover:bg-gray-200"
+                      }`}
+                      onClick={() => toggleCategory(category)}
+                      aria-expanded={isOpen}
+                      title={
+                        typeof shownDescription === "string"
+                          ? shownDescription
+                          : undefined
+                      }
+                    >
+                      {categoryIcons[categoryName] ? (
                         <img
                           src={categoryIcons[categoryName]}
-                          alt={`${categoryName} icon`}
-                          className="w-9 h-9"
+                          alt=""
+                          className="palette-category-icon w-6 h-6 object-contain shrink-0"
                         />
+                      ) : (
+                        <span className="w-6 h-6 shrink-0" />
                       )}
-                      <span>{categoryName}</span>
-                    </div>
-                    {description && (
-                      <div className="text-sm text-gray-600 mt-1 ml-11">
-                        {shownDescription}
+                      <span className="flex-1 min-w-0 truncate">
+                        {categoryName}
+                      </span>
+                      {countBadge(visibleNodes.length)}
+                      <span
+                        className={`shrink-0 text-gray-500 text-xs transition-transform ${isOpen ? "rotate-90" : ""}`}
+                        aria-hidden
+                      >
+                        ▶
+                      </span>
+                    </button>
+
+                    {isOpen && (
+                      <div className="px-2 pb-3">
+                        {description && (
+                          <p className="mb-2 text-left text-xs text-gray-500">
+                            {shownDescription}
+                          </p>
+                        )}
+                        {Array.isArray(content) ? (
+                          renderNodes(content)
+                        ) : (
+                          <div className="space-y-1">
+                            {Object.entries(content)
+                              .filter(
+                                ([, subGroup]) =>
+                                  filterNodeGroup(subGroup).length > 0,
+                              )
+                              .map(([subcategory, subGroup]) => {
+                                const key = `${category}-${subcategory}`;
+                                const subOpen = activeSubcategories.has(key);
+                                return (
+                                  <div key={subcategory}>
+                                    <button
+                                      className="w-full flex items-center gap-2 rounded px-1 py-1.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-100"
+                                      onClick={() => toggleSubcategory(key)}
+                                      aria-expanded={subOpen}
+                                    >
+                                      <span
+                                        className={`shrink-0 text-gray-400 text-[10px] transition-transform ${subOpen ? "rotate-90" : ""}`}
+                                        aria-hidden
+                                      >
+                                        ▶
+                                      </span>
+                                      <span className="flex-1 min-w-0 truncate">
+                                        {subcategory}
+                                      </span>
+                                      {countBadge(
+                                        filterNodeGroup(subGroup).length,
+                                      )}
+                                    </button>
+                                    {subOpen && (
+                                      <div className="mt-1 mb-2">
+                                        {renderNodes(subGroup)}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        )}
                       </div>
                     )}
-                  </button>
-
-                  {activeCategory === category && (
-                    <div className="pl-4 mt-2 space-y-4">
-                      {Array.isArray(content)
-                        ? renderNodes(content)
-                        : Object.entries(content)
-                            .filter(
-                              ([, subGroup]) =>
-                                filterNodeGroup(subGroup).length > 0,
-                            )
-                            .map(([subcategory, subGroup]) => (
-                              <div key={subcategory}>
-                                <button
-                                  className="w-full text-left py-2 px-3 font-semibold text-gray-700 hover:bg-gray-200 rounded flex items-center justify-between"
-                                  onClick={() =>
-                                    toggleSubcategory(
-                                      `${category}-${subcategory}`,
-                                    )
-                                  }
-                                >
-                                  <span>{subcategory}</span>
-                                  <span className="text-gray-500">
-                                    {activeSubcategories.has(
-                                      `${category}-${subcategory}`,
-                                    )
-                                      ? "▼"
-                                      : "▶"}
-                                  </span>
-                                </button>
-                                {activeSubcategories.has(
-                                  `${category}-${subcategory}`,
-                                ) && (
-                                  <div className="pl-2 mt-2">
-                                    {renderNodes(subGroup)}
-                                  </div>
-                                )}
-                              </div>
-                            ))}
-                    </div>
-                  )}
-                </div>
-              );
-            },
-          )}
-        </nav>
+                  </section>
+                );
+              },
+            )}
+          </nav>
+        )}
       </aside>
+
+      {touchGhost && (
+        <div
+          className="pointer-events-none fixed z-[1000] flex h-20 w-20 items-center justify-center rounded-md border-2 border-blue-400 bg-white/90 p-1 shadow-lg"
+          style={{
+            left: touchGhost.x,
+            top: touchGhost.y,
+            transform: "translate(-50%, -50%)",
+          }}
+        >
+          {iconSrc(touchGhost.node) ? (
+            <img
+              src={iconSrc(touchGhost.node)}
+              alt=""
+              className="max-h-full max-w-full object-contain"
+            />
+          ) : (
+            <span className="text-xs font-semibold">
+              {nodeName(touchGhost.node)}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 };

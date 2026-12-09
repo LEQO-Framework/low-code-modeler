@@ -10,19 +10,23 @@ type PanelProps = {
     customPosition?: { x: number; y: number },
     pluginData?: any,
   ) => void;
+  onPlaceNode?: (
+    data: Record<string, string>,
+    point?: { x: number; y: number },
+  ) => boolean;
 };
 
 const selector = (state: { selectedNode: Node | null }) => ({
   selectedNode: state.selectedNode,
 });
 
-export const Palette = ({ onAddNode }: PanelProps) => {
+export const Palette = ({ onAddNode, onPlaceNode }: PanelProps) => {
   const { selectedNode } = useStore(selector, shallow);
   const CurrentPanel = getPanel(selectedNode?.type || "");
 
   return (
     <div className="bg-gray-100 border-gray-200 ">
-      <CurrentPanel onAddNode={onAddNode} />
+      <CurrentPanel onAddNode={onAddNode} onPlaceNode={onPlaceNode} />
     </div>
   );
 };

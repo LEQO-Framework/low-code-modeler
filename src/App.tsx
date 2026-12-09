@@ -19,6 +19,7 @@ import ReactFlow, {
   applyNodeChanges,
   NodeChange,
   XYPosition,
+  useStoreApi,
 } from "reactflow";
 import "reactflow/dist/style.css";
 import { v4 as uuidv4 } from "uuid";
@@ -38,9 +39,14 @@ import { nodesConfig, tutorial } from "./config/site";
 import { appendHistory, useStore } from "./config/store";
 import { expandsWithoutQasm, openBlock } from "./lib/circuitLevel";
 import { analyzeComponents } from "./lib/componentAnalyzer";
+import { buildTemplateInsertion } from "./lib/templateInsert";
 import { useShallow } from "zustand/react/shallow";
 import { findNodeDefinition, handleDragOver } from "./lib/utils";
 import useKeyBindings from "./hooks/useKeyBindings";
+import {
+  useCoarsePointer,
+  useLongPressContextMenu,
+} from "./hooks/useTouchSupport";
 import { toSvg } from "html-to-image";
 import {
   captureFlowPreview,
@@ -144,11 +150,88 @@ const OPENTOSCA_NS = "https://github.com/UST-QuAntiL/OpenTOSCA";
  */
 function withHostIp(url: string, hostIp: string): string {
   if (!hostIp) return url;
-  const parsed = new URL(url);
+  let parsed: URL | null = null;
+  try {
+    parsed = new URL(url);
+  } catch {
+    // handled below
+  }
+  // "localhost:8090/..." parses with "localhost:" as the scheme.
+  if (!parsed || !/^https?:$/.test(parsed.protocol)) {
+    throw new Error(
+      `Invalid endpoint "${url}". Enter a full URL including the scheme, e.g. http://localhost:8090/engine-rest.`,
+    );
+  }
   if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
     parsed.hostname = hostIp;
   }
   return parsed.toString().replace(/\/$/, "");
+}
+
+/** Base64-encodes a string as UTF-8 (plain btoa throws above U+00FF). */
+function utf8ToBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+/** Decodes base64 content (e.g. from the GitHub API) as UTF-8. */
+function base64ToUtf8(base64: string): string {
+  const binary = atob(base64.replace(/\s/g, ""));
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+/** Links of a model generation job; the backend serves them under /job/<id>/. */
+function generationJobLinks(endpoint: string, jobId: string) {
+  return {
+    request: `${endpoint}/job/${jobId}/request`,
+    result: `${endpoint}/job/${jobId}/result`,
+  };
+}
+
+/** Order-independent snapshot of the shared canvas (Yjs maps). */
+function sharedCanvasSnapshot(): string {
+  const sorted = (map: { entries(): Iterable<[string, unknown]> }) =>
+    Array.from(map.entries()).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return JSON.stringify([sorted(nodesMap), sorted(edgesMap)]);
+}
+
+const ENDPOINT_STORAGE_PREFIX = "lcm-endpoint:";
+
+/**
+ * useState for an endpoint setting that is persisted in localStorage, so it
+ * survives a reload. Falls back to the default (from .env) if storage is not
+ * available.
+ */
+function usePersistedEndpoint(
+  key: string,
+  defaultValue: string,
+): [string, React.Dispatch<React.SetStateAction<string>>] {
+  const [value, setValue] = useState<string>(() => {
+    try {
+      const stored = localStorage.getItem(ENDPOINT_STORAGE_PREFIX + key);
+      if (stored !== null) return stored;
+    } catch {
+      // storage not available
+    }
+    return defaultValue;
+  });
+  useEffect(() => {
+    try {
+      if (value === defaultValue) {
+        localStorage.removeItem(ENDPOINT_STORAGE_PREFIX + key);
+      } else {
+        localStorage.setItem(ENDPOINT_STORAGE_PREFIX + key, value ?? "");
+      }
+    } catch {
+      // storage not available
+    }
+  }, [key, value, defaultValue]);
+  return [value, setValue];
 }
 
 const selector = (state: {
@@ -281,14 +364,36 @@ const getNodeCenter = (node: Node) => {
   };
 };
 
+/**
+ * Extra distance (in flow units) around a dragged node within which it still "hits" an
+ * edge. Without it the node's center had to lie almost exactly on the edge.
+ */
+const EDGE_SPLIT_MARGIN = 28;
+
+/** Maximum distance (in flow units) between a dragged node's center and an edge to split it. */
+const getEdgeSplitTolerance = (node: Node) =>
+  Math.max((node.width ?? 0) / 2, (node.height ?? 0) / 2, 32) +
+  EDGE_SPLIT_MARGIN;
+
+/**
+ * Finds the point of a rendered edge that is closest to `point` (flow coordinates).
+ *
+ * The path is first sampled densely along its whole length and the best sample is then
+ * refined locally. (Sampling only a handful of points first missed the nearest segment of
+ * long step edges, which made edges hard to hit while dragging a node onto them.)
+ *
+ * @param maxScreenDistance optional: edges whose bounding box is farther away than this
+ *   (in screen pixels) are skipped without sampling.
+ */
 const getClosestRenderedEdgePoint = (
   edgeId: string,
   point: { x: number; y: number },
   reactFlowInstance: any,
+  maxScreenDistance?: number,
 ) => {
-  const edgeElement = Array.from(
-    document.querySelectorAll<SVGGElement>(".react-flow__edge"),
-  ).find((element) => element.dataset.testid === `rf__edge-${edgeId}`);
+  const edgeElement = document.querySelector<SVGGElement>(
+    `.react-flow__edge[data-testid="rf__edge-${CSS.escape(edgeId)}"]`,
+  );
   const path = edgeElement?.querySelector<SVGPathElement>(
     ".react-flow__edge-path",
   );
@@ -299,62 +404,69 @@ const getClosestRenderedEdgePoint = (
   if (!matrix) return null;
 
   const pointOnScreen = reactFlowInstance.flowToScreenPosition(point);
+
+  if (maxScreenDistance !== undefined) {
+    const box = path.getBBox();
+    const a = new DOMPoint(box.x, box.y).matrixTransform(matrix);
+    const b = new DOMPoint(box.x + box.width, box.y + box.height).matrixTransform(
+      matrix,
+    );
+    if (
+      pointOnScreen.x < Math.min(a.x, b.x) - maxScreenDistance ||
+      pointOnScreen.x > Math.max(a.x, b.x) + maxScreenDistance ||
+      pointOnScreen.y < Math.min(a.y, b.y) - maxScreenDistance ||
+      pointOnScreen.y > Math.max(a.y, b.y) + maxScreenDistance
+    ) {
+      return null;
+    }
+  }
+
   const totalLength = path.getTotalLength();
+  if (!Number.isFinite(totalLength)) return null;
 
-  let searchStartProgress = 0;
-  let searchEndProgress = 1;
-  let closest: {
-    distance: number;
-    screenPoint: { x: number; y: number };
-    progress: number;
-  } | null = null;
-
-  const refinementSteps = 5;
-  const samplesPerStep = 10;
-  for (let step = 0; step < refinementSteps; step += 1) {
-    const progressStep =
-      (searchEndProgress - searchStartProgress) / samplesPerStep;
-
-    for (let index = 0; index <= samplesPerStep; index += 1) {
-      const pathProgress = searchStartProgress + progressStep * index;
-      const pathPoint = path.getPointAtLength(totalLength * pathProgress);
-
-      const screenPoint = new DOMPoint(
-        pathPoint.x,
-        pathPoint.y,
-      ).matrixTransform(matrix);
-
-      const distance = Math.hypot(
+  const sampleAt = (progress: number) => {
+    const pathPoint = path.getPointAtLength(totalLength * progress);
+    const screenPoint = new DOMPoint(pathPoint.x, pathPoint.y).matrixTransform(
+      matrix,
+    );
+    return {
+      progress,
+      distance: Math.hypot(
         pointOnScreen.x - screenPoint.x,
         pointOnScreen.y - screenPoint.y,
-      );
-
-      if (!closest || distance < closest.distance) {
-        closest = {
-          distance,
-          progress: pathProgress,
-          screenPoint: {
-            x: screenPoint.x,
-            y: screenPoint.y,
-          },
-        };
-      }
-    }
-
-    if (closest) {
-      searchStartProgress = Math.max(0, closest.progress - progressStep);
-      searchEndProgress = Math.min(1, closest.progress + progressStep);
-    }
-  }
-
-  if (!closest) {
-    return null;
-  } else {
-    return {
-      distance: closest.distance,
-      point: reactFlowInstance.screenToFlowPosition(closest.screenPoint),
+      ),
+      screenPoint: { x: screenPoint.x, y: screenPoint.y },
     };
+  };
+
+  // dense pass: one sample about every 8 flow units, so no segment is skipped
+  const coarseSamples = Math.min(
+    500,
+    Math.max(16, Math.ceil(totalLength / 8)),
+  );
+  let closest = sampleAt(0);
+  for (let index = 1; index <= coarseSamples; index += 1) {
+    const candidate = sampleAt(index / coarseSamples);
+    if (candidate.distance < closest.distance) closest = candidate;
   }
+
+  // local refinement around the best sample
+  let window = 1 / coarseSamples;
+  for (let step = 0; step < 4; step += 1) {
+    const start = Math.max(0, closest.progress - window);
+    const end = Math.min(1, closest.progress + window);
+    const samples = 8;
+    for (let index = 0; index <= samples; index += 1) {
+      const candidate = sampleAt(start + ((end - start) * index) / samples);
+      if (candidate.distance < closest.distance) closest = candidate;
+    }
+    window /= 4;
+  }
+
+  return {
+    distance: closest.distance,
+    point: reactFlowInstance.screenToFlowPosition(closest.screenPoint),
+  };
 };
 
 function App() {
@@ -474,16 +586,25 @@ function App() {
   const [, setMenu] = useState(null);
   const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [isManageTemplatesOpen, setIsManageTemplatesOpen] = useState(false);
-  const [nisqAnalyzerEndpoint, setNisqAnalyzerEndpoint] = useState(
+  const [nisqAnalyzerEndpoint, setNisqAnalyzerEndpoint] = usePersistedEndpoint(
+    "nisqAnalyzer",
     import.meta.env.VITE_NISQ_ANALYZER || "http://localhost:8098/nisq-analyzer",
   );
-  const [camundaEndpoint, setCamundaEndpoint] = useState(
+  const [camundaEndpoint, setCamundaEndpoint] = usePersistedEndpoint(
+    "camunda",
     import.meta.env.VITE_CAMUNDA7_ENDPOINT ||
       "http://localhost:8090/engine-rest",
   );
-  const [hostIp, setHostIp] = useState(import.meta.env.VITE_HOST_IP || "");
-  const [wineryEndpoint, setWineryEndpoint] = useState(DEFAULT_WINERY_ENDPOINT);
-  const [opentoscaEndpoint, setOpentoscaEndpoint] = useState(
+  const [hostIp, setHostIp] = usePersistedEndpoint(
+    "hostIp",
+    import.meta.env.VITE_HOST_IP || "",
+  );
+  const [wineryEndpoint, setWineryEndpoint] = usePersistedEndpoint(
+    "winery",
+    DEFAULT_WINERY_ENDPOINT,
+  );
+  const [opentoscaEndpoint, setOpentoscaEndpoint] = usePersistedEndpoint(
+    "opentosca",
     import.meta.env.VITE_OPENTOSCA_ENDPOINT || "http://localhost:1337/csars",
   );
   // The Winery helpers (winery.ts) read the endpoint from module state.
@@ -497,29 +618,38 @@ function App() {
   const [mistralToken, setMistralToken] = useState(
     import.meta.env.VITE_MISTRAL_TOKEN,
   );
-  const [qunicornEndpoint, setQunicornEndpoint] = useState(
+  const [qunicornEndpoint, setQunicornEndpoint] = usePersistedEndpoint(
+    "qunicorn",
     import.meta.env.VITE_QUNICORN || "http://localhost:8080",
   );
-  const [lowcodeBackendEndpoint, setLowcodeBackendEndpoint] = useState(
-    import.meta.env.VITE_LOW_CODE_BACKEND || "http://localhost:8000",
-  );
+  const [lowcodeBackendEndpoint, setLowcodeBackendEndpoint] =
+    usePersistedEndpoint(
+      "lowcodeBackend",
+      import.meta.env.VITE_LOW_CODE_BACKEND || "http://localhost:8000",
+    );
 
-  const [patternAtlasApiEndpoint, setPatternAtlasApiEndpoint] = useState(
-    import.meta.env.VITE_PATTERN_ATLAS_API ||
-      "http://localhost:1977/patternatlas/patternLanguages/af7780d5-1f97-4536-8da7-4194b093ab1d",
-  );
-  const [patternAtlasUiEndpoint, setPatternAtlasUiEndpoint] = useState(
-    import.meta.env.VITE_PATTERN_ATLAS_UI || "http://localhost:1978",
-  );
-  const [qcAtlasEndpoint, setQcAtlasEndpoint] = useState(
+  const [patternAtlasApiEndpoint, setPatternAtlasApiEndpoint] =
+    usePersistedEndpoint(
+      "patternAtlasApi",
+      import.meta.env.VITE_PATTERN_ATLAS_API ||
+        "http://localhost:1977/patternatlas/patternLanguages/af7780d5-1f97-4536-8da7-4194b093ab1d",
+    );
+  const [patternAtlasUiEndpoint, setPatternAtlasUiEndpoint] =
+    usePersistedEndpoint(
+      "patternAtlasUi",
+      import.meta.env.VITE_PATTERN_ATLAS_UI || "http://localhost:1978",
+    );
+  const [qcAtlasEndpoint, setQcAtlasEndpoint] = usePersistedEndpoint(
+    "qcAtlas",
     import.meta.env.VITE_QC_ATLAS || "http://localhost:6626",
   );
-  const [generationBackendEndpoint, setGenerationBackendEndpoint] = useState(
-    import.meta.env.VITE_GENERATION_BACKEND || "http://localhost:3000",
-  );
-  const [collaborationEndpoint, setCollaborationEndpoint] = useState(
-    DEFAULT_COLLABORATION_ENDPOINT,
-  );
+  const [generationBackendEndpoint, setGenerationBackendEndpoint] =
+    usePersistedEndpoint(
+      "generationBackend",
+      import.meta.env.VITE_GENERATION_BACKEND || "http://localhost:3000",
+    );
+  const [collaborationEndpoint, setCollaborationEndpoint] =
+    usePersistedEndpoint("collaboration", DEFAULT_COLLABORATION_ENDPOINT);
   const [activeTab, setActiveTab] = useState("editor");
   const [warningExecution, setWarningExecution] = useState(false);
   const [contextMenu, setContextMenu] = useState<{
@@ -552,6 +682,19 @@ function App() {
       top: clientY - (bounds?.top ?? 0),
       left: clientX - (bounds?.left ?? 0),
     };
+  };
+
+  /**
+   * Like toContextMenuPosition, for drag events: when a block is dragged with a finger,
+   * React Flow passes a TouchEvent, which has no clientX/clientY of its own. Returns no
+   * position (keeps the current one) if the event has no coordinates.
+   */
+  const toContextMenuPositionFromEvent = (event: any) => {
+    const touch = event?.changedTouches?.[0] ?? event?.touches?.[0];
+    const clientX = touch?.clientX ?? event?.clientX;
+    const clientY = touch?.clientY ?? event?.clientY;
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return {};
+    return toContextMenuPosition(clientX, clientY);
   };
 
   const onNodeContextMenu = useCallback(
@@ -614,7 +757,10 @@ function App() {
     if (!node) return;
     let qasm: string | null = null;
     if (!expandsWithoutQasm(node, nodes, edges)) {
-      showToast("Compiling the model to get the circuit of this block…", "info");
+      showToast(
+        "Compiling the model to get the circuit of this block…",
+        "info",
+      );
       try {
         const components = await analyzeComponents(
           nodes,
@@ -681,6 +827,17 @@ function App() {
   const [isPatternImplementationOpen, setIsPatternImplementationOpen] =
     useState(false);
   const [lassoMode, setLassoMode] = useState(false);
+
+  // ---- touch support
+  const isCoarsePointer = useCoarsePointer();
+  // touch has no Shift key: this toggle makes every tap add to / remove from the selection
+  const [touchMultiSelect, setTouchMultiSelect] = useState(false);
+  const reactFlowStoreApi = useStoreApi();
+  useEffect(() => {
+    reactFlowStoreApi.setState({ multiSelectionActive: touchMultiSelect });
+  }, [touchMultiSelect, reactFlowStoreApi]);
+  // holding a finger on a block or the canvas opens the context menu
+  useLongPressContextMenu(reactFlowWrapper);
 
   const [mathMode, setMathMode] = useState(false);
   const [qasmEditorMode, setQasmEditorMode] = useState(false);
@@ -876,8 +1033,15 @@ If none apply, return { "algorithms": [] }.
     setCompletionGuaranteed(newValues.completionGuaranteed);
     setAutoConnectOnEdgeDrop(newValues.autoConnectOnEdgeDrop);
     setAutoConnectOnSameLine(newValues.autoConnectOnSameLine);
-    setCollaborationModeOn(newValues.collaborationMode); // passt das?? lieber onToggleCollaborationMode?
-    onUserNameChange(newValues.userName);
+    // Use the toggle handler, so cursor, user name and canvas state are set
+    // up or cleaned up the same way as with the toolbar toggle.
+    const collaborationModeChanged =
+      Boolean(newValues.collaborationMode) !== collaborationModeOn;
+    if (collaborationModeChanged) {
+      onToggleCollaborationMode();
+    } else if (collaborationModeOn) {
+      onUserNameChange(newValues.userName);
+    }
 
     setIsConfigOpen(false);
   };
@@ -962,7 +1126,7 @@ If none apply, return { "algorithms": [] }.
   const [isTestingModalOpen, setIsTestingModalOpen] = useState(false);
   const [toast, setToast] = useState<{
     message: React.ReactNode;
-    type: "success" | "error" | "info";
+    type: "success" | "error" | "info" | "warning";
   } | null>(null);
 
   const [, setWorkflow] = useState("");
@@ -972,7 +1136,7 @@ If none apply, return { "algorithms": [] }.
 
   const showToast = (
     message: React.ReactNode,
-    type: "success" | "error" | "info",
+    type: "success" | "error" | "info" | "warning",
   ) => {
     setToast({ message, type });
   };
@@ -984,6 +1148,13 @@ If none apply, return { "algorithms": [] }.
   }, [typeError, showToast, setTypeError]);
 
   const isSyncingFromRemote = useRef(false);
+  // Collaboration is on, but the canvas is only bound to the room once the
+  // first handshake with the server is done (see effect 1).
+  const [collaborationSynced, setCollaborationSynced] = useState(false);
+  const collaborationActive = collaborationModeOn && collaborationSynced;
+  // Room content when collaboration was last left; used to tell whether
+  // someone changed the room in the meantime.
+  const sharedCanvasWhenLeft = useRef<string | null>(null);
 
   const stripTransientNodeState = useCallback((node: Node) => {
     const {
@@ -1004,23 +1175,9 @@ If none apply, return { "algorithms": [] }.
   useEffect(() => {
     if (!collaborationModeOn) {
       disconnectCollaboration();
+      setCollaborationSynced(false);
       return;
     }
-
-    // If the room is empty (or the server is not reachable yet), share the
-    // current canvas instead of replacing it with the empty room state.
-    // A room that already has content wins over the local canvas.
-    if (nodesMap.size === 0 && edgesMap.size === 0) {
-      const { nodes: localNodes, edges: localEdges } = useStore.getState();
-      ydoc.transact(() => {
-        localNodes.forEach((node: Node) =>
-          nodesMap.set(node.id, stripTransientNodeState(node)),
-        );
-        localEdges.forEach((edge: Edge) => edgesMap.set(edge.id, edge));
-      });
-    }
-
-    connectCollaboration(collaborationEndpoint);
 
     const updateFromRemote = () => {
       // set flag, so that this is ignored by effect 2
@@ -1072,22 +1229,66 @@ If none apply, return { "algorithms": [] }.
       }, 50);
     };
 
-    // Listen to remote changes on the Yjs maps
-    nodesMap.observe(updateFromRemote);
-    edgesMap.observe(updateFromRemote);
+    // Decide only after the first handshake with the server, so the local
+    // Y.Doc state (empty, or left over from an earlier session) is not
+    // mistaken for the room state. Until then the local canvas stays as it is
+    // and nothing is written into the shared maps (also if no server is
+    // reachable).
+    let bound = false;
+    const onSynced = () => {
+      if (bound) return;
+      bound = true;
 
-    // Run immediately on mount/enable to pull initial room state
-    updateFromRemote();
+      const roomIsEmpty = nodesMap.size === 0 && edgesMap.size === 0;
+      const roomUnchangedSinceLeft =
+        sharedCanvasWhenLeft.current !== null &&
+        sharedCanvasWhenLeft.current === sharedCanvasSnapshot();
+      if (roomIsEmpty || roomUnchangedSinceLeft) {
+        // Share the current canvas, including edits made while collaboration
+        // was off. A room that others changed in the meantime wins instead.
+        const { nodes: localNodes, edges: localEdges } = useStore.getState();
+        const localNodeIds = new Set(localNodes.map((n: Node) => n.id));
+        const localEdgeIds = new Set(localEdges.map((e: Edge) => e.id));
+        ydoc.transact(() => {
+          localNodes.forEach((node: Node) =>
+            nodesMap.set(node.id, stripTransientNodeState(node)),
+          );
+          localEdges.forEach((edge: Edge) => edgesMap.set(edge.id, edge));
+          Array.from(nodesMap.keys()).forEach((id) => {
+            if (!localNodeIds.has(id)) nodesMap.delete(id);
+          });
+          Array.from(edgesMap.keys()).forEach((id) => {
+            if (!localEdgeIds.has(id)) edgesMap.delete(id);
+          });
+        });
+      }
+
+      // Listen to remote changes on the Yjs maps
+      nodesMap.observe(updateFromRemote);
+      edgesMap.observe(updateFromRemote);
+      // Pull the room state into the canvas
+      updateFromRemote();
+      setCollaborationSynced(true);
+    };
+
+    yProvider.on("synced", onSynced);
+    connectCollaboration(collaborationEndpoint);
+    if (yProvider.isSynced) onSynced();
 
     return () => {
-      nodesMap.unobserve(updateFromRemote);
-      edgesMap.unobserve(updateFromRemote);
+      yProvider.off("synced", onSynced);
+      setCollaborationSynced(false);
+      if (bound) {
+        nodesMap.unobserve(updateFromRemote);
+        edgesMap.unobserve(updateFromRemote);
+        sharedCanvasWhenLeft.current = sharedCanvasSnapshot();
+      }
     };
   }, [collaborationModeOn, collaborationEndpoint, stripTransientNodeState]);
 
   // EFFECT 2: Local-to-Remote (Zustand to Yjs)
   useEffect(() => {
-    if (!collaborationModeOn || isSyncingFromRemote.current) return;
+    if (!collaborationActive || isSyncingFromRemote.current) return;
 
     // Bundle operations into a single transaction block
     ydoc.transact(() => {
@@ -1130,7 +1331,7 @@ If none apply, return { "algorithms": [] }.
         }
       });
     });
-  }, [nodes, edges, collaborationModeOn]);
+  }, [nodes, edges, collaborationActive]);
 
   // useEffect(() => {
   //   console.log("rerun")
@@ -1384,8 +1585,24 @@ If none apply, return { "algorithms": [] }.
             const children = allNodes.filter(
               (n) => n.parentNode === groupId && n.type !== "groupNode",
             );
-            // check whether the handle ID contains a child node ID
-            const match = children.find((n) => handleId.includes(n.id));
+            // the handle ID ends with the ID of the node it belongs to, which can also
+            // sit in a nested group
+            const isInside = (n: Node) => {
+              let parentId = n.parentNode;
+              while (parentId) {
+                if (parentId === groupId) return true;
+                parentId = allNodes.find((p) => p.id === parentId)?.parentNode;
+              }
+              return false;
+            };
+            const match = allNodes
+              .filter(
+                (n) =>
+                  n.type !== "groupNode" &&
+                  handleId.endsWith(n.id) &&
+                  isInside(n),
+              )
+              .toSorted((a, b) => b.id.length - a.id.length)[0];
             if (match) return match;
             // fallback: for a group handle (groupInput/groupOutput),
             // take the first or last child node
@@ -1598,10 +1815,7 @@ If none apply, return { "algorithms": [] }.
             result: job.result,
             semanticScore: job.semanticScore,
             missingValues: job.missingValues,
-            links: {
-              request: `${generationBackendEndpoint}/job/${job.id}/request`,
-              result: `${generationBackendEndpoint}/job/${job.id}/result`,
-            },
+            links: generationJobLinks(generationBackendEndpoint, job.id),
           }));
         } else {
           console.error("Failed to fetch generation jobs:", jobsRes.status);
@@ -2446,7 +2660,9 @@ If none apply, return { "algorithms": [] }.
     const node = nodes.find((n) => n.id === nodeId);
     if (!node) return null;
     const label = node.data?.label;
-    return typeof label === "string" && label.trim() ? label : node.type ?? nodeId;
+    return typeof label === "string" && label.trim()
+      ? label
+      : (node.type ?? nodeId);
   };
 
   const focusNodeFromValidation = (nodeId: string) => {
@@ -2753,6 +2969,7 @@ If none apply, return { "algorithms": [] }.
       currentNodes.map((current) => [current.id, current]),
     );
     const draggedCenter = getNodeCenter(draggedNode);
+    const tolerance = getEdgeSplitTolerance(draggedNode);
     const closest = currentEdges
       .filter(
         (edge) =>
@@ -2766,6 +2983,7 @@ If none apply, return { "algorithms": [] }.
           edge.id,
           draggedCenter,
           reactFlowInstance,
+          tolerance * reactFlowInstance.getZoom(),
         );
         if (!renderedPoint) return null;
         return {
@@ -2782,11 +3000,6 @@ If none apply, return { "algorithms": [] }.
           !best || candidate.distance < best.distance ? candidate : best,
         undefined,
       );
-    const tolerance = Math.max(
-      (draggedNode.width ?? 0) / 2,
-      (draggedNode.height ?? 0) / 2,
-      32,
-    );
     if (!closest || closest.distance > tolerance) return;
 
     const closestEdge = closest.edge;
@@ -3137,7 +3350,7 @@ If none apply, return { "algorithms": [] }.
         console.log("moving context menu for node", node.id);
         setContextMenu((prev) => ({
           ...prev,
-          ...toContextMenuPosition(evt.clientX, evt.clientY),
+          ...toContextMenuPositionFromEvent(evt),
         }));
       }
     },
@@ -3393,7 +3606,7 @@ If none apply, return { "algorithms": [] }.
 
       const activeName = cursors[myClientId]?.name || userName || "unknown";
 
-      if (collaborationModeOn) {
+      if (collaborationActive) {
         console.log("ON DROP: collab mode on", collaborationModeOn);
 
         nodesMap.set(newNode.id, newNode);
@@ -3423,6 +3636,7 @@ If none apply, return { "algorithms": [] }.
       reactFlowInstance,
       setNodes,
       collaborationModeOn,
+      collaborationActive,
       cursors,
       myClientId,
       userName,
@@ -3438,35 +3652,55 @@ If none apply, return { "algorithms": [] }.
 
       const label = event.dataTransfer.getData("application/reactflow/label");
 
-      if (label == qaoa) {
-        loadFlow(qaoa_algorithm);
-        return;
-      } else if (label == swap_test) {
-        loadFlow(swap_test_algorithm);
-        return;
-      } else if (label == hadamard_test_imaginary_part) {
-        loadFlow(hadamard_test_imaginary_part_algorithm);
-        return;
-      } else if (label == hadamard_test_real_part) {
-        loadFlow(hadamard_test_real_part_algorithm);
-        return;
-      } else if (label == grover) {
-        loadFlow(grover_algorithm);
-        return;
-      } else if (label == quantum_k_means) {
-        loadFlow(quantum_k_means_algorithm);
-        return;
-      } else if (label.startsWith(custom_template)) {
-        const userTemplateFlowData = JSON.parse(
-          event.dataTransfer.getData("application/reactflow/templateFlowData"),
+      // Templates are added to the current model inside a collapsible group
+      // instead of replacing the whole model.
+      const builtInTemplates: Record<string, any> = {
+        [qaoa]: qaoa_algorithm,
+        [swap_test]: swap_test_algorithm,
+        [hadamard_test_imaginary_part]: hadamard_test_imaginary_part_algorithm,
+        [hadamard_test_real_part]: hadamard_test_real_part_algorithm,
+        [grover]: grover_algorithm,
+        [quantum_k_means]: quantum_k_means_algorithm,
+      };
+      let templateFlow = builtInTemplates[label];
+      if (!templateFlow && label.startsWith(custom_template)) {
+        const raw = event.dataTransfer.getData(
+          "application/reactflow/templateFlowData",
         );
-
-        if (userTemplateFlowData) {
-          loadFlow(userTemplateFlowData);
-        } else {
+        templateFlow = raw ? JSON.parse(raw) : null;
+        if (!templateFlow) {
           console.error(`User Template ${label} not found.`);
+          return;
         }
-
+      }
+      if (templateFlow) {
+        if (!reactFlowInstance || !reactFlowWrapper?.current) return;
+        const bounds = reactFlowWrapper.current.getBoundingClientRect();
+        const dropPosition = reactFlowInstance.project({
+          x: event.clientX - bounds.left,
+          y: event.clientY - bounds.top,
+        });
+        const groupLabel = label.startsWith(custom_template)
+          ? (templateFlow.metadata?.[0]?.name ??
+            templateFlow.metadata?.name ??
+            label)
+          : label;
+        const inserted = buildTemplateInsertion(
+          templateFlow,
+          dropPosition,
+          groupLabel,
+        );
+        if (inserted.nodes.length === 0) return;
+        const withTypes = inserted.nodes.map((n) => withPortTypes(n));
+        reactFlowInstance.setNodes((nds) => [
+          ...nds.map((n) => (n.selected ? { ...n, selected: false } : n)),
+          ...withTypes,
+        ]);
+        reactFlowInstance.setEdges((eds) => [...eds, ...inserted.edges]);
+        if (collaborationModeOn) {
+          withTypes.forEach((n) => nodesMap.set(n.id, n));
+          inserted.edges.forEach((e) => edgesMap.set(e.id, e));
+        }
         return;
       }
 
@@ -3515,6 +3749,40 @@ If none apply, return { "algorithms": [] }.
       collaborationModeOn,
       cursors,
     ],
+  );
+
+  /**
+   * Adds a palette block from its drag data, as if it had been dropped at `point`
+   * (screen coordinates) or, without a point, in the middle of the visible canvas.
+   * Used for touch (where HTML5 drag and drop does not exist), tap, double-click and
+   * Enter in the palette search. Returns false when the point is outside the canvas.
+   */
+  const placeFromPalette = useCallback(
+    (data: Record<string, string>, point?: { x: number; y: number }) => {
+      const bounds = reactFlowWrapper.current?.getBoundingClientRect();
+      if (!bounds || !reactFlowInstance) return false;
+      if (
+        point &&
+        (point.x < bounds.left ||
+          point.x > bounds.right ||
+          point.y < bounds.top ||
+          point.y > bounds.bottom)
+      ) {
+        return false;
+      }
+      const target = point ?? {
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2,
+      };
+      onDrop({
+        preventDefault: () => {},
+        clientX: target.x,
+        clientY: target.y,
+        dataTransfer: { getData: (key: string) => data[key] ?? "" },
+      });
+      return true;
+    },
+    [onDrop, reactFlowInstance],
   );
 
   const onNodesDelete = useCallback(
@@ -3600,17 +3868,17 @@ If none apply, return { "algorithms": [] }.
       2,
     );
 
-    const payload: any = {
-      message: `Upload ${flowId} from quantum low-code modeler`,
-      content: btoa(fileContent),
-      branch: branch,
-    };
-
-    if (sha) {
-      payload.sha = sha;
-    }
-
     try {
+      const payload: any = {
+        message: `Upload ${flowId} from quantum low-code modeler`,
+        content: utf8ToBase64(fileContent),
+        branch: branch,
+      };
+
+      if (sha) {
+        payload.sha = sha;
+      }
+
       const uploadResponse = await fetch(`${apiUrl}?ref=${branch}`, {
         method: "PUT",
         headers: {
@@ -3636,6 +3904,7 @@ If none apply, return { "algorithms": [] }.
       }
     } catch (error) {
       console.error("Error uploading to GitHub:", error);
+      showToast("Upload to GitHub failed. Check console.", "error");
       return { success: false };
     }
   }
@@ -3714,7 +3983,7 @@ If none apply, return { "algorithms": [] }.
       if (!sqlGet.ok) throw new Error("Failed to fetch SQL file");
 
       const { content, sha } = await sqlGet.json();
-      let sqlContent = atob(content);
+      let sqlContent = base64ToUtf8(content);
 
       // ------------------------
       // 2. Check if implementation already exists
@@ -3799,7 +4068,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         headers,
         body: JSON.stringify({
           message: `Register or update ${modelFileName}`,
-          content: btoa(sqlContent),
+          content: utf8ToBase64(sqlContent),
           sha,
           branch: githubBranch,
         }),
@@ -3815,7 +4084,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         headers,
         body: JSON.stringify({
           message: `Upload model ${flowId}`,
-          content: btoa(modelContent),
+          content: utf8ToBase64(modelContent),
           branch: githubBranch,
         }),
       });
@@ -3869,10 +4138,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         result: null,
         semanticScore: 0,
         missingValues: newJob.missingValues || [],
-        links: {
-          request: `${generationBackendEndpoint}/jobs/${newJob.id}/request`,
-          result: `${generationBackendEndpoint}/jobs/${newJob.id}/result`,
-        },
+        links: generationJobLinks(generationBackendEndpoint, newJob.id),
       };
 
       setHistory((prevHistory) => [newHistoryItem, ...prevHistory]);
@@ -4081,9 +4347,12 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
       }
     }
 
-    const event = new CustomEvent("lcm-open", {
+    // Own event name, so hosts that handle "lcm-open" (open a model) do not
+    // replace the OpenQASM import with their model-open flow.
+    const event = new CustomEvent("lcm-open-qasm", {
       cancelable: true,
       detail: {
+        kind: "qasm",
         restoreFlow,
       },
     });
@@ -4115,7 +4384,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
             console.warn("OpenQASM import warnings:", warnings);
             showToast(
               `OpenQASM imported with warnings: ${warnings.join("; ")}`,
-              "error",
+              "warning",
             );
           }
         } catch (error) {
@@ -4175,6 +4444,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
     const event = new CustomEvent("lcm-open", {
       cancelable: true,
       detail: {
+        kind: "model",
         restoreFlow,
       },
     });
@@ -4658,7 +4928,11 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
 
     // Clean the URL after loading.
     if (searchParams.has("model")) {
-      window.history.replaceState({}, "", "/");
+      // Remove only the model parameter; keep the path (the app may be served
+      // from a sub-path) and any other query parameters.
+      const url = new URL(window.location.href);
+      url.searchParams.delete("model");
+      window.history.replaceState({}, "", url);
     }
   }, [reactFlowInstance, loadModelFromUrl]);
 
@@ -4678,6 +4952,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
 
         if (draggedNode) {
           const draggedCenter = getNodeCenter(draggedNode);
+          const tolerance = getEdgeSplitTolerance(draggedNode);
           const closest = currentEdges
             .filter(
               (edge) =>
@@ -4693,6 +4968,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                 edge.id,
                 draggedCenter,
                 reactFlowInstance,
+                tolerance * reactFlowInstance.getZoom(),
               );
               if (!renderedPoint) return null;
 
@@ -4711,11 +4987,6 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                 !best || candidate.distance < best.distance ? candidate : best,
               undefined,
             );
-          const tolerance = Math.max(
-            (draggedNode.width ?? 0) / 2,
-            (draggedNode.height ?? 0) / 2,
-            32,
-          );
           const closestEdge = closest?.edge;
           const sourceAndTargetDomain = getHandleDomain(
             closestEdge?.sourceHandle ?? "",
@@ -4901,7 +5172,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         console.log("drag contextmenu to nodeid: ", node.id);
         setContextMenu((prev) => ({
           ...prev,
-          ...toContextMenuPosition(event.clientX, event.clientY),
+          ...toContextMenuPositionFromEvent(event),
         }));
       } else {
         setContextMenu((prev) => ({ ...prev, visible: false }));
@@ -5238,7 +5509,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
     for (const [relative, file] of Object.entries(zip.files)) {
       if (file.dir) continue;
       const content = await file.async("string");
-      const encoded = btoa(unescape(encodeURIComponent(content)));
+      const encoded = utf8ToBase64(content);
       const githubPath = `${basePath}/${relative}`;
       const url = `https://api.github.com/repos/${owner}/${repo}/contents/${githubPath}`;
 
@@ -5965,12 +6236,17 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
               }
 
               // the service tasks must be bound to the service instances before the workflow is deployed
-              let boundWorkflow = workflow;
+              let boundWorkflow: string;
               try {
                 boundWorkflow = await deployServicesToContainer(workflow);
               } catch (err) {
+                // An unbound workflow could never run its service tasks.
                 console.error("Service deployment failed:", err);
-                showToast(`Service deployment failed: ${err.message}`, "error");
+                showToast(
+                  `Service deployment failed: ${err.message} The workflow was not deployed.`,
+                  "error",
+                );
+                return;
               }
               await deployWorkflowToCamunda("process-workflow", boundWorkflow);
               return;
@@ -6006,7 +6282,12 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           <div
             className={`transition-all duration-300 ${isPaletteOpen ? "w-[300px] lg:w-[350px]" : "w-0 overflow-hidden"}`}
           >
-            {isPaletteOpen && <Palette onAddNode={addNodeToCanvas} />}
+            {isPaletteOpen && (
+              <Palette
+                onAddNode={addNodeToCanvas}
+                onPlaceNode={placeFromPalette}
+              />
+            )}
           </div>
 
           {/* Button zum Einklappen  */}
@@ -6022,8 +6303,14 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         </div>
 
         <div
-          className="relative h-[calc(100vh_-_60px)] flex-grow"
+          className={`relative h-[calc(100vh_-_60px)] flex-grow${isCoarsePointer ? " touch-canvas" : ""}`}
           ref={reactFlowWrapper}
+          onPointerDownCapture={() => {
+            // pressing and releasing Shift resets React Flow's flag; keep the toggle on
+            if (touchMultiSelect) {
+              reactFlowStoreApi.setState({ multiSelectionActive: true });
+            }
+          }}
         >
           <EdgeHighlightProvider
             highlightedEdgeId={highlightedEdgeId}
@@ -6031,20 +6318,21 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           >
             <ReactFlow
               ref={ref}
-              nodes={collaborationModeOn ? nodesI : nodes}
-              edges={collaborationModeOn ? edgesI : edges}
+              nodes={collaborationActive ? nodesI : nodes}
+              edges={collaborationActive ? edgesI : edges}
               // Selection
               selectionOnDrag={lassoMode} // ← Lasso nur wenn aktiv
               panOnDrag={!lassoMode} // ← Panning deaktivieren wenn Lasso aktiv
               selectionMode={SelectionMode.Partial} // ← Nodes die teilweise im Lasso sind auch
               deleteKeyCode={["Backspace", "Delete"]}
-              multiSelectionKeyCode="Shift"
+              // Shift as before; Ctrl/Cmd as in most editors
+              multiSelectionKeyCode={["Shift", "Control", "Meta"]}
               selectionKeyCode="Shift"
               onSelectionEnd={onSelectionEnd}
               onSelectionChange={onSelectionChange}
               // Node events
               onNodesChange={
-                collaborationModeOn ? onNodesChangeSync : onNodesChange
+                collaborationActive ? onNodesChangeSync : onNodesChange
               } // TODO: onNodesChange if no collab mode
               onNodeContextMenu={onNodeContextMenu}
               onNodeClick={(event: React.MouseEvent, node: Node) => {
@@ -6058,8 +6346,10 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
               onEdgeContextMenu={onEdgeContextMenu}
               onEdgesChange={onEdgesChange} // TODO: onEdgesChangeSync for collab mode (deletion of edge)
               onEdgesDelete={onEdgesDelete} // TODO: weglassen oder onEdgesDeleteSync erstellen?
-              onConnect={collaborationModeOn ? onConnectSync : onConnect} // TODO: onConnect if no collab mode
+              onConnect={collaborationActive ? onConnectSync : onConnect} // TODO: onConnect if no collab mode
               onConnectEnd={onConnectEnd}
+              // a connection snaps to a handle within this distance (default 20px)
+              connectionRadius={isCoarsePointer ? 48 : 36}
               // Canvas
               onPaneClick={onPaneClick}
               onDrop={onDrop}
@@ -6108,12 +6398,62 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
               {/* Controls */}
               <Controls />
 
+              {/* Touch: multi-select toggle (replaces Shift+click) */}
+              {isCoarsePointer && (
+                <button
+                  type="button"
+                  className="touch-multiselect-button"
+                  onClick={() => setTouchMultiSelect((on) => !on)}
+                  aria-pressed={touchMultiSelect}
+                  title={
+                    touchMultiSelect
+                      ? "Multi-select on: taps add blocks to the selection"
+                      : "Multi-select: tap several blocks to select them"
+                  }
+                  style={{
+                    position: "absolute",
+                    bottom: "194px",
+                    left: "14px",
+                    zIndex: 10,
+                    width: "28px",
+                    height: "28px",
+                    background: touchMultiSelect
+                      ? "#6366f1"
+                      : "var(--canvas-button-bg, white)",
+                    color: touchMultiSelect
+                      ? "white"
+                      : "var(--canvas-button-fg, #374151)",
+                    border: "1px solid var(--canvas-button-border, #e2e8f0)",
+                    borderRadius: "4px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    boxShadow: "0 1px 4px rgba(0,0,0,0.15)",
+                  }}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    aria-hidden
+                  >
+                    <rect x="1.5" y="1.5" width="8" height="8" rx="1" />
+                    <rect x="6.5" y="6.5" width="8" height="8" rx="1" />
+                  </svg>
+                </button>
+              )}
+
               {/* Lasso Button – separat positioniert über den Controls */}
               <div
                 className="lasso-button"
                 style={{
                   position: "absolute",
-                  bottom: "130px", // anbinden an Controls nicht möglich, daher Position separat festlegen
+                  // anbinden an Controls nicht möglich, daher Position separat festlegen
+                  // (touch: the control buttons are larger, see canvas-interaction.css)
+                  bottom: isCoarsePointer ? "158px" : "130px",
                   left: "14px",
                   zIndex: 10,
                 }}
@@ -6135,8 +6475,10 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                   style={{
                     width: "28px",
                     height: "24px",
-                    background: lassoMode ? "#6366f1" : "white",
-                    border: "1px solid #e2e8f0",
+                    background: lassoMode
+                      ? "#6366f1"
+                      : "var(--canvas-button-bg, white)",
+                    border: "1px solid var(--canvas-button-border, #e2e8f0)",
                     borderRadius: "4px",
                     display: "flex",
                     alignItems: "center",
@@ -6144,7 +6486,9 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                     cursor: "pointer",
                     fontSize: "14px",
                     boxShadow: "0 1px 4px rgba(0,0,0,0.15)",
-                    color: lassoMode ? "white" : "#374151",
+                    color: lassoMode
+                      ? "white"
+                      : "var(--canvas-button-fg, #374151)",
                   }}
                 >
                   <svg
