@@ -1719,6 +1719,7 @@ export default function DomainProfileTableModal({
   return (
     <Modal
       title="Domain Profile"
+      tourId="domainProfiles"
       open={open}
       onClose={onClose}
       className="w-[92vw] max-w-[92vw]"
@@ -1748,6 +1749,7 @@ export default function DomainProfileTableModal({
                   onClose();
                 }}
                 disabled={!hasUnsavedProfileChanges}
+                data-tour="dp-save-changes"
               >
                 Save Changes
               </button>
@@ -1759,6 +1761,7 @@ export default function DomainProfileTableModal({
                   : "btn-primary"
               }`}
               onClick={saveProfile}
+              data-tour="dp-save-profile"
               disabled={
                 !!duplicateWarning ||
                 hasBlockingErrors ||
@@ -1779,9 +1782,12 @@ export default function DomainProfileTableModal({
       <div className="flex flex-col min-h-0">
         {/* Tabs */}
         <div className="sticky top-0 z-30 bg-white border-b border-gray-200">
-          <div className="flex items-center gap-1 px-1">
+          <div 
+            data-tour="dp-tabs"
+            className="flex items-center gap-1 px-1">
             <button
               type="button"
+              data-tour="dp-tab-saved"
               onClick={() => setActiveTab("saved")}
               className={`relative px-5 py-3 text-sm font-medium transition-colors ${
                 activeTab === "saved"
@@ -1808,6 +1814,7 @@ export default function DomainProfileTableModal({
 
             <button
               type="button"
+              data-tour="dp-tab-create"
               onClick={() => setActiveTab("create")}
               className={`relative px-5 py-3 text-sm font-medium transition-colors ${
                 activeTab === "create"
@@ -1830,7 +1837,9 @@ export default function DomainProfileTableModal({
           {/* SAVED PROFILES */}
           {/* ===================================================== */}
           {activeTab === "saved" && (
-            <section className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+            <section 
+              data-tour="dp-saved-list"
+              className="rounded-lg border border-gray-200 bg-gray-50 p-4">
               <div className="flex items-center justify-between gap-3 mb-4">
                 <div>
                   <h3 className="text-sm font-semibold text-gray-900">
@@ -1970,7 +1979,9 @@ export default function DomainProfileTableModal({
               {/* Profile Header */}
               <section className="rounded-lg border border-gray-200 bg-gray-50 p-4">
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-2">
+                  <div 
+                    data-tour="dp-name" 
+                    className="flex items-center gap-2">
                     <span className="text-sm font-semibold text-gray-700 whitespace-nowrap">
                       Domain Profile Name
                     </span>
@@ -1996,7 +2007,9 @@ export default function DomainProfileTableModal({
                   </div>
 
                   {/* Profile actions: shared repository | file import and export side by side */}
-                  <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <div 
+                    data-tour="dp-actions"
+                    className="ml-auto flex flex-wrap items-center gap-2">
                     <DomainProfileRepositoryPicker
                       onLoad={(profile) => {
                         setProfileName(
@@ -2157,14 +2170,17 @@ export default function DomainProfileTableModal({
               )}
 
               {/* Domain Blocks */}
-              <section className="rounded-lg border border-gray-200 bg-white">
+              <section 
+                data-tour="dp-blocks"
+                className="rounded-lg border border-gray-200 bg-white">
                 <div className="flex items-center justify-between gap-3 border-b bg-gray-50 px-4 py-3">
                   <div>
                     <div className="text-sm font-semibold text-gray-800">
                       Domain Blocks
                     </div>
 
-                    <div className="text-xs text-gray-500 mt-0.5">
+                    <div 
+                      className="text-xs text-gray-500 mt-0.5">
                       Configure the nodes, inputs, outputs, properties,
                       constraints and mappings.
                     </div>
@@ -2172,6 +2188,7 @@ export default function DomainProfileTableModal({
 
                   <button
                     type="button"
+                    data-tour="dp-add-block"
                     onClick={addNode}
                     className="flex shrink-0 items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-shadow shadow-sm font-medium text-sm"
                   >
@@ -2180,7 +2197,9 @@ export default function DomainProfileTableModal({
                   </button>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div 
+                  data-tour="dp-first-block"
+                  className="overflow-x-auto">
                   <table className="table-auto w-full border-collapse">
                     <thead className="sticky top-0 bg-gray-100 z-10">
                       <tr>
@@ -2423,20 +2442,24 @@ export default function DomainProfileTableModal({
               </section>
 
               {/* Enums */}
-              <section className="rounded-lg border border-gray-200 bg-white">
+              <section 
+                data-tour="dp-enums"
+                className="rounded-lg border border-gray-200 bg-white">
                 <div className="flex items-center justify-between gap-3 border-b bg-gray-50 px-4 py-3">
                   <div>
                     <div className="text-sm font-semibold text-gray-800">
                       Domain Enums
                     </div>
 
-                    <div className="text-xs text-gray-500 mt-0.5">
+                    <div 
+                      className="text-xs text-gray-500 mt-0.5">
                       Add enums usable as type
                     </div>
                   </div>
 
                   <button
                     type="button"
+                    data-tour="dp-add-enum"
                     onClick={addEnum}
                     className="flex shrink-0 items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-shadow shadow-sm font-medium text-sm"
                   >
@@ -2445,7 +2468,9 @@ export default function DomainProfileTableModal({
                   </button>
                 </div>
 
-                <div className="overflow-x-auto">
+                <div 
+                  data-tour="dp-first-enum"
+                  className="overflow-x-auto">
                   <table className="table-auto w-full border-collapse">
                     <thead className="sticky top-0 bg-gray-100 z-10">
                       <tr>
