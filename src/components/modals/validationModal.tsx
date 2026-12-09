@@ -90,6 +90,7 @@ export function ValidationModal({
       open={open}
       onClose={onClose}
       className="w-[900px] max-w-[95vw]"
+      tourId="modelTransformation"
       footer={
         <div className="flex justify-end space-x-2">
           <button className="btn btn-secondary" onClick={onClose}>
@@ -97,6 +98,7 @@ export function ValidationModal({
           </button>
           <button
             onClick={onConfirm}
+            data-tour="mt-continue"
             disabled={validationResult.errors.length > 0}
             className={`px-4 py-2 rounded ${
               validationResult.errors.length > 0
@@ -109,7 +111,9 @@ export function ValidationModal({
         </div>
       }
     >
-      <div className="max-h-[70vh] overflow-y-auto overflow-x-auto space-y-6">
+      <div 
+        data-tour="mt-issues"
+        className="max-h-[70vh] overflow-y-auto overflow-x-auto space-y-6">
         {validationResult.errors.length === 0 &&
           validationResult.warnings.length === 0 && (
             <p className="text-green-600 font-medium">

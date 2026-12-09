@@ -206,6 +206,12 @@ export const tours: Record<TourId, TourDef> = {
     ],
   },
 
+  // TODO
+  // step 2 is not reachable
+  // create example flow that is with one error (step 2) 
+  // extract step 3 into 3 steps (2 and 3 explain worklow and qasm code)
+  // Step 2: wait for user input (click an error) --> fix error, then continue with tutorial
+  // Step 4: highlight histor in toolbar to show where it is?
   modelTransformation: {
     id: "modelTransformation",
     title: "Model Transformation",
@@ -213,6 +219,28 @@ export const tours: Record<TourId, TourDef> = {
     description: "Transform and execute your model.",
     readySelector: '[data-tour="modelTransformation-modal"]',
     steps: [
+      {
+        target: '[data-tour="modelTransformation-modal"]',
+        placement: "center",
+        content:
+          "Model Transformation can transform your model into a workflow or qasm code and execute it.",
+      },
+      {
+        target: '[data-tour="mt-issues"]',
+        content:
+          "Before transforming and running your model, validation checks for errors and warnings. If a transformation cannot be performed, errors and warnings are listed here. Click a node link to jump straight to it on the canvas.",
+      },
+      {
+        target: '[data-tour="mt-compilation-target"]',
+        content:
+          "TODO: workflow und QASM code erklären. Kurzer Satz was überhaupt gemacht wird.",
+        before: click('[data-tour="mt-continue"]')
+      },
+      {
+        target: '[data-tour="mt-send"]',
+        content:
+          "Clicking Send proceeds with transformation once all errors are resolved. Results and execution jobs can then be tracked in History. Clicking Cancel aborts the process.",
+      },
     ],
   },
 
