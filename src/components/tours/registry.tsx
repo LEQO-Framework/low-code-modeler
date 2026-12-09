@@ -159,6 +159,40 @@ export const tours: Record<TourId, TourDef> = {
     description: "Find a quantum algorithm for a given problem.",
     readySelector: '[data-tour="algorithmDetection-modal"]',
     steps: [
+      {
+        target: '[data-tour="algorithmDetection-modal"]',
+        placement: "center",
+        content:
+          "Describe a problem in plain language to find matching quantum algorithms and load a starting flow onto the canvas.",
+      },
+      {
+        target: '[data-tour="algo-input"]',
+        content:
+          "Enter the problem you want to solve here. Semantic search matches your description to quantum algorithms (which may incur usage costs).",
+        before: click('[data-tour="algo-next-step-1"]')
+      },
+      {
+        target: '[data-tour="algo-find"]',
+        content:
+          "Click Find Algorithms to search for matches. If an OpenAI Token as been entered in Configuration -> Low-Code-Endpoints -> OpenAI Token, this search is performed using an Open Ai model. ",
+      },
+      {
+        target: '[data-tour="algo-find"]',
+        content:
+          "If no token has been entered, you can manually search a list of all available algorithms offline.",
+        before: click('[data-tour="algo-find"]')
+      },
+      {
+        target: '[data-tour="algo-results"]',
+        content:
+          "You can review the matched algorithms here.",
+        before: click('[data-tour="algo-find"]')
+      },
+      {
+        target: '[data-tour="algo-results-buttons"]',
+        content:
+          "Load a flow into the editor by clicking Select; open its pattern diagram and references by clicking View Pattern Graph.",
+      },
     ],
   },
 

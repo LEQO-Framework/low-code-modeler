@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Modal from "./Modal";
 
 import {
@@ -161,6 +161,14 @@ export default function AiModal({
   const [userInput, setUserInput] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const onCloseModal = () => {
+    setErrorMessage(null);
+    setPatternGraph(null);
+    setSelectedAlgoName("");
+    setUserInput("");
+    handleQuantumAlgorithmModalClose();
+  };
+
   const patterns = selectedAlgoName
     ? ALGORITHM_PATTERNS[selectedAlgoName] || []
     : [];
@@ -171,19 +179,21 @@ export default function AiModal({
         <Modal
           title="Determine Algorithm (1/4)"
           open={true}
-          onClose={handleQuantumAlgorithmModalClose}
+          onClose={onCloseModal}
           className="max-w-4xl"
+          tourId="algorithmDetection"
           footer={
             <div className="flex justify-end space-x-2">
               <button
                 className="btn btn-primary"
+                data-tour="algo-next-step-1"
                 onClick={() => setQuantumAlgorithmModalStep(2)}
               >
                 Next
               </button>
               <button
                 className="btn btn-secondary"
-                onClick={handleQuantumAlgorithmModalClose}
+                onClick={onCloseModal}
               >
                 Cancel
               </button>
@@ -206,14 +216,16 @@ export default function AiModal({
 
       {quantumAlgorithmModalStep === 2 && (
         <Modal
-          title="Describe Your Problem"
+          title="Describe Your Problem (2/4)"
           open={true}
-          onClose={handleQuantumAlgorithmModalClose}
+          onClose={onCloseModal}
           className="max-w-4xl"
+          tourId="algorithmDetection"
           footer={
             <div className="flex justify-end space-x-2">
               <button
                 className="btn btn-primary"
+                data-tour="algo-find"
                 onClick={async () => {
                   if (errorMessage) {
                     setQuantumAlgorithmModalStep(3); // offline processing
@@ -235,7 +247,9 @@ export default function AiModal({
             </div>
           }
         >
-          <div className="space-y-4">
+          <div 
+            data-tour="algo-input"
+            className="space-y-4">
             {errorMessage && (
               <div className="bg-red-100 text-red-800 border border-red-300 p-3 rounded mb-4">
                 <p>Error: {errorMessage}</p>
@@ -262,8 +276,9 @@ export default function AiModal({
         <Modal
           title="Determine Algorithm (3/4)"
           open={true}
-          onClose={handleQuantumAlgorithmModalClose}
+          onClose={onCloseModal}
           className="max-w-4xl"
+          tourId="algorithmDetection"
           footer={
             <div className="flex justify-end">
               <button
@@ -275,7 +290,9 @@ export default function AiModal({
             </div>
           }
         >
-          <div className="overflow-x-auto">
+          <div 
+            data-tour="algo-results"
+            className="overflow-x-auto">
             <table className="table-auto w-full border border-gray-300 rounded-md">
               <caption className="text-left p-2 font-semibold">
                 Quantum Algorithms
@@ -291,12 +308,15 @@ export default function AiModal({
                   <tr key={algo.name} className="hover:bg-gray-50">
                     <td className="p-2 border">{algo.name}</td>
                     <td className="p-2 border">
-                      <div className="flex space-x-2">
+                      <div 
+                        data-tour="algo-results-buttons"
+                        className="flex space-x-2">
                         <button
                           className="btn btn-primary"
+                          data-tour="algo-select"
                           onClick={() => {
                             const flow = ALGORITHM_FLOW_MAP[algo.name];
-                            handleQuantumAlgorithmModalClose();
+                            onCloseModal();
                             loadFlow(flow);
                           }}
                         >
@@ -304,6 +324,7 @@ export default function AiModal({
                         </button>
                         <button
                           className="btn btn-primary"
+                          data-tour="algo-view-pattern"
                           onClick={() => {
                             setPatternGraph(algo.patternGraphPng);
                             setSelectedAlgoName(algo.name);
@@ -326,10 +347,13 @@ export default function AiModal({
         <Modal
           title={`Pattern Graph of ${selectedAlgoName} (4/4)`}
           open={true}
-          onClose={handleQuantumAlgorithmModalClose}
+          onClose={onCloseModal}
           className="max-w-4xl"
+          tourId="algorithmDetection"
           footer={
-            <div className="flex justify-end">
+            <div 
+              data-tour="algo-pattern-graph"
+              className="flex justify-end">
               <button
                 className="btn btn-secondary"
                 onClick={() => {
