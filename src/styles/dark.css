@@ -48,10 +48,17 @@ html.dark .bg-gray-300:not(.react-flow__node *) {
   background-color: var(--dm-border-strong);
 }
 
+/* grey "off" state with white text: panel handles, Experience Mode bar, switches.
+   :where keeps the specificity low, so hover:bg-gray-600 still shows. */
+html.dark :where(.bg-gray-400:not(.react-flow__node *)) {
+  background-color: var(--dm-hover);
+}
+
 html.dark .hover\:bg-gray-50:hover:not(.react-flow__node *),
 html.dark .hover\:bg-gray-100:hover:not(.react-flow__node *),
 html.dark .hover\:bg-gray-200:hover:not(.react-flow__node *),
 html.dark .hover\:bg-gray-300:hover:not(.react-flow__node *),
+html.dark .hover\:bg-gray-400:hover:not(.react-flow__node *),
 html.dark .hover\:bg-white:hover:not(.react-flow__node *),
 html.dark .hover\:bg-slate-100:hover:not(.react-flow__node *) {
   background-color: var(--dm-hover);
@@ -88,17 +95,25 @@ html.dark .text-blue-700:not(.react-flow__node *) {
   color: #93c5fd;
 }
 
-/* ---- borders ---- */
-html.dark .border-gray-50:not(.react-flow__node *),
-html.dark .border-gray-100:not(.react-flow__node *),
-html.dark .border-gray-200:not(.react-flow__node *),
-html.dark .border-gray-300:not(.react-flow__node *),
-html.dark .border-slate-300:not(.react-flow__node *) {
+/* ---- borders ----
+   :where keeps the specificity just above a single Tailwind class, so state
+   variants such as focus:border-blue-400 or hover:border-gray-400 still win. */
+html.dark
+  :where(
+    .border-gray-50:not(.react-flow__node *),
+    .border-gray-100:not(.react-flow__node *),
+    .border-gray-200:not(.react-flow__node *),
+    .border-gray-300:not(.react-flow__node *),
+    .border-slate-300:not(.react-flow__node *)
+  ) {
   border-color: var(--dm-border);
 }
 
-html.dark .border-gray-400:not(.react-flow__node *),
-html.dark .border-black:not(.react-flow__node *) {
+html.dark
+  :where(
+    .border-gray-400:not(.react-flow__node *),
+    .border-black:not(.react-flow__node *)
+  ) {
   border-color: var(--dm-border-strong);
 }
 
@@ -108,6 +123,18 @@ html.dark textarea:not(.react-flow__node *),
 html.dark select:not(.react-flow__node *) {
   background-color: var(--dm-bg);
   color: var(--dm-text);
+}
+
+/* default border of fields without a border class, at zero specificity: any border
+   class (error states like border-red-500, focus:border-blue-400) wins over it */
+:where(
+  html.dark
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+      [type="color"]
+    ):not(.react-flow__node *),
+  html.dark textarea:not(.react-flow__node *),
+  html.dark select:not(.react-flow__node *)
+) {
   border-color: var(--dm-border-strong);
 }
 
@@ -131,6 +158,22 @@ html.dark .modal-divider {
   border-top-color: var(--dm-border);
 }
 
+html.dark .btn-secondary {
+  background-color: var(--dm-hover);
+  color: var(--dm-text);
+}
+
+/* the context menus use inline styles, which read these variables (contextMenu.tsx) */
+html.dark {
+  --menu-bg: var(--dm-raised);
+  --menu-border: var(--dm-border);
+  --menu-fg: var(--dm-text);
+  --menu-muted: var(--dm-text-muted);
+  --menu-hover: var(--dm-hover);
+  --menu-danger: #f87171;
+  --menu-danger-hover: rgba(248, 113, 113, 0.12);
+}
+
 /* ---- palette ---- */
 html.dark .palette-tile {
   border-color: var(--dm-border);
@@ -148,6 +191,13 @@ html.dark .palette-category-icon {
 /* ---- canvas ---- */
 html.dark .react-flow {
   background-color: var(--dm-bg);
+}
+
+/* blocks stay light (see top of this file): give them the light text colour and
+   light native form controls back instead of inheriting the dark page's */
+html.dark .react-flow__node {
+  color: hsl(222.2 47.4% 11.2%); /* --foreground in light mode */
+  color-scheme: light;
 }
 
 html.dark .react-flow__background circle,
