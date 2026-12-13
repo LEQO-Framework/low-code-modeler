@@ -252,3 +252,5 @@ export const InverseQFTNode = memo((node: Node) => {
     </div>
   );
 });
+
+InverseQFTNode.displayName = "InverseQFTNode";

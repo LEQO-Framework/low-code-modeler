@@ -153,3 +153,5 @@ export const QubitNode = memo((node: Node) => {
     </div>
   );
 });
+
+QubitNode.displayName = "QubitNode";

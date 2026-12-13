@@ -471,7 +471,6 @@ function evaluateSingleParam(param: string): string {
   const expr = raw.replace(/\bpi\b/gi, `(${Math.PI})`);
   if (!/^[\d\s.+\-*/()e]*$/i.test(expr)) return raw;
   try {
-    // eslint-disable-next-line no-new-func
     const value = Function(`"use strict"; return (${expr});`)() as number;
     return Number.isFinite(value) ? String(value) : raw;
   } catch {

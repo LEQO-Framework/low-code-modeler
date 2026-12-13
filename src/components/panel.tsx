@@ -700,7 +700,7 @@ export const CustomPanel = ({
                     <p className="text-xs text-gray-500 px-1">
                       The canvas is empty. Build a circuit step by step here:
                       choose the number of qubits and the initial state, add
-                      gates and watch the state change. "Create on canvas" turns
+                      gates and watch the state change. &quot;Create on canvas&quot; turns
                       it into a low-code model and OpenQASM.
                     </p>
                   )}
@@ -748,7 +748,7 @@ export const CustomPanel = ({
                 <div className="flex flex-col items-center justify-center h-full gap-2 text-gray-400">
                   <span className="text-2xl">⟩</span>
                   <p className="text-sm text-center">
-                    Press "Refresh" to calculate the Dirac notation.
+                    Press &quot;Refresh&quot; to calculate the Dirac notation.
                   </p>
                   {startNewButton}
                 </div>

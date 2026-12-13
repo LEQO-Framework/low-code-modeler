@@ -301,3 +301,5 @@ export const MCMTGateNode = memo((node: Node<MCMTGateNodeData>) => {
     </div>
   );
 });
+
+MCMTGateNode.displayName = "MCMTGateNode";

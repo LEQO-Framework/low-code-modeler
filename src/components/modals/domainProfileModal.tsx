@@ -2133,13 +2133,13 @@ export default function DomainProfileTableModal({
 
                       <p className="mt-1 text-sm text-yellow-800">
                         A profile named{" "}
-                        <strong>"{duplicateWarning.originalName}"</strong>{" "}
+                        <strong>&quot;{duplicateWarning.originalName}&quot;</strong>{" "}
                         already exists.
                       </p>
 
                       <p className="mt-1 text-sm text-yellow-800">
                         Would you like to save this profile as{" "}
-                        <strong>"{duplicateWarning.versionedName}"</strong>?
+                        <strong>&quot;{duplicateWarning.versionedName}&quot;</strong>?
                       </p>
 
                       <div className="mt-3 flex gap-2">
@@ -2232,7 +2232,7 @@ export default function DomainProfileTableModal({
                             colSpan={9}
                             className="p-12 text-center text-gray-400 italic"
                           >
-                            No blocks added yet. Click "Add Domain Block" to
+                            No blocks added yet. Click &quot;Add Domain Block&quot; to
                             begin.
                           </td>
                         </tr>
@@ -2489,7 +2489,7 @@ export default function DomainProfileTableModal({
                             colSpan={3}
                             className="p-12 text-center text-gray-400 italic"
                           >
-                            No enums added yet. Click "Add Domain Enum" to
+                            No enums added yet. Click &quot;Add Domain Enum&quot; to
                             begin.
                           </td>
                         </tr>

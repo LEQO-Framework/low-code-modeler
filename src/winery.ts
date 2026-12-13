@@ -532,13 +532,13 @@ export async function loadTopology(deploymentModelUrl) {
       throw new Error(`Top level node "${topNodeId}" not found.`);
     }
   } else {
-    let nodes = new Map(
+    const nodes = new Map(
       topology.nodeTemplates.map((nodeTemplate) => [
         nodeTemplate.id,
         nodeTemplate,
       ]),
     );
-    for (let relationship of topology.relationshipTemplates) {
+    for (const relationship of topology.relationshipTemplates) {
       if (relationship.name === "HostedOn") {
         nodes.delete(relationship.targetElement.ref);
       }
@@ -575,7 +575,7 @@ export async function createDeploymentModel(
   serviceTemplateURL,
 ) {
   // create a new ArtifactTemplate and upload the agent file (the agent currently also contains the program and we deploy them together)
-  let artifactName = await createNewArtifactTemplate(
+  const artifactName = await createNewArtifactTemplate(
     wineryEndpoint,
     localNamePrefix,
     artifactTemplateNamespace,
@@ -595,7 +595,7 @@ export async function createDeploymentModel(
   //}
 
   // update DA reference within the created ServiceTemplate version
-  let getTemplateXmlResult = await fetch(serviceTemplateURL + "xml");
+  const getTemplateXmlResult = await fetch(serviceTemplateURL + "xml");
   let getTemplateXmlResultJson = await getTemplateXmlResult.text();
   getTemplateXmlResultJson = getTemplateXmlResultJson.replace(
     ":" + localNamePrefix + '"',
@@ -1173,7 +1173,6 @@ export function performAjax(targetUrl, dataToSend) {
       processData: false,
       crossDomain: true,
       contentType: false,
-      beforeSend: function () {},
       success: function (data) {
         resolve(data);
       },

@@ -438,7 +438,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     },
   });
 
-  let buttons = [];
+  const buttons = [];
   // duplicating only makes sense for nodes; edges can only be deleted
   if (type !== "edge") {
     buttons.push(

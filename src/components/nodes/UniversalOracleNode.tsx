@@ -400,3 +400,5 @@ export const UniversalOracleNode = memo((node: Node) => {
     </div>
   );
 });
+
+UniversalOracleNode.displayName = "UniversalOracleNode";

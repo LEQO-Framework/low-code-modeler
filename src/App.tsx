@@ -77,6 +77,13 @@ import {
   custom_template,
   templates,
   PluginNode,
+  GateNode,
+  MCMTGateNode,
+  QFTNode,
+  InverseQFTNode,
+  SplitterNode,
+  MergerNode,
+  DataTypeNode,
 } from "./constants";
 import { TourRunner } from "./components/tours/TourRunner";
 import { TourEnv, TourStep } from "./components/tours/registry";
@@ -146,6 +153,33 @@ import { FeatureHub } from "./components/tours/FeatureHub";
 const BPMN_NS = "http://www.omg.org/spec/BPMN/20100524/MODEL";
 const CAMUNDA_NS = "http://camunda.org/schema/1.0/bpmn";
 const OPENTOSCA_NS = "https://github.com/UST-QuAntiL/OpenTOSCA";
+
+/**
+ * Blocks that may be placed inside a control structure (if/else branch, repeat body):
+ * circuit-level gates, classical data types and classical operators. Everything else
+ * (qubits, ancillas, state preparation, encodings, quantum operators, algorithms, measurements, nested control
+ * structures) has to stay outside the block.
+ */
+const ALLOWED_IN_CONTROL_STRUCTURE = new Set([
+  GateNode,
+  MCMTGateNode,
+  QFTNode,
+  InverseQFTNode,
+  SplitterNode,
+  MergerNode,
+  DataTypeNode,
+  ClassicalOperatorNode,
+]);
+
+const allowedInControlStructure = (type?: string, label?: string) =>
+  !!type &&
+  ALLOWED_IN_CONTROL_STRUCTURE.has(type) &&
+  label !== "Qubit Circuit"; // gate node that creates the qubits of a circuit
+
+const controlStructureError = (blockType?: string, label?: string) =>
+  `"${label ?? "This block"}" cannot be placed inside ${
+    blockType === "ifElseNode" ? "an if/else block" : "a repeat block"
+  }. Only circuit-level gates, classical data types and classical operators are allowed there, because the code of a branch or loop body may only apply operations to qubits that already exist and work with classical values. Qubits, state preparation, encodings, quantum operators and algorithms have to be placed before the block and connected to its inputs.`;
 
 /**
  * Replace localhost in the URL with the given IP, so the URL can be reached
@@ -1124,8 +1158,12 @@ If none apply, return { "algorithms": [] }.
   const [compactVisualization, setCompactVisualization] = useState(false);
   const [collaborationModeOn, setCollaborationModeOn] = useState(false);
   //const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
-  const isTestingFeatureEnabled =
-    import.meta.env.VITE_ENABLE_NODE_TESTING === "true";
+  // shows the "Test Flows" button in the toolbar (VITE_ENABLE_NODE_TESTING in .env)
+  const isTestingFeatureEnabled = ["true", "1", "yes", "on"].includes(
+    String(import.meta.env.VITE_ENABLE_NODE_TESTING ?? "")
+      .trim()
+      .toLowerCase(),
+  );
   const [isTestingModalOpen, setIsTestingModalOpen] = useState(false);
   const [toast, setToast] = useState<{
     message: React.ReactNode;
@@ -1669,7 +1707,7 @@ If none apply, return { "algorithms": [] }.
     setModalOpen(false);
     setProcessingModalOpen(true);
 
-    let id = `flow-${Date.now()}`;
+    const id = `flow-${Date.now()}`;
     if (compilationTarget === "qasm") {
       showToast("QASM request for model " + id + " submitted.", "info");
     } else {
@@ -2835,7 +2873,7 @@ If none apply, return { "algorithms": [] }.
     console.log(qunicornEndpoint);
 
     try {
-      let program = {
+      const program = {
         programs: [
           {
             //"quantumCircuit": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\ncreg meas[2];\nh q[0];\ncx q[0],q[1];\nbarrier q[0],q[1];\nmeasure q[0] -> meas[0];\nmeasure q[1] -> meas[1];",
@@ -2868,13 +2906,13 @@ If none apply, return { "algorithms": [] }.
           );
         }
       }
-      let response = await fetch(qunicornEndpoint + "/deployments/", {
+      const response = await fetch(qunicornEndpoint + "/deployments/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(program),
       });
 
-      let data = await response.json();
+      const data = await response.json();
       console.log(data["id"]);
       setDeploymentId(data["id"]);
       setModalStep(2);
@@ -2888,7 +2926,7 @@ If none apply, return { "algorithms": [] }.
     setLoading(true);
 
     try {
-      let program = {
+      const program = {
         name: "JobName",
         providerName: provider,
         deviceName: selectedDevice,
@@ -2900,13 +2938,13 @@ If none apply, return { "algorithms": [] }.
         deploymentId: deploymentId,
       };
 
-      let response = await fetch(qunicornEndpoint + "/jobs/", {
+      const response = await fetch(qunicornEndpoint + "/jobs/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(program),
       });
 
-      let data = await response.json();
+      const data = await response.json();
       console.log(data);
       if (data["code"] === 500) {
         setErrorJobMessage(data["message"]);
@@ -2932,7 +2970,7 @@ If none apply, return { "algorithms": [] }.
       let getdata = null;
 
       // Initial fetch
-      let getresponse = await fetch(url, {
+      const getresponse = await fetch(url, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
       });
@@ -2997,7 +3035,7 @@ If none apply, return { "algorithms": [] }.
         setProgress(100);
         setAlreadyExecuted(true);
         console.log(getdata.results[1]);
-        let counts = getdata.results[1].data;
+        const counts = getdata.results[1].data;
         console.log(counts);
         const chartData = Object.entries(counts || {}).map(([key, value]) => ({
           register: parseInt(key, 16), // TODO: add hex value
@@ -3392,7 +3430,7 @@ If none apply, return { "algorithms": [] }.
           //safety check to make sure there's a height and width
           console.log(node);
           console.log(nd.id);
-          let intersectionNodes = reactFlowInstance
+          const intersectionNodes = reactFlowInstance
             .getIntersectingNodes(node)
             .map((n) => n.id);
           console.log(intersectionNodes);
@@ -3403,6 +3441,18 @@ If none apply, return { "algorithms": [] }.
 
             //Check if dragged node isn't already a child to the group
             if (!node.parentNode) {
+              // qubits are allocated before a control structure, never inside one of its branches
+              if (!allowedInControlStructure(node.type, node.data?.label)) {
+                setTypeError(controlStructureError(nd.type, node.data?.label));
+                if (startPosition) {
+                  reactFlowInstance.setNodes((nds: Node[]) =>
+                    nds.map((n) =>
+                      n.id === node.id ? { ...n, position: startPosition } : n,
+                    ),
+                  );
+                }
+                return;
+              }
               console.log("update node");
               node.parentNode = nd.id;
               // node cannot be moved outside parent
@@ -3487,6 +3537,7 @@ If none apply, return { "algorithms": [] }.
       autoConnectOnEdgeDrop,
       autoConnectOnSameLine,
       automaticConnections,
+      setTypeError,
     ],
   );
 
@@ -3864,6 +3915,27 @@ If none apply, return { "algorithms": [] }.
         y: event.clientY - reactFlowBounds.top,
       });
 
+      // only gates and classical data types can be dropped into a control structure
+      if (!allowedInControlStructure(type, label)) {
+        const block = reactFlowInstance
+          .getNodes()
+          .find((n: Node) => {
+            if (n.type !== "ifElseNode" && n.type !== "controlStructureNode")
+              return false;
+            const origin = n.positionAbsolute ?? n.position;
+            return (
+              position.x >= origin.x &&
+              position.x <= origin.x + (n.width ?? 0) &&
+              position.y >= origin.y &&
+              position.y <= origin.y + (n.height ?? 0)
+            );
+          });
+        if (block) {
+          setTypeError(controlStructureError(block.type, label));
+          return;
+        }
+      }
+
       // add node to canvas
       addNodeToCanvas(def, position, pluginData);
 
@@ -3875,6 +3947,7 @@ If none apply, return { "algorithms": [] }.
       currentCategories,
       collaborationModeOn,
       cursors,
+      setTypeError,
     ],
   );
 
@@ -3902,7 +3975,9 @@ If none apply, return { "algorithms": [] }.
         y: bounds.top + bounds.height / 2,
       };
       onDrop({
-        preventDefault: () => {},
+        preventDefault: () => {
+          // synthetic drop event: no browser default to prevent
+        },
         clientX: target.x,
         clientY: target.y,
         dataTransfer: { getData: (key: string) => data[key] ?? "" },
@@ -3942,7 +4017,7 @@ If none apply, return { "algorithms": [] }.
   );
 
   async function uploadToGitHub() {
-    let flowId = `model-${Date.now()}`;
+    const flowId = `model-${Date.now()}`;
     const repoOwner = githubRepositoryOwner;
     const repo = githubRepositoryName;
     const branch = githubBranch;
@@ -3981,7 +4056,7 @@ If none apply, return { "algorithms": [] }.
 
     console.log(containsPlaceholder);
 
-    let fileContent = JSON.stringify(
+    const fileContent = JSON.stringify(
       {
         metadata: {
           ...metadata,
@@ -5197,7 +5272,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           return;
         }
       }
-      let verticalLine = null;
+      const verticalLine = null;
       let horizontalLine = null;
 
       console.log(verticalLine);
@@ -6708,7 +6783,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
 
               <MiniMap
                 nodeClassName={(node) => {
-                  let isDataType = node.data.isDataType;
+                  const isDataType = node.data.isDataType;
 
                   if (
                     node.type === "dataTypeNode" ||

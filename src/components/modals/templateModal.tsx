@@ -49,7 +49,7 @@ export const ManageTemplateModal = ({
     setLocalTemplates((prev) =>
       prev.map((t) => {
         if (id !== t.id) return t;
-        let updatedTemplate = { ...t, [field]: value };
+        const updatedTemplate = { ...t, [field]: value };
         if (updatedTemplate.flowData && updatedTemplate.flowData.metadata) {
           updatedTemplate.flowData.metadata = {
             ...t.flowData.metadata,
@@ -334,7 +334,7 @@ export const ManageTemplateModal = ({
             ) : filteredTemplates.length === 0 ? (
               <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-10 text-center">
                 <div className="text-sm font-medium text-gray-700">
-                  No templates match "{searchQuery}"
+                  No templates match &quot;{searchQuery}&quot;
                 </div>
               </div>
             ) : (
