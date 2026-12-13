@@ -406,3 +406,5 @@ export const QAOANode = memo((node: Node) => {
     </div>
   );
 });
+
+QAOANode.displayName = "QAOANode";

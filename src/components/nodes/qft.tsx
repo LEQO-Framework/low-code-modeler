@@ -252,3 +252,5 @@ export const QFTNode = memo((node: Node) => {
     </div>
   );
 });
+
+QFTNode.displayName = "QFTNode";

@@ -299,7 +299,7 @@ export const GroverNode = memo((node: Node) => {
               <div className="flex flex-col justify-center pl-2 leading-tight select-none w-full">
                 {mixedView ? (
                   <span className="font-semibold text-xs text-blue-900 block">
-                    P: Grover's Algorithm / E: Search Element(s)
+                    P: Grover&apos;s Algorithm / E: Search Element(s)
                   </span>
                 ) : !hasPioneerUser && hasExplorerUser ? (
                   <span className="font-semibold text-sm">
@@ -307,7 +307,7 @@ export const GroverNode = memo((node: Node) => {
                   </span>
                 ) : (
                   <span className="font-semibold text-sm">
-                    Grover's Algorithm
+                    Grover&apos;s Algorithm
                   </span>
                 )}
               </div>
@@ -438,3 +438,5 @@ export const GroverNode = memo((node: Node) => {
     </div>
   );
 });
+
+GroverNode.displayName = "GroverNode";

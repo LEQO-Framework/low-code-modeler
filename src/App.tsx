@@ -1580,7 +1580,7 @@ If none apply, return { "algorithms": [] }.
     setModalOpen(false);
     setProcessingModalOpen(true);
 
-    let id = `flow-${Date.now()}`;
+    const id = `flow-${Date.now()}`;
     if (compilationTarget === "qasm") {
       showToast("QASM request for model " + id + " submitted.", "info");
     } else {
@@ -2746,7 +2746,7 @@ If none apply, return { "algorithms": [] }.
     console.log(qunicornEndpoint);
 
     try {
-      let program = {
+      const program = {
         programs: [
           {
             //"quantumCircuit": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\ncreg meas[2];\nh q[0];\ncx q[0],q[1];\nbarrier q[0],q[1];\nmeasure q[0] -> meas[0];\nmeasure q[1] -> meas[1];",
@@ -2779,13 +2779,13 @@ If none apply, return { "algorithms": [] }.
           );
         }
       }
-      let response = await fetch(qunicornEndpoint + "/deployments/", {
+      const response = await fetch(qunicornEndpoint + "/deployments/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(program),
       });
 
-      let data = await response.json();
+      const data = await response.json();
       console.log(data["id"]);
       setDeploymentId(data["id"]);
       setModalStep(2);
@@ -2799,7 +2799,7 @@ If none apply, return { "algorithms": [] }.
     setLoading(true);
 
     try {
-      let program = {
+      const program = {
         name: "JobName",
         providerName: provider,
         deviceName: selectedDevice,
@@ -2811,13 +2811,13 @@ If none apply, return { "algorithms": [] }.
         deploymentId: deploymentId,
       };
 
-      let response = await fetch(qunicornEndpoint + "/jobs/", {
+      const response = await fetch(qunicornEndpoint + "/jobs/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(program),
       });
 
-      let data = await response.json();
+      const data = await response.json();
       console.log(data);
       if (data["code"] === 500) {
         setErrorJobMessage(data["message"]);
@@ -2843,7 +2843,7 @@ If none apply, return { "algorithms": [] }.
       let getdata = null;
 
       // Initial fetch
-      let getresponse = await fetch(url, {
+      const getresponse = await fetch(url, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
       });
@@ -2908,7 +2908,7 @@ If none apply, return { "algorithms": [] }.
         setProgress(100);
         setAlreadyExecuted(true);
         console.log(getdata.results[1]);
-        let counts = getdata.results[1].data;
+        const counts = getdata.results[1].data;
         console.log(counts);
         const chartData = Object.entries(counts || {}).map(([key, value]) => ({
           register: parseInt(key, 16), // TODO: add hex value
@@ -3303,7 +3303,7 @@ If none apply, return { "algorithms": [] }.
           //safety check to make sure there's a height and width
           console.log(node);
           console.log(nd.id);
-          let intersectionNodes = reactFlowInstance
+          const intersectionNodes = reactFlowInstance
             .getIntersectingNodes(node)
             .map((n) => n.id);
           console.log(intersectionNodes);
@@ -3848,7 +3848,9 @@ If none apply, return { "algorithms": [] }.
         y: bounds.top + bounds.height / 2,
       };
       onDrop({
-        preventDefault: () => {},
+        preventDefault: () => {
+          // synthetic drop event: no browser default to prevent
+        },
         clientX: target.x,
         clientY: target.y,
         dataTransfer: { getData: (key: string) => data[key] ?? "" },
@@ -3888,7 +3890,7 @@ If none apply, return { "algorithms": [] }.
   );
 
   async function uploadToGitHub() {
-    let flowId = `model-${Date.now()}`;
+    const flowId = `model-${Date.now()}`;
     const repoOwner = githubRepositoryOwner;
     const repo = githubRepositoryName;
     const branch = githubBranch;
@@ -3927,7 +3929,7 @@ If none apply, return { "algorithms": [] }.
 
     console.log(containsPlaceholder);
 
-    let fileContent = JSON.stringify(
+    const fileContent = JSON.stringify(
       {
         metadata: {
           ...metadata,
@@ -5143,7 +5145,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           return;
         }
       }
-      let verticalLine = null;
+      const verticalLine = null;
       let horizontalLine = null;
 
       console.log(verticalLine);
@@ -5976,7 +5978,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
             setIsPaletteOpen(true);
             setIsPanelOpen(true);
 
-            let fileContent = reactFlowInstance.toObject();
+            const fileContent = reactFlowInstance.toObject();
             const validMetadata = {
               ...metadata,
               containsPlaceholder: containsPlaceholder,
@@ -6737,7 +6739,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
 
               <MiniMap
                 nodeClassName={(node) => {
-                  let isDataType = node.data.isDataType;
+                  const isDataType = node.data.isDataType;
 
                   if (
                     node.type === "dataTypeNode" ||

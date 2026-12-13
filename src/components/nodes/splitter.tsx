@@ -254,3 +254,5 @@ export const SplitterNode = memo((node: Node) => {
     </div>
   );
 });
+
+SplitterNode.displayName = "SplitterNode";

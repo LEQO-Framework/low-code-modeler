@@ -65,8 +65,8 @@ export async function handleOnDrop(
         }
 
         // Try to fetch full plugin metadata from API, but fallback to mock data if it fails
-        let dataInputs: any[] = pluginData.mockDataInputs || [];
-        let dataOutputs: any[] = pluginData.mockDataOutputs || [];
+        const dataInputs: any[] = pluginData.mockDataInputs || [];
+        const dataOutputs: any[] = pluginData.mockDataOutputs || [];
 
         const newNode = {
           id: getId(),

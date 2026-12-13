@@ -620,3 +620,5 @@ export const GateNode = memo((node: Node) => {
     </div>
   );
 });
+
+GateNode.displayName = "GateNode";

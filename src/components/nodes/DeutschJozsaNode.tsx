@@ -307,3 +307,5 @@ export const DeutschJozsaNode = memo((node: Node) => {
     </div>
   );
 });
+
+DeutschJozsaNode.displayName = "DeutschJozsaNode";

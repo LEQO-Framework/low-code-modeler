@@ -176,6 +176,7 @@ const ifElseArea = (
   return { blockId: block.id, area: ifElseAreaOf(block, node) };
 };
 
+// oxlint-disable-next-line unicorn/no-thenable -- label map keyed by if/else area, never awaited
 const AREA_NAME = { then: "Then", else: "Else" };
 
 /**
@@ -546,7 +547,7 @@ export const useStore = create<RFState>()(
           nodes: structuredClone(currentNodes),
           edges: structuredClone(currentEdges),
         };
-        for (let edge of currentEdges) {
+        for (const edge of currentEdges) {
           edge.type = "quantumEdge";
         }
 
@@ -803,7 +804,7 @@ export const useStore = create<RFState>()(
         const currentNodes = state.nodes;
         const currentEdges = state.edges;
 
-        let updatedNodes = [...currentNodes];
+        const updatedNodes = [...currentNodes];
         changes.forEach((change) => {
           // make changes to source and target of removed edges
           if (change.type === "remove") {
@@ -820,7 +821,7 @@ export const useStore = create<RFState>()(
                   (n) => n.id === targetNode.id,
                 );
 
-                let targetData = {
+                const targetData = {
                   ...targetNode.data,
                   inputs: [...(targetNode.data.inputs || [])],
                 };
@@ -916,7 +917,7 @@ export const useStore = create<RFState>()(
       },
 
       onConnect: (connection: Connection) => {
-        let setTypeError = get().setTypeError;
+        const setTypeError = get().setTypeError;
 
         // Control flow blocks: inner ports only for blocks inside, outer ports only for blocks
         // outside, and the Then and Else areas of an if/else block are kept apart.
@@ -1026,7 +1027,7 @@ export const useStore = create<RFState>()(
             node.type === "ClassicalAlgorithmNode"
           ) {
             switch (node.data.label) {
-              case "Classical Arithmetic Operator":
+              case "Classical Arithmetic Operator": {
                 // Arithmetic operator: output type comes from first input type (assuming input types match)
                 const firstInputEdge = get().edges.find(
                   (e) =>
@@ -1040,6 +1041,7 @@ export const useStore = create<RFState>()(
                     firstInputEdge.sourceHandle,
                   );
                 return "any"; // fallback if no input
+              }
               case "Classical Bitwise Operator":
                 return "bit";
               case "Classical Min & Max Operator":
@@ -1211,7 +1213,7 @@ export const useStore = create<RFState>()(
           return false;
         }
 
-        for (let node of currentNodes) {
+        for (const node of currentNodes) {
           if (node.id === connection.source) {
             nodeDataSource = node;
           }
@@ -1220,7 +1222,7 @@ export const useStore = create<RFState>()(
           }
         }
         let insertEdge = false;
-        for (let node of currentNodes) {
+        for (const node of currentNodes) {
           if (
             node.id === connection.source &&
             (connection.sourceHandle.includes(consts.quantumHandle) ||
@@ -1567,6 +1569,8 @@ export const useStore = create<RFState>()(
               input.targetHandle === connection.targetHandle,
           );
 
+          // Previously a hoisted `var` assigned further down, so it is still undefined here.
+          let sourceOutputIdentifier: string | undefined;
           if (existingInput) {
             // Update the existing entry
             existingInput.outputIdentifier = sourceOutputIdentifier;
@@ -1672,7 +1676,7 @@ export const useStore = create<RFState>()(
                   (n) => n.id === edge.source,
                 );
                 console.log(sourceNode.data.outputs?.[outputIndex]?.identifier);
-                var sourceOutputIdentifier = "";
+                sourceOutputIdentifier = "";
                 if (
                   nodeDataSource.type === "algorithmNode" ||
                   nodeDataSource.type === "classicalAlgorithmNode" ||
@@ -1698,7 +1702,7 @@ export const useStore = create<RFState>()(
 
           set((state) => {
             const { nodes } = state;
-            let updatedNodes = [...nodes];
+            const updatedNodes = [...nodes];
             let sourceIdentifier = 0;
             console.log(sourceIdentifier);
             console.log("set state");
@@ -1738,7 +1742,7 @@ export const useStore = create<RFState>()(
                 const outputIndex = getOutputIndex(sourceHandle, sourceNode);
                 console.log("sourceHandle", sourceHandle);
                 console.log("index", outputIndex);
-                var sourceOutputIdentifier = "";
+                let sourceOutputIdentifier = "";
                 if (
                   sourceNode.type === "algorithmNode" ||
                   sourceNode.type === "classicalAlgorithmNode" ||
@@ -1950,7 +1954,7 @@ export const useStore = create<RFState>()(
                 console.log(sourceIdentifier);
                 const sourceHandle = edge.sourceHandle;
                 const outputIndex = getOutputIndex(sourceHandle, sourceNode);
-                var sourceOutputIdentifier = "";
+                let sourceOutputIdentifier = "";
                 if (
                   sourceNode.type === "algorithmNode" ||
                   sourceNode.type === "classicalAlgorithmNode" ||
@@ -2162,7 +2166,7 @@ export const useStore = create<RFState>()(
             edges: structuredClone(edges),
           };
           let updatedNodes = [...nodes];
-          let sourceIdentifier = 0;
+          const sourceIdentifier = 0;
           console.log(sourceIdentifier);
           console.log("set state");
 
@@ -2210,9 +2214,9 @@ export const useStore = create<RFState>()(
           // Update the node's own properties
           for (let i = 0; i < updatedNodes.length; i++) {
             if (updatedNodes[i].id === nodeId) {
-              let parentNode = updatedNodes[i];
+              const parentNode = updatedNodes[i];
               console.log(parentNode);
-              let children = parentNode.data?.children;
+              const children = parentNode.data?.children;
               console.log(children);
               console.log(!children);
               console.log(child);

@@ -385,3 +385,5 @@ export const OperationNode = memo((node: Node) => {
     </div>
   );
 });
+
+OperationNode.displayName = "OperationNode";

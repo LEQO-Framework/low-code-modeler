@@ -70,14 +70,7 @@ export const IfElseNode = memo((node: Node) => {
   console.log("quantumHandles", quantumHandles);
   console.log("classicalHandles", classicalHandles);
 
-  const [quantumOutputHandles, setQuantumOutputHandles] = useState([0]);
-  const [_quantumOutputHandlesElse, setQuantumOutputHandlesElse] = useState([
-    0,
-  ]);
   const [classicalOutputHandles, setClassicalOutputHandles] = useState([0]);
-  const [_classicalOutputHandlesElse, setClassicalOutputHandlesElse] = useState(
-    [0],
-  );
   const [collapsed, setColllapsed] = useState(false);
 
   const collapseParent = () => {
@@ -85,7 +78,7 @@ export const IfElseNode = memo((node: Node) => {
     updateNodeValue(node.id, "collapsed", collapsed);
     console.log("collap");
     // Get the main node
-    let mainNodes = document.querySelectorAll<HTMLDivElement>(
+    const mainNodes = document.querySelectorAll<HTMLDivElement>(
       "div.react-flow__node-ifElseNode",
     );
 
@@ -143,31 +136,6 @@ export const IfElseNode = memo((node: Node) => {
     // use conntected output handles (quantum & classical) in each block (then & else) to determine final output handles
     // each output handle in each block gets a final output handle
 
-    // quantum output handles in then-block connected to a source
-    const connectedQuantumOutputHandles = quantumHandles.filter((index) =>
-      edges.some((edge) =>
-        edge.targetHandle.startsWith(
-          `quantumHandleDynamicOutput${index}${node.id}`,
-        ),
-      ),
-    );
-    console.log("connectedQuantumOutputHandles", connectedQuantumOutputHandles);
-    setQuantumOutputHandles(connectedQuantumOutputHandles);
-
-    // quantum output handles in else-block connected to a source
-    const connectedOutputHandlesQuantumElse = quantumHandles.filter((index) =>
-      edges.some((edge) =>
-        edge.targetHandle.startsWith(
-          `quantumHandleDynamicOutputElse${index}${node.id}`,
-        ),
-      ),
-    );
-    console.log(
-      "connectedOutputHandlesQuantumElse",
-      connectedOutputHandlesQuantumElse,
-    );
-    setQuantumOutputHandlesElse(connectedOutputHandlesQuantumElse);
-
     // classical input handles conntected to a source
     const connectedClassicalHandles = classicalHandles.filter((index) =>
       edges.some((edge) =>
@@ -186,19 +154,6 @@ export const IfElseNode = memo((node: Node) => {
     );
     console.log("classical connectedOutputHandles", connectedOutputHandles);
     setClassicalOutputHandles(connectedOutputHandles);
-    // classical output handles in else-block connected to a source
-    const connectedOutputHandlesElse = classicalHandles.filter((index) =>
-      edges.some((edge) =>
-        edge.targetHandle?.startsWith(
-          `classicalHandleDynamicOutputElse${index}${node.id}`,
-        ),
-      ),
-    );
-    console.log(
-      "classical connectedOutputHandlesElse",
-      connectedOutputHandlesElse,
-    );
-    setClassicalOutputHandlesElse(connectedOutputHandlesElse);
 
     const expectedClassicalHandles = classicalHandles.map(
       (index) => `classicalHandleInputInitialization${index}${node.id}`,
@@ -768,3 +723,5 @@ export const IfElseNode = memo((node: Node) => {
     </div>
   );
 });
+
+IfElseNode.displayName = "IfElseNode";

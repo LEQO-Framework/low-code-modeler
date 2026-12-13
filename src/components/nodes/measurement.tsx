@@ -54,7 +54,7 @@ export const MeasurementNode = memo((node: Node) => {
   useEffect(() => {
     const identifier = node.data.outputIdentifier;
     console.log(nodes);
-    let selectedNode = nodes.find((n) => n.id === node.id);
+    const selectedNode = nodes.find((n) => n.id === node.id);
     const duplicates = findDuplicateOutputIdentifiers(nodes, node.id);
     let isDuplicate = duplicates.has(identifier);
     const startsWithDigit = /^\d/.test(outputIdentifier);
@@ -314,3 +314,5 @@ export const MeasurementNode = memo((node: Node) => {
     </div>
   );
 });
+
+MeasurementNode.displayName = "MeasurementNode";

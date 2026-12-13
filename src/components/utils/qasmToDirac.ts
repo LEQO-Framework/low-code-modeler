@@ -1563,7 +1563,7 @@ export function statevectorToDirac(
   sv: Complex[],
   numQubits: number,
   warnings: string[] = [],
-  detectGlobalPhase: boolean = false,
+  detectGlobalPhase = false,
 ): DiracResult {
   // The statevector is NEVER modified - signs are no longer normalized away, so both
   // the final Dirac notation and the intermediate steps always show the exact,

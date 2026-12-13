@@ -149,7 +149,7 @@ export const AlgorithmNode = memo((node: Node) => {
   useEffect(() => {
     console.log("nodes", nodes);
     console.log("edges", edges);
-    let selectedNode = node;
+    const selectedNode = node;
     const newErrors = {};
     const newSizeErrors: { [key: number]: boolean } = {};
     console.log("ALGORITHM", outputs);
@@ -516,3 +516,5 @@ export const AlgorithmNode = memo((node: Node) => {
     </div>
   );
 });
+
+AlgorithmNode.displayName = "AlgorithmNode";

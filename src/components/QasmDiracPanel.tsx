@@ -1552,7 +1552,7 @@ export function QasmDiracPanel(props: Props) {
               listed above). Depending on how this circuit encodes values (e.g.
               an adder typically treats the lowest qubit index as the
               least-significant bit), the decimal value may need to be read with
-              the bits in reverse order. Check your circuit's specific wiring if
+              the bits in reverse order. Check your circuit&apos;s specific wiring if
               the decimal value looks unexpected.
             </div>
           )}
@@ -1884,7 +1884,7 @@ export function QasmDiracPanel(props: Props) {
                       </span>
                     </div>
                     <div className="font-mono text-xs">
-                      <span className="text-gray-400">|ψ'⟩ = </span>
+                      <span className="text-gray-400">|ψ&apos;⟩ = </span>
                       <span className="text-gray-800">
                         {r.collapsedUnicode}
                       </span>

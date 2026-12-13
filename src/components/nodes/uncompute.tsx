@@ -126,3 +126,5 @@ export const UncomputeNode = memo((node: Node) => {
     </div>
   );
 });
+
+UncomputeNode.displayName = "UncomputeNode";

@@ -439,3 +439,5 @@ export const EditableNode = memo((node: Node) => {
     </div>
   );
 });
+
+EditableNode.displayName = "EditableNode";

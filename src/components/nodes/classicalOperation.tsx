@@ -409,3 +409,5 @@ export const ClassicalOperationNode = memo((node: Node) => {
     </div>
   );
 });
+
+ClassicalOperationNode.displayName = "ClassicalOperationNode";

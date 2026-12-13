@@ -1213,3 +1213,5 @@ export const GroupNode = memo((node: Node) => {
     </>
   );
 });
+
+GroupNode.displayName = "GroupNode";

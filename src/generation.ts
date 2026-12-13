@@ -533,7 +533,7 @@ function isClassicalConnection(sourceNode: any, targetNode: any): boolean {
 function getSourceHandle(
   node: any,
   isClassical: boolean,
-  outputIndex: number = 0,
+  outputIndex = 0,
 ): string {
   if (isClassical) {
     if (node.type === "dataTypeNode") {
@@ -875,7 +875,7 @@ function getNodeConfig(block: {
       };
 
     // --- State Preparation ---
-    case "PrepareState":
+    case "PrepareState": {
       const prepareState = block.state || "Custom";
       const stateMapping: Record<string, { name: string; size: string }> = {
         BellPhiPlus: { name: "Bell State φ+", size: "2" },
@@ -918,6 +918,7 @@ function getNodeConfig(block: {
           numberClassicalOutputs: 0,
         },
       };
+    }
 
     // --- Clustering Blocks ---
     case "QuantumClustering":

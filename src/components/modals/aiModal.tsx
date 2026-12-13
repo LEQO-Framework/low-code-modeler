@@ -192,7 +192,7 @@ export default function AiModal({
         >
           <div className="space-y-4">
             <p>
-              In this step, you describe the problem you'd like to solve using a
+              In this step, you describe the problem you&apos;d like to solve using a
               quantum computer.
             </p>
             <p>

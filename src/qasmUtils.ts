@@ -61,7 +61,7 @@ function mapNode(node: Node, allNodes: any): any {
         };
       }
       break;
-    case "dataTypeNode":
+    case "dataTypeNode": {
       const value = node.data.value;
       if (node.data.dataType === "Number" || node.data.dataType === "int") {
         return { id: node.id, type: "float", value: parseFloat(value) || 0 };
@@ -84,6 +84,7 @@ function mapNode(node: Node, allNodes: any): any {
         };
       }
       break;
+    }
     case "measurementNode":
       return {
         id: node.id,
@@ -124,7 +125,7 @@ function mapNode(node: Node, allNodes: any): any {
             ),
         },
       };
-    case "ifElseNode":
+    case "ifElseNode": {
       const childNodes = allNodes.filter((n) => n.parentNode === node.id);
       const thenNodes = childNodes.filter((n) => n.data.scope === "if");
       const elseNodes = childNodes.filter((n) => n.data.scope === "else");
@@ -149,6 +150,7 @@ function mapNode(node: Node, allNodes: any): any {
             .map((e) => mapEdge(e, allNodes)),
         },
       };
+    }
     case "pluginNode":
       return {
         id: node.id,

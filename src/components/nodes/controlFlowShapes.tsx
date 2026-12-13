@@ -152,6 +152,7 @@ export const DiamondTitle = ({ children }: { children: ReactNode }) => (
  * Else: a grid).
  */
 export const AREA_PATTERNS = {
+  // oxlint-disable-next-line unicorn/no-thenable -- style map keyed by if/else area, never awaited
   then: {
     backgroundColor: "#ffffff",
     backgroundImage:

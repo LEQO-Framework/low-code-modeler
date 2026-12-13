@@ -363,3 +363,5 @@ export const ClassicalAlgorithmNode = memo((node: Node) => {
     </div>
   );
 });
+
+ClassicalAlgorithmNode.displayName = "ClassicalAlgorithmNode";

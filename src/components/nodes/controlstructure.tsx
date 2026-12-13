@@ -59,8 +59,6 @@ export const ControlStructureNode = memo((node: Node) => {
     { length: numberClassicalInputs },
     (_, index) => index,
   );
-  const [quantumOutputHandles, setQuantumOutputHandles] = useState([0]);
-  const [classicalOutputHandles, setClassicalOutputHandles] = useState([0]);
   const [condition, _setCondition] = useState("");
 
   console.log("quantumHandles", quantumHandles);
@@ -68,29 +66,11 @@ export const ControlStructureNode = memo((node: Node) => {
   console.log("numberQuantumInputs", numberQuantumInputs);
 
   useEffect(() => {
-    // determine internal output handles (left side of right polygon) that are connected
-    const connectedQuantumOutputs = quantumHandles.filter((index) =>
-      edges.some(
-        (edge) =>
-          edge.targetHandle === `quantumHandleInputDynamic${node.id}-${index}`,
-      ),
-    );
-
-    const connectedClassicalOutputs = classicalHandles.filter((index) =>
-      edges.some(
-        (edge) =>
-          edge.targetHandle ===
-          `classicalHandleInputDynamic${node.id}-${index}`,
-      ),
-    );
-
     if (node.data.condition !== null) {
       //updateNodeValue(node.id, "condition", node.data.condition);
     } else {
       updateNodeValue(node.id, "condition", condition);
     }
-    setClassicalOutputHandles(connectedClassicalOutputs);
-    setQuantumOutputHandles(connectedQuantumOutputs);
     updateNodeInternals(node.id);
   }, [edges, node.id, numberClassicalInputs, numberQuantumInputs]);
 
@@ -348,3 +328,5 @@ export const ControlStructureNode = memo((node: Node) => {
     </div>
   );
 });
+
+ControlStructureNode.displayName = "ControlStructureNode";

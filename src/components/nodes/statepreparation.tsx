@@ -211,8 +211,7 @@ export const StatePreparationNode = memo((node: Node) => {
         }
       }
     } else {
-      if (node.data.encodingType !== null && !mounted) {
-      } else {
+      if (!(node.data.encodingType !== null && !mounted)) {
         updateNodeValue(node.id, "quantumStateName", quantumStateName);
       }
     }
@@ -852,3 +851,5 @@ export const StatePreparationNode = memo((node: Node) => {
     </div>
   );
 });
+
+StatePreparationNode.displayName = "StatePreparationNode";

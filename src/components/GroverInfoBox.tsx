@@ -35,14 +35,14 @@ export function GroverInfoBox({
         onClick={() => setOpen(!open)}
         className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-indigo-700"
       >
-        <span>About Grover's algorithm</span>
+        <span>About Grover&apos;s algorithm</span>
         <span>{open ? "▾" : "▸"}</span>
       </button>
 
       {open && (
         <div className="space-y-2 px-3 pb-3 text-xs leading-relaxed text-gray-700">
           <p>
-            Grover's algorithm starts with a unitary transformation that puts
+            Grover&apos;s algorithm starts with a unitary transformation that puts
             the register into an equal superposition of all basis states. An
             oracle and a diffusion operator are then applied repeatedly: the
             oracle marks the searched states by inverting their phase, and the
