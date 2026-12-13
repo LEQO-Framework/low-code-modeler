@@ -13,32 +13,32 @@ export enum HistoryAction {
 }
 
 // supported modeling constructs
-export const DataTypeNode: string = "dataTypeNode";
-export const GateNode: string = "gateNode";
-export const QFTNode: string = "qftNode";
-export const InverseQFTNode: string = "inverseQftNode";
-export const MCMTGateNode: string = "mcmt-gate";
-export const AlgorithmNode: string = "algorithmNode";
-export const ClassicalAlgorithmNode: string = "classicalAlgorithmNode";
-export const DeutschJozsaNode: string = "deutsch-jozsa";
-export const UniversalOracleNode: string = "universal-oracle";
-export const GroverDiffuserNode: string = "grover-diffuser";
-export const GroverNode: string = "grover";
-export const StatePreparationNode: string = "statePreparationNode";
-export const MeasurementNode: string = "measurementNode";
-export const AncillaNode: string = "ancillaNode";
-export const QubitNode: string = "qubitNode";
+export const DataTypeNode = "dataTypeNode";
+export const GateNode = "gateNode";
+export const QFTNode = "qftNode";
+export const InverseQFTNode = "inverseQftNode";
+export const MCMTGateNode = "mcmt-gate";
+export const AlgorithmNode = "algorithmNode";
+export const ClassicalAlgorithmNode = "classicalAlgorithmNode";
+export const DeutschJozsaNode = "deutsch-jozsa";
+export const UniversalOracleNode = "universal-oracle";
+export const GroverDiffuserNode = "grover-diffuser";
+export const GroverNode = "grover";
+export const StatePreparationNode = "statePreparationNode";
+export const MeasurementNode = "measurementNode";
+export const AncillaNode = "ancillaNode";
+export const QubitNode = "qubitNode";
 export const QAOANode = "qaoa";
-export const ControlStructureNode: string = "controlStructureNode";
-export const IfElseNode: string = "ifElseNode";
+export const ControlStructureNode = "controlStructureNode";
+export const IfElseNode = "ifElseNode";
 export const ClassicalOutputOperationNode = "classicalOutputOperationNode";
-export const SplitterNode: string = "splitterNode";
-export const MergerNode: string = "mergerNode";
-export const OperatorNode: string = "quantumOperatorNode";
-export const ClassicalOperatorNode: string = "classicalOperatorNode";
-export const GroupNode: string = "groupNode";
-export const PluginNode: string = "pluginNode";
-export const EditableNode: string = "editableNode";
+export const SplitterNode = "splitterNode";
+export const MergerNode = "mergerNode";
+export const OperatorNode = "quantumOperatorNode";
+export const ClassicalOperatorNode = "classicalOperatorNode";
+export const GroupNode = "groupNode";
+export const PluginNode = "pluginNode";
+export const EditableNode = "editableNode";
 
 export const NodeTypes = [
   DataTypeNode,
@@ -88,10 +88,10 @@ export const machineLearningNodes = "Machine Learning (ML) Elements";
 export const templates = "Templates";
 
 // handle prefix ensures correctness of edges
-export const classicalHandle: string = "classicalHandle";
-export const quantumHandle: string = "quantumHandle";
-export const ancillaHandle: string = "ancillaHandle";
-export const dirtyAncillaHandle: string = "dirtyAncillaHandle";
+export const classicalHandle = "classicalHandle";
+export const quantumHandle = "quantumHandle";
+export const ancillaHandle = "ancillaHandle";
+export const dirtyAncillaHandle = "dirtyAncillaHandle";
 
 export const qubitLabel = "Qubit Circuit";
 

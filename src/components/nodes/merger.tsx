@@ -28,7 +28,7 @@ const selector = (state: {
 
 export const MergerNode = memo((node: Node) => {
   const { data, selected } = node;
-  let { edges, setNewEdges, updateNodeValue } = useStore(selector, shallow);
+  const { edges, setNewEdges, updateNodeValue } = useStore(selector, shallow);
   const [edgesGraph, setEdgesGraph] = useState(edges);
 
   const numberInputs = data.numberInputs || 2;
@@ -244,3 +244,5 @@ export const MergerNode = memo((node: Node) => {
     </div>
   );
 });
+
+MergerNode.displayName = "MergerNode";

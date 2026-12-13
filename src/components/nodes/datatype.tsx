@@ -103,7 +103,9 @@ export const DataTypeNode = memo((node: Node) => {
           trimmed.startsWith("[") ? trimmed : `[${trimmed}]`,
         );
         if (Array.isArray(parsed)) is2DArray = true;
-      } catch {}
+      } catch {
+        // not valid JSON, so not a 2D array
+      }
 
       if (!isCommaSeparated && !is2DArray) {
         setValueError(
@@ -494,3 +496,5 @@ export const DataTypeNode = memo((node: Node) => {
     </div>
   );
 });
+
+DataTypeNode.displayName = "DataTypeNode";

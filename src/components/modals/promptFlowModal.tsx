@@ -55,8 +55,8 @@ export default function PromptFlowModal({
   // Validation helper for size inputs
   const validateSizeInput = (
     value: string,
-    isBellState: boolean = false,
-    minimum: number = 1,
+    isBellState = false,
+    minimum = 1,
   ): { isValid: boolean; message: string } => {
     if (!value) return { isValid: false, message: "Please enter a value." };
     const num = Number(value);

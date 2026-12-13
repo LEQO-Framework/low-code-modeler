@@ -48,7 +48,7 @@ export interface IOffset {
   y: number;
 }
 //Есть уже 3 interface для наслед. в либе
-export interface ICustomLink extends Edge {}
+export type ICustomLink = Edge;
 
 export interface IcreateDynamicPort {
   nodeList: Elements;

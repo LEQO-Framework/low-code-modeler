@@ -97,7 +97,6 @@ export default function CanvasSearch({ onFocusNode }: CanvasSearchProps) {
       })
       .slice(0, 50);
     // nameOf only depends on displayNames, which is stable
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes, query, displayNames]);
 
   useEffect(() => setActiveIndex(0), [query]);

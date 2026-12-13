@@ -746,3 +746,24 @@ h1 {
   position: absolute;
   left: -7px !important;
 }
+
+/* ports of the control flow blocks (repeat, if/else): positioned inline */
+.cf-port {
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid black !important;
+  cursor: pointer;
+  position: absolute;
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%) !important;
+  z-index: 3000;
+}
+.cf-port-classical {
+  border-radius: 50% !important;
+}
+.cf-port-quantum {
+  border-radius: 0 !important;
+}

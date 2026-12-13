@@ -347,7 +347,7 @@ function SingleBlochSphere({
       const makeSprite = (
         text: string,
         pos: THREE.Vector3,
-        size: number = 0.28,
+        size = 0.28,
       ) => {
         const canvas = document.createElement("canvas");
         canvas.width = 128;

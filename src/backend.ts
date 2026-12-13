@@ -633,7 +633,7 @@ export const startCompile = async (
         };
       }
 
-      case consts.IfElseNode:
+      case consts.IfElseNode: {
         const childNodes = nodes.filter((x) => x.parentNode === node.id);
         const thenNodes = childNodes.filter((n) => n.data.scope === "if");
         const elseNodes = childNodes.filter((n) => n.data.scope === "else");
@@ -667,6 +667,7 @@ export const startCompile = async (
               .map(mapEdge),
           },
         };
+      }
       case "deutsch-jozsa":
         return {
           id: node.id,

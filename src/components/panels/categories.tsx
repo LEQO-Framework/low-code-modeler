@@ -770,7 +770,7 @@ export const categories: Record<string, CategoryEntry> = {
         icon: "PaletteIcon_IfElse.png",
         description:
           "Conditional block that branches based on a boolean input.",
-        completionGuaranteed: false,
+        completionGuaranteed: true,
         compactOptions: [true, false],
       },
       {
@@ -778,7 +778,7 @@ export const categories: Record<string, CategoryEntry> = {
         type: consts.ControlStructureNode,
         icon: "PaletteIcon_Repeat.png",
         description: "Repeats a block of operations a fixed number of times.",
-        completionGuaranteed: false,
+        completionGuaranteed: true,
         compactOptions: [true, false],
       },
     ],

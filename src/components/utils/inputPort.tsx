@@ -62,7 +62,7 @@ export default function InputPort({
   const isConnected = edges.some((edge) => edge.sourceHandle === handleId);
 
   const changeValue = (e) => {
-    let value = e.target.value.trim();
+    const value = e.target.value.trim();
     const updatedPropertyValues = propertyValues.slice();
     updatedPropertyValues[index] = value;
     const updatedValue = updatedPropertyValues.join(",");

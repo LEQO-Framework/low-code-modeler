@@ -210,7 +210,6 @@ export function parseAngle(text: string): number | null {
     .replace(/\bpi\b/gi, `(${Math.PI})`);
   if (!/^[\d\s.+\-*/()e]*$/i.test(expr)) return null;
   try {
-    // eslint-disable-next-line no-new-func
     const value = Function(`"use strict"; return (${expr});`)() as number;
     if (!Number.isFinite(value)) return null;
     return degrees ? (value * Math.PI) / 180 : value;

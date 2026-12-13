@@ -192,3 +192,5 @@ export const GroverDiffuserNode = memo((node: Node) => {
     </div>
   );
 });
+
+GroverDiffuserNode.displayName = "GroverDiffuserNode";

@@ -157,3 +157,5 @@ export const DynamicNode = memo((node: Node) => {
     </div>
   );
 });
+
+DynamicNode.displayName = "DynamicNode";
