@@ -1,4 +1,9 @@
 import {
+  IfElseArea,
+  ifElseAreaOf,
+  layoutIfElseBlocks,
+} from "@/lib/controlFlowLayout";
+import {
   Connection,
   Edge,
   EdgeChange,
@@ -158,6 +163,120 @@ const resolveHandleOwnerId = (
   if (!handleId) return fallbackNodeId;
   const owner = nodes.find((n) => handleId.endsWith(n.id));
   return owner ? owner.id : fallbackNodeId;
+};
+
+/** Area of the if/else block a node lies directly in, or null if it is not in one. */
+const ifElseArea = (
+  nodes: Node[],
+  node: Node | undefined,
+): { blockId: string; area: IfElseArea } | null => {
+  if (!node?.parentNode) return null;
+  const block = nodes.find((n) => n.id === node.parentNode);
+  if (!block || block.type !== "ifElseNode") return null;
+  return { blockId: block.id, area: ifElseAreaOf(block, node) };
+};
+
+const AREA_NAME = { then: "Then", else: "Else" };
+
+/**
+ * Checks edges at control flow blocks: inner ports only connect to blocks inside the block,
+ * outer ports only to blocks outside of it. Also keeps the Then and Else areas of an
+ * if/else block apart: no edge between a node in one
+ * area and a node in the other, and the ports on the lane lines of the block only connect
+ * to nodes in their own area. Returns an error message, or null if the edge is allowed.
+ */
+const checkControlFlowEdge = (
+  nodes: Node[],
+  connection: Connection,
+): string | null => {
+  const source = nodes.find((n) => n.id === connection.source);
+  const target = nodes.find((n) => n.id === connection.target);
+
+  // Control flow blocks (if/else, repeat) have inner ports, which lead into or out of
+  // the blocks inside them, and outer ports, which connect to blocks outside of them.
+  const isControlFlow = (node?: Node) =>
+    node?.type === "ifElseNode" || node?.type === "controlStructureNode";
+  const isInnerPort = (handle?: string | null) =>
+    !!handle &&
+    /SideThen|SideElse|DynamicOutput|OutputInitialization|InputDynamic/.test(
+      handle,
+    );
+  const checkPort = (
+    block: Node | undefined,
+    handle: string | null | undefined,
+    other: Node | undefined,
+  ): string | null => {
+    if (!block || !isControlFlow(block) || !other || other.id === block.id)
+      return null;
+    const otherIsInside = other.parentNode === block.id;
+    if (isInnerPort(handle) && !otherIsInside) {
+      return "This port is inside the block: only blocks placed inside it can be connected to it.";
+    }
+    if (!isInnerPort(handle) && otherIsInside) {
+      return "This port is on the outside of the block: blocks inside it cannot be connected to it.";
+    }
+    return null;
+  };
+  const portError =
+    checkPort(source, connection.sourceHandle, target) ??
+    checkPort(target, connection.targetHandle, source);
+  if (portError) return portError;
+
+  const sourceArea = ifElseArea(nodes, source);
+  const targetArea = ifElseArea(nodes, target);
+
+  if (
+    sourceArea &&
+    targetArea &&
+    sourceArea.blockId === targetArea.blockId &&
+    sourceArea.area !== targetArea.area
+  ) {
+    return "The Then and Else areas of an if/else block are separate: blocks in one area cannot be connected to blocks in the other.";
+  }
+
+  // port of the block on a lane line -> the area it belongs to
+  const laneArea = (handle?: string | null): "then" | "else" | null => {
+    if (!handle) return null;
+    if (handle.includes("SideElse") || handle.includes("DynamicOutputElse"))
+      return "else";
+    if (handle.includes("SideThen") || handle.includes("DynamicOutput"))
+      return "then";
+    return null;
+  };
+
+  // from a port on the left lane line into a block inside the area
+  const fromLane = laneArea(connection.sourceHandle);
+  const toLaneOfSameBlock = laneArea(connection.targetHandle);
+  if (
+    source?.type === "ifElseNode" &&
+    source.id === target?.id &&
+    fromLane &&
+    toLaneOfSameBlock &&
+    fromLane !== toLaneOfSameBlock
+  ) {
+    return `The Then and Else areas of an if/else block are separate: a port of the ${AREA_NAME[fromLane]} area cannot be connected to a port of the ${AREA_NAME[toLaneOfSameBlock]} area.`;
+  }
+  if (
+    source?.type === "ifElseNode" &&
+    fromLane &&
+    targetArea?.blockId === source.id &&
+    targetArea.area !== fromLane
+  ) {
+    return `This port belongs to the ${AREA_NAME[fromLane]} area: connect it to a block in the ${AREA_NAME[fromLane]} area.`;
+  }
+
+  // from a block inside the area to a port on the right lane line
+  const toLane = laneArea(connection.targetHandle);
+  if (
+    target?.type === "ifElseNode" &&
+    toLane &&
+    sourceArea?.blockId === target.id &&
+    sourceArea.area !== toLane
+  ) {
+    return `This port belongs to the ${AREA_NAME[toLane]} area: connect a block from the ${AREA_NAME[toLane]} area to it.`;
+  }
+
+  return null;
 };
 
 function getMeaningfulHistoryData(item) {
@@ -591,7 +710,10 @@ export const useStore = create<RFState>()(
 
       onNodesChange: (changes: NodeChange[]) => {
         const state = get();
-        const currentNodes = applyNodeChanges(changes, state.nodes);
+        // blocks inside an if/else block stay in their area, and the areas grow to fit them
+        const currentNodes = layoutIfElseBlocks(
+          applyNodeChanges(changes, state.nodes),
+        );
         const currentEdges = get().edges;
         if (state.isReplayingHistory) {
           set({
@@ -795,6 +917,14 @@ export const useStore = create<RFState>()(
 
       onConnect: (connection: Connection) => {
         let setTypeError = get().setTypeError;
+
+        // Control flow blocks: inner ports only for blocks inside, outer ports only for blocks
+        // outside, and the Then and Else areas of an if/else block are kept apart.
+        const controlFlowError = checkControlFlowEdge(get().nodes, connection);
+        if (controlFlowError) {
+          setTypeError(controlFlowError);
+          return false;
+        }
         const getNodeLockedType = (nodeId: string): string => {
           const node = get().nodes.find((n) => n.id === nodeId);
 
@@ -1361,6 +1491,7 @@ export const useStore = create<RFState>()(
         // If types are incompatible, reject connection
         if (
           targetNode.type !== "controlStructureNode" &&
+          targetNode.type !== "ifElseNode" &&
           targetType !== "any" &&
           sourceType !== "any" &&
           sourceType !== targetType
@@ -1385,6 +1516,7 @@ export const useStore = create<RFState>()(
         // Skip this check for pluginNodes - each input can have its own type
         if (
           targetNode.type !== "controlStructureNode" &&
+          targetNode.type !== "ifElseNode" &&
           targetNode.type !== "qaoa" &&
           targetNode.type !== "pluginNode" &&
           lockedType !== "any" &&
@@ -1980,7 +2112,7 @@ export const useStore = create<RFState>()(
           console.log(updatedNodes);
 
           return {
-            nodes: updatedNodes,
+            nodes: layoutIfElseBlocks(updatedNodes),
             edges: edges,
             ...(shouldRecordHistory
               ? appendHistory(state.history, state.historyIndex, newHistoryItem)
@@ -2055,7 +2187,7 @@ export const useStore = create<RFState>()(
           console.log(updatedNodes);
 
           return {
-            nodes: updatedNodes,
+            nodes: layoutIfElseBlocks(updatedNodes),
             edges: edges,
             ...appendHistory(state.history, state.historyIndex, newHistoryItem),
             redoStack: [],

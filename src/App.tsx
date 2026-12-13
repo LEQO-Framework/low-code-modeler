@@ -77,6 +77,13 @@ import {
   custom_template,
   templates,
   PluginNode,
+  GateNode,
+  MCMTGateNode,
+  QFTNode,
+  InverseQFTNode,
+  SplitterNode,
+  MergerNode,
+  DataTypeNode,
 } from "./constants";
 import Joyride from "react-joyride";
 import { ConfigModal } from "./components/modals/configModal";
@@ -143,6 +150,33 @@ import * as exampleModels from "./constants/exampleModels";
 const BPMN_NS = "http://www.omg.org/spec/BPMN/20100524/MODEL";
 const CAMUNDA_NS = "http://camunda.org/schema/1.0/bpmn";
 const OPENTOSCA_NS = "https://github.com/UST-QuAntiL/OpenTOSCA";
+
+/**
+ * Blocks that may be placed inside a control structure (if/else branch, repeat body):
+ * circuit-level gates, classical data types and classical operators. Everything else
+ * (qubits, ancillas, state preparation, encodings, quantum operators, algorithms, measurements, nested control
+ * structures) has to stay outside the block.
+ */
+const ALLOWED_IN_CONTROL_STRUCTURE = new Set([
+  GateNode,
+  MCMTGateNode,
+  QFTNode,
+  InverseQFTNode,
+  SplitterNode,
+  MergerNode,
+  DataTypeNode,
+  ClassicalOperatorNode,
+]);
+
+const allowedInControlStructure = (type?: string, label?: string) =>
+  !!type &&
+  ALLOWED_IN_CONTROL_STRUCTURE.has(type) &&
+  label !== "Qubit Circuit"; // gate node that creates the qubits of a circuit
+
+const controlStructureError = (blockType?: string, label?: string) =>
+  `"${label ?? "This block"}" cannot be placed inside ${
+    blockType === "ifElseNode" ? "an if/else block" : "a repeat block"
+  }. Only circuit-level gates, classical data types and classical operators are allowed there, because the code of a branch or loop body may only apply operations to qubits that already exist and work with classical values. Qubits, state preparation, encodings, quantum operators and algorithms have to be placed before the block and connected to its inputs.`;
 
 /**
  * Replace localhost in the URL with the given IP, so the URL can be reached
@@ -1121,8 +1155,12 @@ If none apply, return { "algorithms": [] }.
   const [compactVisualization, setCompactVisualization] = useState(false);
   const [collaborationModeOn, setCollaborationModeOn] = useState(false);
   //const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
-  const isTestingFeatureEnabled =
-    import.meta.env.VITE_ENABLE_NODE_TESTING === "true";
+  // shows the "Test Flows" button in the toolbar (VITE_ENABLE_NODE_TESTING in .env)
+  const isTestingFeatureEnabled = ["true", "1", "yes", "on"].includes(
+    String(import.meta.env.VITE_ENABLE_NODE_TESTING ?? "")
+      .trim()
+      .toLowerCase(),
+  );
   const [isTestingModalOpen, setIsTestingModalOpen] = useState(false);
   const [toast, setToast] = useState<{
     message: React.ReactNode;
@@ -3276,6 +3314,18 @@ If none apply, return { "algorithms": [] }.
 
             //Check if dragged node isn't already a child to the group
             if (!node.parentNode) {
+              // qubits are allocated before a control structure, never inside one of its branches
+              if (!allowedInControlStructure(node.type, node.data?.label)) {
+                setTypeError(controlStructureError(nd.type, node.data?.label));
+                if (startPosition) {
+                  reactFlowInstance.setNodes((nds: Node[]) =>
+                    nds.map((n) =>
+                      n.id === node.id ? { ...n, position: startPosition } : n,
+                    ),
+                  );
+                }
+                return;
+              }
               console.log("update node");
               node.parentNode = nd.id;
               // node cannot be moved outside parent
@@ -3360,6 +3410,7 @@ If none apply, return { "algorithms": [] }.
       autoConnectOnEdgeDrop,
       autoConnectOnSameLine,
       automaticConnections,
+      setTypeError,
     ],
   );
 
@@ -3737,6 +3788,27 @@ If none apply, return { "algorithms": [] }.
         y: event.clientY - reactFlowBounds.top,
       });
 
+      // only gates and classical data types can be dropped into a control structure
+      if (!allowedInControlStructure(type, label)) {
+        const block = reactFlowInstance
+          .getNodes()
+          .find((n: Node) => {
+            if (n.type !== "ifElseNode" && n.type !== "controlStructureNode")
+              return false;
+            const origin = n.positionAbsolute ?? n.position;
+            return (
+              position.x >= origin.x &&
+              position.x <= origin.x + (n.width ?? 0) &&
+              position.y >= origin.y &&
+              position.y <= origin.y + (n.height ?? 0)
+            );
+          });
+        if (block) {
+          setTypeError(controlStructureError(block.type, label));
+          return;
+        }
+      }
+
       // add node to canvas
       addNodeToCanvas(def, position, pluginData);
 
@@ -3748,6 +3820,7 @@ If none apply, return { "algorithms": [] }.
       currentCategories,
       collaborationModeOn,
       cursors,
+      setTypeError,
     ],
   );
 

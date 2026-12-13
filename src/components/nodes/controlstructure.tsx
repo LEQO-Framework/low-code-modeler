@@ -9,12 +9,26 @@ import {
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { awareness } from "@/yjs";
+import {
+  CF_COLORS,
+  ChamferedFrame,
+  Diamond,
+  DiamondTitle,
+  DIAMOND_WIDTH,
+  diamondHeight,
+  edgeInset,
+  handleOffsets,
+  HEADER_HEIGHT,
+} from "./controlFlowShapes";
+
+const HALF = DIAMOND_WIDTH / 2;
 
 const selector = (state: {
   selectedNode: Node | null;
   edges: Edge[];
   nodes: Node[];
   updateNodeValue: (nodeId: string, field: string, nodeVal: any) => void;
+  updateNodeValues: (nodeId: string, values: Record<string, any>) => void;
   setNodes: (node: Node) => void;
   setSelectedNode: (node: Node) => void;
 }) => ({
@@ -23,12 +37,14 @@ const selector = (state: {
   nodes: state.nodes,
   setNodes: state.setNodes,
   updateNodeValue: state.updateNodeValue,
+  updateNodeValues: state.updateNodeValues,
   setSelectedNode: state.setSelectedNode,
 });
 
 export const ControlStructureNode = memo((node: Node) => {
   const { data, selected } = node;
-  const { updateNodeValue, setSelectedNode, edges } = useStore(
+  const { updateNodeValue, updateNodeValues, setSelectedNode, edges } =
+    useStore(
     selector,
     shallow,
   );
@@ -76,17 +92,45 @@ export const ControlStructureNode = memo((node: Node) => {
     setClassicalOutputHandles(connectedClassicalOutputs);
     setQuantumOutputHandles(connectedQuantumOutputs);
     updateNodeInternals(node.id);
-  }, [edges, node.id]);
+  }, [edges, node.id, numberClassicalInputs, numberQuantumInputs]);
 
-  const dynamicHeight =
-    1100 +
-    Math.max(0, quantumHandles.length - 1 + (classicalHandles.length - 1)) * 30;
-  const totalHandles = Math.max(
-    classicalHandles.length + quantumHandles.length,
-    classicalOutputHandles.length + quantumOutputHandles.length,
+  // once the last free input of a kind is connected, add a new free input of that kind
+  useEffect(() => {
+    const isUsed = (handleId: string) =>
+      edges.some(
+        (edge) => edge.target === node.id && edge.targetHandle === handleId,
+      );
+    const grow: Record<string, number> = {};
+    if (
+      isUsed(
+        `classicalHandleInputInitialization${node.id}-${numberClassicalInputs - 1}`,
+      )
+    ) {
+      grow.numberClassicalInputs = numberClassicalInputs + 1;
+    }
+    if (
+      isUsed(
+        `quantumHandleInputInitialization${node.id}-${numberQuantumInputs - 1}`,
+      )
+    ) {
+      grow.numberQuantumInputs = numberQuantumInputs + 1;
+    }
+    if (Object.keys(grow).length > 0) {
+      updateNodeValues(node.id, grow);
+    }
+  }, [edges, node.id, numberClassicalInputs, numberQuantumInputs]);
+
+  const offsets = handleOffsets(classicalHandles.length, quantumHandles.length);
+  const diamondH = diamondHeight(
+    classicalHandles.length,
+    quantumHandles.length,
   );
-  const hexagonHeight = Math.max(250, 180 + totalHandles * 30);
-  const hexagonTopOffset = -(hexagonHeight / 2) + 20;
+  const dynamicHeight = Math.max(
+    1100 +
+      Math.max(0, quantumHandles.length - 1 + (classicalHandles.length - 1)) *
+        30,
+    diamondH + 2 * HEADER_HEIGHT,
+  );
 
   const id = node.id;
 
@@ -124,6 +168,43 @@ export const ControlStructureNode = memo((node: Node) => {
     };
   }, [id]); // Re-run if node ID changes
 
+  const frameColor = remoteHighlightColor
+    ? remoteHighlightColor
+    : selected
+      ? CF_COLORS.selected
+      : CF_COLORS.frame;
+
+  const isConnected = (handleId: string) =>
+    edges.some((edge) => edge.targetHandle === handleId);
+
+  // a handle on one of the four edges of a diamond
+  // (start: centred at x = HALF, end: centred at x = 100% - HALF)
+  const edgeHandle = (
+    key: string,
+    kind: "classical" | "quantum",
+    dy: number,
+    left: string,
+    type: "source" | "target",
+  ) => (
+    <Handle
+      key={key}
+      type={type}
+      id={key}
+      position={type === "target" ? Position.Left : Position.Right}
+      className={
+        kind === "classical"
+          ? "cf-port cf-port-classical !bg-orange-300 !border-black"
+          : "cf-port cf-port-quantum !bg-blue-300 !border-black"
+      }
+      style={{ left, top: `calc(50% + ${dy}px)` }}
+      isConnectable={true}
+      isConnectableStart={type === "source"}
+      isConnectableEnd={type === "target"}
+    />
+  );
+
+  const inset = (dy: number) => edgeInset(dy, diamondH);
+
   return (
     <div
       className="grand-parent overflow-visible"
@@ -134,482 +215,136 @@ export const ControlStructureNode = memo((node: Node) => {
         zIndex: -100,
       }}
     >
-      <div
-        className={
-          "rounded-none bg-white border border-solid border-gray-700 shadow-md w-full h-full flex items-center justify-center relative overflow-visible"
-        }
-        style={{
-          borderColor: remoteHighlightColor
-            ? remoteHighlightColor
-            : selected
-              ? "#3B82F6"
-              : "#374151",
-          boxShadow: remoteHighlightColor
-            ? `0 0 0 3px ${remoteHighlightColor}40, 0 0 12px ${remoteHighlightColor}` // Glowing aura ring
-            : undefined,
-        }}
-      >
-        <div className="rounded-none border border-solid border-gray-700 shadow-md w-full h-full flex flex-col items-center relative z-10 overflow-visible">
-          <div className="w-full bg-purple-300 text-black text-center font-semibold py-1">
-            <span className="text-sm">Repeat</span>
-          </div>
+      {/* Frame with the "Repeat" header, spanning from the centre of the start diamond to the centre of the end diamond */}
+      <ChamferedFrame
+        title="Repeat"
+        strokeColor={frameColor}
+        glowColor={remoteHighlightColor}
+        style={{ top: 0, bottom: 0, left: HALF, right: HALF }}
+      />
 
-          <div
-            className="absolute left-0 top-1/2 transform -translate-y-1/2 overflow-visible text-center"
-            style={{ zIndex: 30 }}
-          >
-            <div
-              style={{
-                position: "relative",
-                width: "225px",
-                overflow: "visible",
-              }}
-            >
-              <div
-                style={{
-                  position: "absolute",
-                  height: `${hexagonHeight}px`,
-                  left: "-120px",
-                  top: `${hexagonTopOffset}px`,
-                  width: "250px",
-                  backgroundColor: "black",
-                  clipPath:
-                    "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
-                  zIndex: 0,
-                }}
-              />
-              <div
-                className="hexagon-left"
-                style={{
-                  border: "none",
-                  position: "absolute",
-                  left: "-52px",
-                  top: `${hexagonTopOffset - 2}px`,
-                  width: "253px",
-                  height: `${hexagonHeight + 3}px`,
-                  backgroundColor: "black",
-                  clipPath:
-                    "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
-                  zIndex: 0,
-                  transform: "translateX(-1.5px)",
-                }}
-              ></div>
-              {/* Weißes Hexagon vorne */}
-              <div
-                className="hexagon-left"
-                style={{
-                  border: "none",
-                  position: "absolute",
-                  left: "-50px",
-                  top: `${hexagonTopOffset}px`,
-                  width: "250px",
-                  height: `${hexagonHeight}px`,
-                  backgroundColor: "white",
-                  clipPath:
-                    "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
-                  zIndex: 1,
-                }}
-              >
-                <div
-                  className="w-full flex items-center"
-                  style={{ height: "52px" }}
-                >
-                  <div
-                    className="w-full bg-purple-300 py-1 px-2 flex items-center"
-                    style={{ height: "inherit" }}
-                  >
-                    <img
-                      src="repeatIcon.png"
-                      alt="icon"
-                      className="w-[65px] h-[65px] object-contain flex-shrink-0"
-                      style={{ paddingLeft: "25px" }}
-                    />
-                    <div className="h-full w-[1px] bg-black mx-2" />
-                    <span
-                      className="font-semibold leading-none"
-                      style={{ paddingLeft: "25px" }}
-                    >
-                      Repeat Start
-                    </span>
-                  </div>
-                </div>
-                <span className="text-sm block mt-3">Number:</span>
-                <input
-                  placeholder="Enter condition"
-                  className="mt-1 w-[80%] text-center"
-                  style={{ fontSize: "12px", height: "22px" }}
-                  value={node.data.condition || ""}
-                  onChange={(e) => {
-                    node.data["condition"] = e.target.value;
-                    updateNodeValue(node.id, "condition", e.target.value);
-                    setSelectedNode(node);
-                  }}
-                />
-              </div>
+      {/* Repeat Start */}
+      <Diamond cx={HALF} cy="50%" height={diamondH}>
+        <DiamondTitle>Repeat Start</DiamondTitle>
+        <span className="text-base mt-1">Number:</span>
+        <input
+          placeholder="Enter condition"
+          className="mt-1 text-center rounded-md border border-solid bg-white"
+          style={{
+            fontSize: "12px",
+            height: "24px",
+            width: "150px",
+            borderColor: CF_COLORS.diamondStroke,
+          }}
+          value={node.data.condition || ""}
+          onChange={(e) => {
+            node.data["condition"] = e.target.value;
+            updateNodeValue(node.id, "condition", e.target.value);
+            setSelectedNode(node);
+          }}
+        />
+      </Diamond>
 
-              {/* Handles - Left */}
-              <div
-                style={{
-                  position: "absolute",
-                  left: "-75px",
-                  overflow: "visible",
-                }}
-              >
-                {classicalHandles.map((index, i) => {
-                  const handleId = `classicalHandleInputInitialization${node.id}-${index}`;
-                  return (
-                    <Handle
-                      key={handleId}
-                      type="target"
-                      id={handleId}
-                      position={Position.Left}
-                      className={
-                        "z-10 classical-circle-port-hex-in !bg-orange-300 !border-black"
-                      }
-                      style={{
-                        top: `${hexagonTopOffset + 70 + i * 30}px`,
-                        overflow: "visible",
-                      }}
-                      isConnectable={true}
-                      isConnectableStart={false}
-                    />
-                  );
-                })}
-              </div>
-              <div
-                style={{
-                  position: "absolute",
-                  left: "-75px",
-                  overflow: "visible",
-                }}
-              >
-                {quantumHandles.map((index, i) => {
-                  const handleId = `quantumHandleInputInitialization${node.id}-${index}`;
-                  return (
-                    <Handle
-                      key={handleId}
-                      type="target"
-                      id={handleId}
-                      position={Position.Left}
-                      className={
-                        "z-10 circle-port-hex-in !bg-blue-300 !border-black"
-                      }
-                      style={{
-                        top: `${hexagonTopOffset + 100 + classicalHandles.length * 30 + i * 30}px`,
-                        overflow: "visible",
-                      }}
-                      isConnectable={true}
-                      isConnectableStart={false}
-                    />
-                  );
-                })}
-              </div>
-              {/* Output Handles - Right side of the left polygon */}
-              <div
-                style={{
-                  position: "absolute",
-                  right: "215px",
-                  overflow: "visible",
-                }}
-              >
-                {classicalHandles.map((index, i) => {
-                  const handleInputId = `classicalHandleInputInitialization${node.id}-${index}`;
-                  const isInputConnected = edges.some(
-                    (edge) => edge.targetHandle === handleInputId,
-                  );
-                  const handleId = `classicalHandleOutputInitialization${node.id}-${index}`;
-                  const isConnected = edges.some(
-                    (edge) => edge.sourceHandle === handleId,
-                  );
-                  console.log(isConnected);
-                  return (
-                    isInputConnected && (
-                      <Handle
-                        key={handleId}
-                        type="source"
-                        id={handleId}
-                        position={Position.Right}
-                        className={
-                          "z-10 classical-circle-port-hex-out !bg-orange-300 !border-black"
-                        }
-                        style={{
-                          top: `${hexagonTopOffset + 70 + i * 30}px`,
-                          overflow: "visible",
-                        }}
-                        isConnectable={true}
-                        isConnectableEnd={false}
-                      />
-                    )
-                  );
-                })}
-              </div>
-              <div
-                style={{
-                  position: "absolute",
-                  right: "215px",
-                  overflow: "visible",
-                }}
-              >
-                {quantumHandles.map((index, i) => {
-                  const handleInputId = `quantumHandleInputInitialization${node.id}-${index}`;
-                  const isInputConnected = edges.some(
-                    (edge) => edge.targetHandle === handleInputId,
-                  );
-                  const handleId = `quantumHandleOutputInitialization${node.id}-${index}`;
-                  const isConnected = edges.some(
-                    (edge) => edge.sourceHandle === handleId,
-                  );
-                  console.log(isConnected);
-                  return (
-                    isInputConnected && (
-                      <Handle
-                        key={handleId}
-                        type="source"
-                        id={handleId}
-                        position={Position.Right}
-                        className={
-                          "z-10 circle-port-hex-out !bg-blue-300 !border-black"
-                        }
-                        style={{
-                          top: `${hexagonTopOffset + 100 + classicalHandles.length * 30 + i * 30}px`,
-                          overflow: "visible",
-                        }}
-                        isConnectable={true}
-                        isConnectableEnd={false}
-                      />
-                    )
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+      {/* Inputs: left edge of the start diamond */}
+      {classicalHandles.map((index, i) =>
+        edgeHandle(
+          `classicalHandleInputInitialization${node.id}-${index}`,
+          "classical",
+          offsets.classical[i],
+          `${inset(offsets.classical[i])}px`,
+          "target",
+        ),
+      )}
+      {quantumHandles.map((index, i) =>
+        edgeHandle(
+          `quantumHandleInputInitialization${node.id}-${index}`,
+          "quantum",
+          offsets.quantum[i],
+          `${inset(offsets.quantum[i])}px`,
+          "target",
+        ),
+      )}
 
-          {/* Repeat End (Right Side) */}
-          <div
-            className="absolute right-0 top-1/2 transform -translate-y-1/2 overflow-visible text-center"
-            style={{ zIndex: 30 }}
-          >
-            <div
-              style={{
-                position: "relative",
-                width: "225px",
-                overflow: "visible",
-              }}
-            >
-              <div
-                style={{
-                  position: "absolute",
-                  width: "250px",
-                  height: `${hexagonHeight}px`,
-                  left: "95px",
-                  backgroundColor: "black",
-                  top: `${hexagonTopOffset}px`,
-                  clipPath:
-                    "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
-                }}
-              />
-              <div
-                className="hexagon-right"
-                style={{
-                  border: "none",
-                  position: "absolute",
-                  left: "95px",
-                  top: `${hexagonTopOffset - 2}px`,
-                  width: "253px",
-                  height: `${hexagonHeight + 3}px`,
-                  backgroundColor: "black",
-                  clipPath:
-                    "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
-                  zIndex: 0,
-                  transform: "translateX(-1.5px)",
-                }}
-              ></div>
-              {/* Weißes Hexagon vorne */}
-              <div
-                className="hexagon-right"
-                style={{
-                  border: "none",
-                  position: "absolute",
-                  left: "95px",
-                  top: `${hexagonTopOffset}px`,
-                  width: "250px",
-                  height: `${hexagonHeight}px`,
-                  backgroundColor: "white",
-                  clipPath:
-                    "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
-                  zIndex: 1,
-                }}
-              >
-                {" "}
-                <div
-                  className="w-full flex items-center"
-                  style={{ height: "52px" }}
-                >
-                  <div
-                    className="w-full bg-purple-300 py-1 px-2 flex items-center"
-                    style={{ height: "inherit" }}
-                  >
-                    <img
-                      src="repeatIcon.png"
-                      alt="icon"
-                      className="w-[65px] h-[65px] object-contain flex-shrink-0"
-                      style={{ paddingLeft: "25px" }}
-                    />
-                    <div className="h-full w-[1px] bg-black mx-2" />
-                    <span
-                      className=" font-semibold leading-none"
-                      style={{ paddingLeft: "25px" }}
-                    >
-                      Repeat End
-                    </span>
-                  </div>
-                </div>
-              </div>
+      {/* Into the loop body: right edge of the start diamond */}
+      {classicalHandles.map(
+        (index, i) =>
+          isConnected(
+            `classicalHandleInputInitialization${node.id}-${index}`,
+          ) &&
+          edgeHandle(
+            `classicalHandleOutputInitialization${node.id}-${index}`,
+            "classical",
+            offsets.classical[i],
+            `${DIAMOND_WIDTH - inset(offsets.classical[i])}px`,
+            "source",
+          ),
+      )}
+      {quantumHandles.map(
+        (index, i) =>
+          isConnected(`quantumHandleInputInitialization${node.id}-${index}`) &&
+          edgeHandle(
+            `quantumHandleOutputInitialization${node.id}-${index}`,
+            "quantum",
+            offsets.quantum[i],
+            `${DIAMOND_WIDTH - inset(offsets.quantum[i])}px`,
+            "source",
+          ),
+      )}
 
-              {/* Handles - Left side of the right polygon */}
-              <div
-                style={{
-                  position: "absolute",
-                  left: "140px",
-                  overflow: "visible",
-                }}
-              >
-                {classicalHandles.map((index, i) => {
-                  const handleInputId = `classicalHandleInputInitialization${node.id}-${index}`;
-                  const isInputConnected = edges.some(
-                    (edge) => edge.targetHandle === handleInputId,
-                  );
-                  const handleId = `classicalHandleInputDynamic${node.id}-${index}`;
-                  return (
-                    isInputConnected && (
-                      <Handle
-                        key={handleId}
-                        type="target"
-                        id={handleId}
-                        position={Position.Left}
-                        className={
-                          "z-10 classical-circle-port-hex-in !bg-orange-300 !border-black"
-                        } // wrong position (x-axis)
-                        style={{
-                          top: `${hexagonTopOffset + 70 + i * 30}px`,
-                          overflow: "visible",
-                        }}
-                        isConnectable={true}
-                        isConnectableStart={false}
-                      />
-                    )
-                  );
-                })}
-              </div>
-              <div
-                style={{
-                  position: "absolute",
-                  left: "140px",
-                  overflow: "visible",
-                }}
-              >
-                {quantumHandles.map((index, i) => {
-                  const handleInputId = `quantumHandleInputInitialization${node.id}-${index}`;
-                  const isInputConnected = edges.some(
-                    (edge) => edge.targetHandle === handleInputId,
-                  );
-                  const handleId = `quantumHandleInputDynamic${node.id}-${index}`;
-                  return (
-                    isInputConnected && (
-                      <Handle
-                        key={handleId}
-                        type="target"
-                        id={handleId}
-                        position={Position.Left}
-                        className={
-                          "z-10 circle-port-hex-in !bg-blue-300 !border-black"
-                        }
-                        style={{
-                          top: `${hexagonTopOffset + 100 + classicalHandles.length * 30 + i * 30}px`,
-                          overflow: "visible",
-                        }}
-                        isConnectable={true}
-                        isConnectableStart={false}
-                      />
-                    )
-                  );
-                })}
-              </div>
+      {/* Repeat End */}
+      <Diamond cx={`calc(100% - ${HALF}px)`} cy="50%" height={diamondH}>
+        <DiamondTitle>Repeat End</DiamondTitle>
+      </Diamond>
 
-              {/* Handles - Right side of the right polygon */}
-              <div
-                style={{
-                  position: "absolute",
-                  right: "0px",
-                  overflow: "visible",
-                }}
-              >
-                {classicalHandles.map((index, i) => {
-                  const handleOutputId = `classicalHandleInputDynamic${node.id}-${index}`;
-                  const isOutputConnected = edges.some(
-                    (edge) => edge.targetHandle === handleOutputId,
-                  );
-                  const handleId = `classicalHandleOutputDynamic${node.id}-${index}`;
-                  //const isConnected = edges.some(edge => edge.sourceHandle === handleId);
-                  return (
-                    isOutputConnected && (
-                      <Handle
-                        key={handleId}
-                        type="source"
-                        id={handleId}
-                        position={Position.Right}
-                        className={
-                          "absolute z-10 classical-circle-port-hex-out !bg-orange-300 !border-black"
-                        }
-                        style={{
-                          top: `${hexagonTopOffset + 70 + i * 30}px`,
-                          overflow: "visible",
-                        }}
-                        isConnectable={true}
-                        isConnectableEnd={false}
-                      />
-                    )
-                  );
-                })}
-              </div>
-              <div
-                style={{
-                  position: "absolute",
-                  right: "0px",
-                  overflow: "visible",
-                }}
-              >
-                {quantumHandles.map((index, i) => {
-                  const handleOutputId = `quantumHandleInputDynamic${node.id}-${index}`;
-                  const isOutputConnected = edges.some(
-                    (edge) => edge.targetHandle === handleOutputId,
-                  );
-                  const handleId = `quantumHandleOutputDynamic${node.id}-${index}`;
-                  return (
-                    isOutputConnected && (
-                      <Handle
-                        key={handleId}
-                        type="source"
-                        id={handleId}
-                        position={Position.Right}
-                        className={
-                          "z-10 circle-port-hex-out !bg-blue-300 !border-black"
-                        }
-                        style={{
-                          top: `${hexagonTopOffset + 100 + classicalHandles.length * 30 + i * 30}px`,
-                          overflow: "visible",
-                        }}
-                        isConnectable={true}
-                        isConnectableEnd={false}
-                      />
-                    )
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* Out of the loop body: left edge of the end diamond */}
+      {classicalHandles.map(
+        (index, i) =>
+          isConnected(
+            `classicalHandleInputInitialization${node.id}-${index}`,
+          ) &&
+          edgeHandle(
+            `classicalHandleInputDynamic${node.id}-${index}`,
+            "classical",
+            offsets.classical[i],
+            `calc(100% - ${DIAMOND_WIDTH - inset(offsets.classical[i])}px)`,
+            "target",
+          ),
+      )}
+      {quantumHandles.map(
+        (index, i) =>
+          isConnected(`quantumHandleInputInitialization${node.id}-${index}`) &&
+          edgeHandle(
+            `quantumHandleInputDynamic${node.id}-${index}`,
+            "quantum",
+            offsets.quantum[i],
+            `calc(100% - ${DIAMOND_WIDTH - inset(offsets.quantum[i])}px)`,
+            "target",
+          ),
+      )}
+
+      {/* Final outputs: right edge of the end diamond */}
+      {classicalHandles.map(
+        (index, i) =>
+          isConnected(`classicalHandleInputDynamic${node.id}-${index}`) &&
+          edgeHandle(
+            `classicalHandleOutputDynamic${node.id}-${index}`,
+            "classical",
+            offsets.classical[i],
+            `calc(100% - ${inset(offsets.classical[i])}px)`,
+            "source",
+          ),
+      )}
+      {quantumHandles.map(
+        (index, i) =>
+          isConnected(`quantumHandleInputDynamic${node.id}-${index}`) &&
+          edgeHandle(
+            `quantumHandleOutputDynamic${node.id}-${index}`,
+            "quantum",
+            offsets.quantum[i],
+            `calc(100% - ${inset(offsets.quantum[i])}px)`,
+            "source",
+          ),
+      )}
     </div>
   );
 });

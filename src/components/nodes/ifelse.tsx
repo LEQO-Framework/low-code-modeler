@@ -9,15 +9,30 @@ import {
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { Input } from "antd";
-import { cn } from "@/lib/utils";
 import { Button } from "antd";
 import { awareness } from "@/yjs";
+import {
+  AREA_PATTERNS,
+  BAND_HEIGHT,
+  CF_COLORS,
+  ChamferedFrame,
+  Diamond,
+  DiamondTitle,
+  DIAMOND_WIDTH,
+  edgeInset,
+  handleOffsets,
+  HEADER_HEIGHT,
+} from "./controlFlowShapes";
+import { ifElseLayout, laneHandleTop } from "@/lib/controlFlowLayout";
+
+const HALF = DIAMOND_WIDTH / 2;
 
 const selector = (state: {
   selectedNode: Node | null;
   edges: Edge[];
   nodes: Node[];
   updateNodeValue: (nodeId: string, field: string, nodeVal: any) => void;
+  updateNodeValues: (nodeId: string, values: Record<string, any>) => void;
   setNodes: (node: Node) => void;
   setSelectedNode: (node: Node) => void;
 }) => ({
@@ -26,11 +41,13 @@ const selector = (state: {
   nodes: state.nodes,
   setNodes: state.setNodes,
   updateNodeValue: state.updateNodeValue,
+  updateNodeValues: state.updateNodeValues,
   setSelectedNode: state.setSelectedNode,
 });
 
 export const IfElseNode = memo((node: Node) => {
-  const { nodes, updateNodeValue, setSelectedNode, edges } = useStore(
+  const { nodes, updateNodeValue, updateNodeValues, setSelectedNode, edges } =
+    useStore(
     selector,
     shallow,
   );
@@ -194,17 +211,38 @@ export const IfElseNode = memo((node: Node) => {
     console.log("lastClassicalHandle", lastClassicalHandle);
 
     updateNodeInternals(node.id); // `nodeId` is the ID of the updated node
-  }, [edges, node.id]);
+  }, [edges, node.id, numberClassicalInputs, numberQuantumInputs]);
 
-  const dynamicHeight =
-    900 +
-    Math.max(0, quantumHandles.length - 1 + (classicalHandles.length - 1)) * 30;
-  const totalHandles = Math.max(
-    classicalHandles.length + quantumHandles.length,
-    classicalOutputHandles.length + quantumOutputHandles.length,
-  );
-  const hexagonHeight = Math.max(250, 280 + totalHandles * 30);
-  const hexagonTopOffset = -(hexagonHeight / 2) + 20;
+  // once the last free input of a kind is connected, add a new free input of that kind
+  useEffect(() => {
+    const isUsed = (handleId: string) =>
+      edges.some(
+        (edge) => edge.target === node.id && edge.targetHandle === handleId,
+      );
+    const grow: Record<string, number> = {};
+    if (
+      isUsed(
+        `classicalHandleInputInitialization${numberClassicalInputs - 1}${node.id}`,
+      )
+    ) {
+      grow.numberClassicalInputs = numberClassicalInputs + 1;
+    }
+    if (
+      isUsed(
+        `quantumHandleInputInitialization${numberQuantumInputs - 1}${node.id}`,
+      )
+    ) {
+      grow.numberQuantumInputs = numberQuantumInputs + 1;
+    }
+    if (Object.keys(grow).length > 0) {
+      updateNodeValues(node.id, grow);
+    }
+  }, [edges, node.id, numberClassicalInputs, numberQuantumInputs]);
+
+  const offsets = handleOffsets(classicalHandles.length, quantumHandles.length);
+  // sizes of the Then and Else areas grow with the blocks inside them (see lib/controlFlowLayout.ts)
+  const layout = ifElseLayout(data);
+  const diamondH = layout.diamondH;
 
   const id = node.id;
 
@@ -246,789 +284,487 @@ export const IfElseNode = memo((node: Node) => {
     };
   }, [id]); // Re-run if node ID changes
 
-  return !collapsed ? (
+
+  const frameColor = remoteHighlightColor
+    ? remoteHighlightColor
+    : selected
+      ? CF_COLORS.selected
+      : CF_COLORS.frame;
+
+  const isInputConnected = (handleId: string) =>
+    edges.some((edge) => edge.targetHandle === handleId);
+
+  // vertical positions of the handles on the inner lane lines
+  const thenTop = (i: number) => `${laneHandleTop(layout, "then", i)}px`;
+  const elseTop = (i: number) => `${laneHandleTop(layout, "else", i)}px`;
+  // vertical centre of the diamonds: on the Else band, or in the middle of the collapsed block
+  const centerY = collapsed ? diamondH / 2 : layout.centerY;
+
+  const inputDiamond = (
+    <>
+      <DiamondTitle>If</DiamondTitle>
+      <span className="text-base mt-1">Condition:</span>
+      <Input
+        size="small"
+        placeholder="Enter condition"
+        className="mt-1 text-center"
+        style={{
+          fontSize: "12px",
+          height: "24px",
+          width: "150px",
+          borderColor: CF_COLORS.diamondStroke,
+        }}
+        value={node.data.condition || ""}
+        onChange={(e) => {
+          node.data["condition"] = e.target.value;
+          updateNodeValue(node.id, "condition", e.target.value);
+          setSelectedNode(node);
+        }}
+      />
+    </>
+  );
+
+  // input handles on the left edge of the "If" diamond, whose tip is at x = 0
+  const inputHandles = (
+    <>
+      {classicalHandles.map((index, i) => {
+        const dy = offsets.classical[i];
+        return (
+          <Handle
+            key={`classical-${index}`}
+            type="target"
+            id={`classicalHandleInputInitialization${index}${node.id}`}
+            position={Position.Left}
+            className="cf-port cf-port-classical !bg-orange-300 !border-black"
+            style={{
+              left: `${edgeInset(dy, diamondH)}px`,
+              top: `${centerY + dy}px`,
+            }}
+            isConnectable={true}
+            isConnectableStart={false}
+          />
+        );
+      })}
+      {quantumHandles.map((index, i) => {
+        const dy = offsets.quantum[i];
+        return (
+          <Handle
+            key={`quantum-${index}`}
+            type="target"
+            id={`quantumHandleInputInitialization${index}${node.id}`}
+            position={Position.Left}
+            className="cf-port cf-port-quantum !bg-blue-300 !border-black"
+            style={{
+              left: `${edgeInset(dy, diamondH)}px`,
+              top: `${centerY + dy}px`,
+            }}
+            isConnectable={true}
+            isConnectableStart={false}
+          />
+        );
+      })}
+    </>
+  );
+
+  if (collapsed) {
+    return (
+      <div
+        className="grand-parent overflow-visible"
+        style={{
+          position: "relative",
+          width: `${DIAMOND_WIDTH}px`,
+          height: `${diamondH}px`,
+        }}
+      >
+        <Diamond cx="50%" cy="50%" height={diamondH}>
+          {inputDiamond}
+        </Diamond>
+        {inputHandles}
+        <Button
+          onClick={() => {
+            collapseParent();
+            setColllapsed(!collapsed);
+          }}
+          icon={collapsed ? "-" : "+"}
+          style={{
+            position: "absolute",
+            bottom: "0px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            border: "1px solid black",
+            borderRadius: 0,
+            zIndex: 30,
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
     <div
       className="grand-parent overflow-visible"
       style={{
         overflow: "visible",
-        minWidth: "1100px",
-        height: `${dynamicHeight}px`,
+        width: `${layout.width}px`,
+        height: `${layout.height}px`,
         position: "relative",
       }}
     >
+      {/* Frame with the "Then" header, spanning from the centre of the "If" diamond to the centre of the "End if" diamond */}
+      <ChamferedFrame
+        title="Then"
+        strokeColor={frameColor}
+        glowColor={remoteHighlightColor}
+        style={{ top: 0, bottom: 0, left: HALF, right: HALF }}
+      />
+
+      {/* The Then and Else areas, which hold the blocks of the two branches */}
+      {(
+        [
+          ["then", HEADER_HEIGHT, layout.thenHeight],
+          ["else", layout.elseTop, layout.elseHeight],
+        ] as const
+      ).map(([area, top, height]) => (
+        <div
+          key={area}
+          className="absolute"
+          style={{
+            left: DIAMOND_WIDTH,
+            width: layout.bodyWidth,
+            top,
+            height: area === "else" ? height - 2 : height,
+            ...AREA_PATTERNS[area],
+            pointerEvents: "none",
+            zIndex: 1,
+          }}
+        >
+          <span
+            className="absolute font-semibold uppercase tracking-wide"
+            style={{
+              left: 14,
+              top: 8,
+              fontSize: 15,
+              color: CF_COLORS.areaText,
+              backgroundColor: "rgba(255, 255, 255, 0.85)",
+              padding: "1px 6px",
+              borderRadius: 4,
+            }}
+          >
+            {area === "then" ? "Then branch" : "Else branch"}
+          </span>
+        </div>
+      ))}
+
+      {/* Lane lines separating the Then/Else area from the If and End if diamonds */}
+      {[{ left: `${DIAMOND_WIDTH}px` }, { right: `${DIAMOND_WIDTH}px` }].map(
+        (side, k) => (
+          <div
+            key={k}
+            className="absolute"
+            style={{
+              ...side,
+              top: HEADER_HEIGHT,
+              bottom: 2,
+              width: 3,
+              marginLeft: -1,
+              backgroundColor: CF_COLORS.frame,
+              pointerEvents: "none",
+              zIndex: 5,
+            }}
+          />
+        ),
+      )}
+
+      {/* "Else" band across the whole block, dividing the Then area (top) from the Else area (bottom) */}
       <div
-        className="absolute z-20 text-black text-center font-semibold bg-purple-300 py-1 rounded"
+        className="absolute flex items-center justify-center font-bold"
         style={{
-          top: "50%",
-          left: "0",
-          width: "100%",
-          transform: "translateY(-50%)",
+          left: HALF + 2,
+          right: HALF + 2,
+          top: layout.bandTop,
+          height: BAND_HEIGHT,
+          backgroundColor: CF_COLORS.header,
+          color: CF_COLORS.headerText,
+          borderTop: `2px solid ${CF_COLORS.frame}`,
+          borderBottom: `2px solid ${CF_COLORS.frame}`,
+          fontSize: 22,
           pointerEvents: "none",
-          zIndex: 9,
+          zIndex: 6,
         }}
       >
         Else
       </div>
 
-      <div
-        className={
-          "rounded-none bg-white border border-solid  relative w-full h-full relative flex items-center justify-center overflow-visible"
-        }
+      {/* true/false arrows from the "If" diamond into the two areas */}
+      <svg
+        className="absolute"
         style={{
-          borderColor: remoteHighlightColor
-            ? remoteHighlightColor
-            : selected
-              ? "#3B82F6"
-              : "#374151",
-          boxShadow: remoteHighlightColor
-            ? `0 0 0 3px ${remoteHighlightColor}40, 0 0 12px ${remoteHighlightColor}` // Glowing aura ring
-            : undefined,
+          left: HALF,
+          top: 0,
+          width: HALF,
+          height: "100%",
+          overflow: "visible",
+          pointerEvents: "none",
+          zIndex: 6,
         }}
       >
-        <div className="rounded-none border border-solid border-gray-700 w-full h-full flex flex-col items-center relative z-10 overflow-visible">
-          <div className="w-full bg-purple-300 text-black text-center font-semibold py-1">
-            <span className="text-sm">Then</span>
-          </div>
-          <div
-            className="absolute"
-            style={{
-              top: "0",
-              bottom: "0",
-              left: "200px",
-              width: "2px",
-              backgroundColor: "#000",
-              zIndex: 9,
-            }}
+        <defs>
+          <marker
+            id={`cf-arrow-${node.id}`}
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto"
           >
-            {/* Classical Input Then */}
-            {classicalHandles.map((index, i) => {
-              console.log(classicalHandles);
-              const handleId = `classicalHandleInputInitialization${index}${node.id}`;
-              const isConnected = edges.some(
-                (edge) => edge.targetHandle === handleId,
-              );
-
-              return (
-                isConnected && (
-                  <Handle
-                    key={`classical-${index}`}
-                    type="source"
-                    id={`classicalHandleSideThen${index}${node.id}`}
-                    position={Position.Right}
-                    className={
-                      "z-10 classical-circle-port-out !bg-orange-300 !border-black"
-                    }
-                    style={{
-                      top: `${100 + i * 30}px`,
-                      overflow: "visible",
-                      zIndex: 3000,
-                      left: "-6px",
-                    }}
-                    isConnectable={true}
-                  />
-                )
-              );
-            })}
-            {/* Quantum Input Then */}
-            {quantumHandles.map((index, i) => {
-              const handleId = `quantumHandleInputInitialization${index}${node.id}`;
-              const isConnected = edges.some(
-                (edge) => edge.targetHandle === handleId,
-              );
-
-              return (
-                isConnected && (
-                  <Handle
-                    key={`quantum-${index}`}
-                    type="source"
-                    id={`quantumHandleSideThen${index}${node.id}`}
-                    position={Position.Right}
-                    className={
-                      "z-10 circle-port-out !bg-blue-300 !border-black"
-                    }
-                    style={{
-                      top: `${100 + classicalHandles.length * 30 + i * 30}px`,
-                      overflow: "visible",
-                      zIndex: 3000,
-                      left: "-6px",
-                    }}
-                    isConnectable={true}
-                  />
-                )
-              );
-            })}
-            {/* Classical Input Else */}
-            {classicalHandles.map((handle, i) => {
-              const handleId = `classicalHandleInputInitialization${handle}${node.id}`;
-              const isConnected = edges.some(
-                (edge) => edge.targetHandle === handleId,
-              );
-              return (
-                isConnected && (
-                  <Handle
-                    key={`side-classical-${handle}`}
-                    type="source"
-                    id={`classicalHandleSideElse${handle}${node.id}`}
-                    position={Position.Right}
-                    className={
-                      "z-10 classical-circle-port-hex-out !bg-orange-300 !border-black"
-                    }
-                    style={{
-                      top: `calc(70% + ${30 + i * 30}px)`,
-                      left: "50%",
-                      transform: "translate(-50%, -50%)",
-                      position: "absolute",
-                      zIndex: 3000,
-                    }}
-                    isConnectable={true}
-                  />
-                )
-              );
-            })}
-            {/* Quantum Input Else */}
-            {quantumHandles.map((index, i) => {
-              const handleId = `quantumHandleInputInitialization${index}${node.id}`;
-              const isConnected = edges.some(
-                (edge) => edge.targetHandle === handleId,
-              );
-              console.log(edges);
-
-              return (
-                isConnected && (
-                  <Handle
-                    key={`side-quantum-${index}`}
-                    type="source"
-                    id={`quantumHandleSideElse${index}${node.id}`}
-                    position={Position.Right}
-                    className={
-                      "z-10 circle-port-out !bg-blue-300 !border-black"
-                    }
-                    style={{
-                      top: `calc(70% + ${30 * (classicalHandles.length + 1 + i)}px)`,
-                      left: "50%",
-                      transform: "translate(-50%, -50%)",
-                      position: "absolute",
-                      zIndex: 3000,
-                    }}
-                    isConnectable={true}
-                  />
-                )
-              );
-            })}
-          </div>
-
-          <div
-            className="absolute left-0 top-1/2 transform -translate-y-1/2 overflow-visible text-center"
-            style={{ zIndex: 30 }}
-          >
-            <div style={{ position: "relative", overflow: "visible" }}>
-              {/* Feiner schwarzer Rand */}
-              <div
-                className="hexagon-left"
-                style={{
-                  border: "none",
-                  position: "absolute",
-                  left: "-52px",
-                  top: `${hexagonTopOffset - 2}px`,
-                  width: "253px",
-                  height: `${hexagonHeight + 3}px`,
-                  backgroundColor: "black",
-                  clipPath:
-                    "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
-                  zIndex: 0,
-                  transform: "translateX(-1.5px)",
-                }}
-              ></div>
-              {/* Weißes Hexagon vorne */}
-              <div
-                className="hexagon-left"
-                style={{
-                  border: "none",
-                  position: "absolute",
-                  left: "-50px",
-                  top: `${hexagonTopOffset}px`,
-                  width: "250px",
-                  height: `${hexagonHeight}px`,
-                  backgroundColor: "white",
-                  clipPath:
-                    "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
-                  zIndex: 1,
-                }}
-              >
-                <div
-                  className="w-full flex items-center"
-                  style={{ height: "52px" }}
-                >
-                  <div
-                    className="w-full bg-purple-300 py-1 px-2 flex items-center"
-                    style={{ height: "inherit" }}
-                  >
-                    <img
-                      src="ifelseIcon.png"
-                      alt="icon"
-                      className="w-[60px] h-[60px] object-contain flex-shrink-0"
-                      style={{ paddingLeft: "25px" }}
-                    />
-                    <div className="h-full w-[1px] bg-black mx-2" />
-                    <span
-                      className=" font-semibold leading-none"
-                      style={{ paddingLeft: "25px" }}
-                    >
-                      If
-                    </span>
-                  </div>
-                </div>
-
-                <span className="text-sm block mt-3">Condition:</span>
-                <Input
-                  size="small"
-                  placeholder="Enter condition"
-                  className="mt-1 w-[80%] text-center"
-                  style={{ fontSize: "12px", height: "22px" }}
-                  value={node.data.condition || ""}
-                  onChange={(e) => {
-                    node.data["condition"] = e.target.value;
-                    updateNodeValue(node.id, "condition", e.target.value);
-                    setSelectedNode(node);
-                  }}
-                />
-              </div>
-
-              {/* Left handles */}
-              <div
-                style={{
-                  position: "absolute",
-                  left: "-75px",
-                  overflow: "visible",
-                }}
-              >
-                {/* Initial Classical Input (left polygon) */}
-                {classicalHandles.map((index, i) => {
-                  const handleId = `classicalHandleInputInitialization${index}${node.id}`;
-
-                  return (
-                    <Handle
-                      key={`classical-${index}`}
-                      type="target"
-                      id={handleId} // check if this makes problem
-                      position={Position.Left}
-                      className={
-                        "z-10 classical-circle-port-hex-in !bg-orange-300 !border-black"
-                      }
-                      style={{
-                        top: `${hexagonTopOffset + 70 + i * 30}px`,
-                        overflow: "visible",
-                        zIndex: 3000,
-                        left: "-6px",
-                      }}
-                      isConnectable={true}
-                      isConnectableStart={false}
-                    />
-                  );
-                })}
-                {/* Initial Quantum Input (left polygon) */}
-                {quantumHandles.map((index, i) => {
-                  const handleId = `quantumHandleInputInitialization${index}${node.id}`;
-
-                  return (
-                    <Handle
-                      key={`quantum-${index}`}
-                      type="target"
-                      id={handleId}
-                      position={Position.Left}
-                      className={
-                        "z-10 circle-port-hex-in !bg-blue-300 !border-black"
-                      }
-                      style={{
-                        top: `${hexagonTopOffset + 100 + classicalHandles.length * 30 + i * 30}px`,
-                        overflow: "visible",
-                      }}
-                      isConnectable={true}
-                      isConnectableStart={false}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-          {!collapsed && (
-            <div
-              className="absolute"
-              style={{
-                top: "0",
-                bottom: "0",
-                right: "150px",
-                width: "2px",
-                backgroundColor: "#000",
-                zIndex: 9,
-              }}
-            >
-              {/* Classical Output Then */}
-              {classicalHandles.map((index, i) => {
-                console.log(classicalHandles);
-                const handleId = `classicalHandleInputInitialization${index}${node.id}`;
-                const isConnected = edges.some(
-                  (edge) => edge.targetHandle === handleId,
-                );
-
-                return (
-                  isConnected && (
-                    <Handle
-                      key={`classicalHandleDynamicOutput${index}${node.id}`}
-                      type="target"
-                      id={`classicalHandleDynamicOutput${index}${node.id}`}
-                      position={Position.Left}
-                      className={
-                        "z-10 classical-circle-port-in !bg-orange-300 !border-black"
-                      }
-                      style={{
-                        top: `${100 + i * 30}px`,
-                        overflow: "visible",
-                        zIndex: 3000,
-                        left: "-6px",
-                      }}
-                      isConnectable={true}
-                    />
-                  )
-                );
-              })}
-
-              {/* Quantum Output Then */}
-              {quantumHandles.map((index, i) => {
-                let handleId = `quantumHandleInputInitialization${index}${node.id}`;
-                const isConnected = edges.some(
-                  (edge) => edge.targetHandle === handleId,
-                );
-                handleId = `quantumHandleDynamicOutput${index}${node.id}`;
-
-                console.log(isConnected);
-
-                return (
-                  isConnected && (
-                    <Handle
-                      key={handleId}
-                      type="target"
-                      id={handleId}
-                      position={Position.Left}
-                      className={
-                        "z-10 circle-port-out !bg-blue-300 !border-black"
-                      }
-                      style={{
-                        top: `${100 + classicalHandles.length * 30 + i * 30}px`,
-                        overflow: "visible",
-                        zIndex: 3000,
-                        left: "-6px",
-                      }}
-                      isConnectable={true}
-                      isValidConnection={() => true}
-                    />
-                  )
-                );
-              })}
-
-              {/* Classical Output Else */}
-              {classicalHandles.map((index, i) => {
-                let handleId = `classicalHandleInputInitialization${index}${node.id}`;
-                const isConnected = edges.some(
-                  (edge) => edge.targetHandle === handleId,
-                );
-                handleId = `classicalHandleDynamicOutputElse${index}${node.id}`;
-
-                return (
-                  isConnected && (
-                    <Handle
-                      key={handleId}
-                      type="target"
-                      id={handleId}
-                      position={Position.Left}
-                      className={
-                        "z-10 classical-circle-port-in !bg-orange-300 !border-black"
-                      }
-                      style={{
-                        top: `calc(70% + ${30 + i * 30}px)`,
-                        overflow: "visible",
-                        zIndex: 3000,
-                        left: "-6px",
-                      }}
-                      isConnectable={true}
-                    />
-                  )
-                );
-              })}
-
-              {/* Quantum Output Else */}
-              {quantumHandles.map((index, i) => {
-                let handleId = `quantumHandleInputInitialization${index}${node.id}`;
-                const isConnected = edges.some(
-                  (edge) => edge.targetHandle === handleId,
-                );
-                handleId = `quantumHandleDynamicOutputElse${index}${node.id}`;
-                console.log(isConnected);
-                return (
-                  isConnected && (
-                    <Handle
-                      key={handleId}
-                      type="target"
-                      id={handleId}
-                      position={Position.Left}
-                      className={
-                        "z-10 circle-port-out !bg-blue-300 !border-black"
-                      }
-                      style={{
-                        top: `calc(70% + ${30 * (classicalHandles.length + 1 + i)}px)`,
-                        overflow: "visible",
-                        zIndex: 3000,
-                        left: "-6px",
-                      }}
-                      isConnectable={true}
-                      isValidConnection={() => true}
-                    />
-                  )
-                );
-              })}
-            </div>
-          )}
-
-          {/* Repeat End (right polygon) */}
-          <div
-            className="absolute right-0 top-1/2 transform -translate-y-1/2 overflow-visible text-center"
-            style={{ zIndex: 30 }}
-          >
-            <div
-              style={{
-                position: "relative",
-                width: "225px",
-                overflow: "visible",
-              }}
-            >
-              <div
-                className="hexagon-right"
-                style={{
-                  border: "none",
-                  position: "absolute",
-                  left: "95px",
-                  top: `${hexagonTopOffset - 2}px`,
-                  width: "253px",
-                  height: `${hexagonHeight + 3}px`,
-                  backgroundColor: "black",
-                  clipPath:
-                    "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
-                  zIndex: 0,
-                  transform: "translateX(-1.5px)",
-                }}
-              ></div>
-              {/* Weißes Hexagon vorne */}
-              <div
-                className="hexagon-right"
-                style={{
-                  border: "none",
-                  position: "absolute",
-                  left: "95px",
-                  top: `${hexagonTopOffset}px`,
-                  width: "250px",
-                  height: `${hexagonHeight}px`,
-                  backgroundColor: "white",
-                  clipPath:
-                    "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
-                  zIndex: 1,
-                }}
-              >
-                <div
-                  className="w-full flex items-center"
-                  style={{ height: "52px" }}
-                >
-                  <div
-                    className="w-full bg-purple-300 py-1 px-2 flex items-center"
-                    style={{ height: "inherit" }}
-                  >
-                    <img
-                      src="ifelseIcon.png"
-                      alt="icon"
-                      className="w-[65px] h-[65px] object-contain flex-shrink-0"
-                      style={{ paddingLeft: "25px" }}
-                    />
-                    <div className="h-full w-[1px] bg-black mx-2" />
-                    <span
-                      className=" font-semibold leading-none"
-                      style={{ paddingLeft: "25px" }}
-                    >
-                      End If
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Final Classical Output (right polygon)*/}
-              {classicalOutputHandles.map((index, i) => {
-                console.log(classicalOutputHandles);
-                console.log(classicalOutputHandles[i]);
-                console.log(index);
-
-                const handleId = `classicalHandleDynamicOutput${index}${node.id}`;
-                const isConnected = edges.some(
-                  (edge) => edge.targetHandle === handleId,
-                );
-
-                const elseHandleId = `classicalHandleDynamicOutputElse${index}${node.id}`;
-                const isElseConnected = edges.some(
-                  (edge) => edge.targetHandle === elseHandleId,
-                );
-                const actualHandleId = isElseConnected
-                  ? elseHandleId
-                  : handleId;
-                console.log("actualHandleId", actualHandleId);
-
-                return isConnected || isElseConnected ? (
-                  <Handle
-                    key={actualHandleId}
-                    type="source"
-                    id={`classicalHandleOutputFinal-${index}`}
-                    position={Position.Right}
-                    className={
-                      "absolute z-10 classical-circle-port-hex-out !bg-orange-300 !border-black"
-                    }
-                    style={{
-                      top: `${hexagonTopOffset + 70 + i * 30}px`,
-                      overflow: "visible",
-                    }}
-                    isConnectable={true}
-                  />
-                ) : null;
-              })}
-
-              {/* Final Quantum Output (right polygon)*/}
-              {quantumHandles.map((index, i) => {
-                const handleId = `quantumHandleDynamicOutput${index}${node.id}`;
-                const isConnected = edges.some(
-                  (edge) => edge.targetHandle === handleId,
-                );
-
-                const elseHandleId = `quantumHandleDynamicOutputElse${index}${node.id}`;
-                const isElseConnected = edges.some(
-                  (edge) => edge.targetHandle === elseHandleId,
-                );
-                const actualHandleId = isElseConnected
-                  ? elseHandleId
-                  : handleId;
-                console.log("actualHandleId", actualHandleId);
-
-                return isConnected || isElseConnected ? (
-                  <Handle
-                    key={actualHandleId}
-                    type="source"
-                    id={`quantumHandleOutputFinal-${index}`}
-                    position={Position.Right}
-                    className="absolute z-10 circle-port-hex-out !bg-blue-300 !border-black"
-                    style={{
-                      top: `${hexagonTopOffset + 100 + classicalOutputHandles.length * 30 + i * 30}px`,
-                      overflow: "visible",
-                    }}
-                    isConnectable={true}
-                  />
-                ) : null;
-              })}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  ) : (
-    <div
-      className="absolute left-0 top-1/2 transform -translate-y-1/2 overflow-visible text-center"
-      style={{ zIndex: 30 }}
-    >
-      <div
-        style={{ position: "relative", width: "225px", overflow: "visible" }}
-      >
-        <div
-          className="hexagon-left"
+            <path
+              d="M 1 1 L 9 5 L 1 9"
+              fill="none"
+              stroke={CF_COLORS.frame}
+              strokeWidth="1.5"
+            />
+          </marker>
+        </defs>
+        {[
+          { y: HEADER_HEIGHT + layout.thenHeight / 2, label: "true" },
+          { y: layout.elseTop + layout.elseHeight / 2, label: "false" },
+        ].map(({ y, label }) => (
+          <g key={label} stroke={CF_COLORS.frame} strokeWidth="3" fill="none">
+            <line x1="90" y1={layout.centerY} x2="90" y2={y} />
+            <line
+              x1="90"
+              y1={y}
+              x2={HALF - 3}
+              y2={y}
+              markerEnd={`url(#cf-arrow-${node.id})`}
+            />
+          </g>
+        ))}
+      </svg>
+      {[
+        { text: "true", top: HEADER_HEIGHT + layout.thenHeight / 2 - 34 },
+        { text: "false", top: layout.elseTop + layout.elseHeight / 2 + 6 },
+      ].map(({ text, top }) => (
+        <span
+          key={text}
+          className="absolute text-lg"
           style={{
-            position: "absolute",
-            left: "-50px",
-            width: "250px",
-            height: `${hexagonHeight}px`,
-            backgroundColor: "black",
-            top: `${hexagonTopOffset}px`,
-            clipPath:
-              "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
-          }}
-        ></div>
-        <div
-          className="hexagon-left"
-          style={{
-            position: "absolute",
-            left: "-50px",
-            width: "250px",
-            height: `${hexagonHeight}px`,
-            backgroundColor: "white",
-            top: `${hexagonTopOffset}px`,
-            clipPath:
-              "polygon(10% 0%, 90% 0%, 100% 10%, 100% 90%, 90% 100%, 10% 100%, 0% 90%, 0% 10%)",
+            left: HALF + 95,
+            top,
+            color: CF_COLORS.frame,
+            pointerEvents: "none",
+            zIndex: 6,
           }}
         >
-          <div className="w-full flex items-center" style={{ height: "52px" }}>
-            <div
-              className="w-full bg-purple-300 py-1 px-2 flex items-center"
-              style={{ height: "inherit" }}
-            >
-              <img
-                src="ifelseIcon.png"
-                alt="icon"
-                className="w-[65px] h-[65px] object-contain flex-shrink-0"
-                style={{ paddingLeft: "25px" }}
-              />
-              <div className="h-full w-[1px] bg-black mx-2" />
-              <span
-                className=" font-semibold leading-none"
-                style={{ paddingLeft: "25px" }}
-              >
-                If
-              </span>
-            </div>
-          </div>
+          {text}
+        </span>
+      ))}
 
-          <span className="text-sm block mt-3">Condition:</span>
-          <Input
-            size="small"
-            placeholder="Enter condition"
-            className="mt-1 w-[80%] text-center"
-            style={{ fontSize: "12px", height: "22px" }}
-            value={node.data.condition || ""}
-            onChange={(e) =>
-              updateNodeValue(node.id, "condition", e.target.value)
-            }
-          />
-          <Button
-            onClick={() => {
-              collapseParent();
-              setColllapsed(!collapsed);
-            }}
-            icon={collapsed ? "-" : "+"}
+      {/* "If" diamond */}
+      <Diamond cx={HALF} cy={centerY} height={diamondH}>
+        {inputDiamond}
+      </Diamond>
+      {inputHandles}
+
+      {/* Handles on the left lane line: inputs passed into the Then and Else areas */}
+      {classicalHandles.map(
+        (index, i) =>
+          isInputConnected(
+            `classicalHandleInputInitialization${index}${node.id}`,
+          ) && (
+            <Handle
+              key={`classicalSideThen-${index}`}
+              type="source"
+              id={`classicalHandleSideThen${index}${node.id}`}
+              position={Position.Right}
+              className="cf-port cf-port-classical !bg-orange-300 !border-black"
+              style={{ left: `${DIAMOND_WIDTH}px`, top: thenTop(i) }}
+              isConnectable={true}
+            />
+          ),
+      )}
+      {quantumHandles.map(
+        (index, i) =>
+          isInputConnected(
+            `quantumHandleInputInitialization${index}${node.id}`,
+          ) && (
+            <Handle
+              key={`quantumSideThen-${index}`}
+              type="source"
+              id={`quantumHandleSideThen${index}${node.id}`}
+              position={Position.Right}
+              className="cf-port cf-port-quantum !bg-blue-300 !border-black"
+              style={{
+                left: `${DIAMOND_WIDTH}px`,
+                top: thenTop(classicalHandles.length + i),
+              }}
+              isConnectable={true}
+            />
+          ),
+      )}
+      {classicalHandles.map(
+        (index, i) =>
+          isInputConnected(
+            `classicalHandleInputInitialization${index}${node.id}`,
+          ) && (
+            <Handle
+              key={`classicalSideElse-${index}`}
+              type="source"
+              id={`classicalHandleSideElse${index}${node.id}`}
+              position={Position.Right}
+              className="cf-port cf-port-classical !bg-orange-300 !border-black"
+              style={{ left: `${DIAMOND_WIDTH}px`, top: elseTop(i) }}
+              isConnectable={true}
+            />
+          ),
+      )}
+      {quantumHandles.map(
+        (index, i) =>
+          isInputConnected(
+            `quantumHandleInputInitialization${index}${node.id}`,
+          ) && (
+            <Handle
+              key={`quantumSideElse-${index}`}
+              type="source"
+              id={`quantumHandleSideElse${index}${node.id}`}
+              position={Position.Right}
+              className="cf-port cf-port-quantum !bg-blue-300 !border-black"
+              style={{
+                left: `${DIAMOND_WIDTH}px`,
+                top: elseTop(classicalHandles.length + i),
+              }}
+              isConnectable={true}
+            />
+          ),
+      )}
+
+      {/* Handles on the right lane line: results of the Then and Else areas */}
+      {classicalHandles.map(
+        (index, i) =>
+          isInputConnected(
+            `classicalHandleInputInitialization${index}${node.id}`,
+          ) && (
+            <Handle
+              key={`classicalHandleDynamicOutput${index}${node.id}`}
+              type="target"
+              id={`classicalHandleDynamicOutput${index}${node.id}`}
+              position={Position.Left}
+              className="cf-port cf-port-classical !bg-orange-300 !border-black"
+              style={{
+                left: `calc(100% - ${DIAMOND_WIDTH}px)`,
+                top: thenTop(i),
+              }}
+              isConnectable={true}
+            />
+          ),
+      )}
+      {quantumHandles.map(
+        (index, i) =>
+          isInputConnected(
+            `quantumHandleInputInitialization${index}${node.id}`,
+          ) && (
+            <Handle
+              key={`quantumHandleDynamicOutput${index}${node.id}`}
+              type="target"
+              id={`quantumHandleDynamicOutput${index}${node.id}`}
+              position={Position.Left}
+              className="cf-port cf-port-quantum !bg-blue-300 !border-black"
+              style={{
+                left: `calc(100% - ${DIAMOND_WIDTH}px)`,
+                top: thenTop(classicalHandles.length + i),
+              }}
+              isConnectable={true}
+              isValidConnection={() => true}
+            />
+          ),
+      )}
+      {classicalHandles.map(
+        (index, i) =>
+          isInputConnected(
+            `classicalHandleInputInitialization${index}${node.id}`,
+          ) && (
+            <Handle
+              key={`classicalHandleDynamicOutputElse${index}${node.id}`}
+              type="target"
+              id={`classicalHandleDynamicOutputElse${index}${node.id}`}
+              position={Position.Left}
+              className="cf-port cf-port-classical !bg-orange-300 !border-black"
+              style={{
+                left: `calc(100% - ${DIAMOND_WIDTH}px)`,
+                top: elseTop(i),
+              }}
+              isConnectable={true}
+            />
+          ),
+      )}
+      {quantumHandles.map(
+        (index, i) =>
+          isInputConnected(
+            `quantumHandleInputInitialization${index}${node.id}`,
+          ) && (
+            <Handle
+              key={`quantumHandleDynamicOutputElse${index}${node.id}`}
+              type="target"
+              id={`quantumHandleDynamicOutputElse${index}${node.id}`}
+              position={Position.Left}
+              className="cf-port cf-port-quantum !bg-blue-300 !border-black"
+              style={{
+                left: `calc(100% - ${DIAMOND_WIDTH}px)`,
+                top: elseTop(classicalHandles.length + i),
+              }}
+              isConnectable={true}
+              isValidConnection={() => true}
+            />
+          ),
+      )}
+
+      {/* "End if" diamond with the final outputs on its right edge */}
+      <Diamond cx={`calc(100% - ${HALF}px)`} cy={centerY} height={diamondH}>
+        <DiamondTitle>End if</DiamondTitle>
+      </Diamond>
+      {classicalOutputHandles.map((index, i) => {
+        const connected =
+          isInputConnected(`classicalHandleDynamicOutput${index}${node.id}`) ||
+          isInputConnected(
+            `classicalHandleDynamicOutputElse${index}${node.id}`,
+          );
+        const dy = offsets.classical[i] ?? offsets.classical[0];
+        return connected ? (
+          <Handle
+            key={`classicalHandleOutputFinal-${index}`}
+            type="source"
+            id={`classicalHandleOutputFinal-${index}`}
+            position={Position.Right}
+            className="cf-port cf-port-classical !bg-orange-300 !border-black"
             style={{
-              position: "absolute",
-              bottom: "0px",
-              left: "50%",
-              transform: "translateX(-50%)",
-              border: "1px solid black",
-              borderRadius: 0,
-              zIndex: 30,
+              left: `calc(100% - ${edgeInset(dy, diamondH)}px)`,
+              top: `${centerY + dy}px`,
             }}
+            isConnectable={true}
           />
-        </div>
-
-        <div
-          style={{ position: "absolute", left: "-75px", overflow: "visible" }}
-        >
-          {classicalHandles.map((index, i) => {
-            const handleId = `classicalHandleInputInitialization${index}${node.id}`;
-            const isConnected = edges.some(
-              (edge) => edge.targetHandle === handleId,
-            );
-
-            return (
-              <Handle
-                key={`classical-${index}`}
-                type="target"
-                id={handleId} // check if this makes problem
-                position={Position.Left}
-                className={cn(
-                  "z-10 classical-circle-port-hex-in",
-                  isConnected
-                    ? "!bg-orange-300 !border-black"
-                    : "!bg-orange-300  !border-black",
-                )}
-                style={{
-                  top: `${hexagonTopOffset + 70 + i * 30}px`,
-                  overflow: "visible",
-                  zIndex: 3000,
-                  left: "-6px",
-                }}
-                isConnectable={true}
-                isConnectableStart={false}
-              />
-            );
-          })}
-
-          {quantumHandles.map((index, i) => {
-            const handleId = `quantumHandleInputInitialization${index}${node.id}`;
-
-            return (
-              <Handle
-                key={`quantum-${index}`}
-                type="target"
-                id={handleId}
-                position={Position.Left}
-                className={"z-10 circle-port-hex-in !bg-blue-300 !border-black"}
-                style={{
-                  top: `${hexagonTopOffset + 100 + classicalHandles.length * 30 + i * 30}px`,
-                  overflow: "visible",
-                }}
-                isConnectable={true}
-                isConnectableStart={false}
-              />
-            );
-          })}
-          {classicalOutputHandles.map((index, i) => {
-            console.log(classicalOutputHandles);
-            console.log(classicalOutputHandles[i]);
-            console.log(index);
-
-            const handleId = `classicalHandleDynamicOutput${index}${node.id}`;
-            const isConnected = edges.some(
-              (edge) => edge.targetHandle === handleId,
-            );
-
-            const elseHandleId = `classicalHandleDynamicOutputElse${index}${node.id}`;
-            const isElseConnected = edges.some(
-              (edge) => edge.targetHandle === elseHandleId,
-            );
-            const actualHandleId = isElseConnected ? elseHandleId : handleId;
-            console.log(actualHandleId);
-
-            return isConnected || isElseConnected ? (
-              <Handle
-                key={actualHandleId}
-                type="source"
-                id={`classicalHandleOutputFinal-${index}`}
-                position={Position.Right}
-                className={
-                  "absolute z-10 classical-circle-port-hex-out !bg-orange-300 !border-black"
-                }
-                style={{ top: `${i * 30}px`, overflow: "visible" }}
-                isConnectable={true}
-              />
-            ) : null;
-          })}
-
-          {quantumOutputHandles.map((index, i) => {
-            const handleId = `quantumHandleDynamicOutput${index}${node.id}`;
-            const isConnected = edges.some(
-              (edge) => edge.targetHandle === handleId,
-            );
-
-            const elseHandleId = `quantumHandleDynamicOutputElse${index}${node.id}`;
-            const isElseConnected = edges.some(
-              (edge) => edge.targetHandle === elseHandleId,
-            );
-            const actualHandleId = isElseConnected ? elseHandleId : handleId;
-
-            return isConnected || isElseConnected ? (
-              <Handle
-                key={actualHandleId}
-                type="source"
-                id={`quantumHandleOutputFinal-${index}`}
-                position={Position.Right}
-                className="absolute z-10 circle-port-hex-out !bg-blue-300 !border-black"
-                style={{
-                  top: `${100 + classicalHandles.length * 30 + i * 30}px`,
-                  overflow: "visible",
-                }}
-                isConnectable={true}
-              />
-            ) : null;
-          })}
-        </div>
-      </div>
+        ) : null;
+      })}
+      {quantumHandles.map((index, i) => {
+        const connected =
+          isInputConnected(`quantumHandleDynamicOutput${index}${node.id}`) ||
+          isInputConnected(`quantumHandleDynamicOutputElse${index}${node.id}`);
+        const dy = offsets.quantum[i];
+        return connected ? (
+          <Handle
+            key={`quantumHandleOutputFinal-${index}`}
+            type="source"
+            id={`quantumHandleOutputFinal-${index}`}
+            position={Position.Right}
+            className="cf-port cf-port-quantum !bg-blue-300 !border-black"
+            style={{
+              left: `calc(100% - ${edgeInset(dy, diamondH)}px)`,
+              top: `${centerY + dy}px`,
+            }}
+            isConnectable={true}
+          />
+        ) : null;
+      })}
     </div>
   );
 });
