@@ -430,7 +430,11 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     style: {
       ...(isDanger ? deleteButtonStyle : buttonStyle),
       backgroundColor:
-        hoveredBtn === key ? (isDanger ? "#fef2f2" : "#f3f4f6") : "transparent",
+        hoveredBtn === key
+          ? isDanger
+            ? "var(--menu-danger-hover, #fef2f2)"
+            : "var(--menu-hover, #f3f4f6)"
+          : "transparent",
     },
   });
 
@@ -465,7 +469,11 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   buttons.push(
     <React.Fragment key="delete-section">
       <div
-        style={{ height: "1px", backgroundColor: "#e5e7eb", margin: "4px 0" }}
+        style={{
+          height: "1px",
+          backgroundColor: "var(--menu-border, #e5e7eb)",
+          margin: "4px 0",
+        }}
       />
       <button
         onClick={deleteNode}
@@ -882,8 +890,8 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           top,
           left,
           ...styles,
-          backgroundColor: "#fff",
-          border: "1px solid #ddd",
+          backgroundColor: "var(--menu-bg, #fff)",
+          border: "1px solid var(--menu-border, #ddd)",
           borderRadius: "8px",
           boxShadow: "0px 4px 8px rgba(0, 0, 0, 0.1)",
           padding: "10px",
@@ -893,7 +901,13 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         }}
         className="context-menu"
       >
-        <p style={{ margin: "0.5em", fontSize: "14px", color: "#666" }}>
+        <p
+          style={{
+            margin: "0.5em",
+            fontSize: "14px",
+            color: "var(--menu-muted, #666)",
+          }}
+        >
           <small>Edge: {id}</small>
         </p>
         <div>{buttons}</div>
@@ -914,7 +928,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 const buttonStyle: React.CSSProperties = {
   background: "transparent",
   border: "none",
-  color: "#333",
+  color: "var(--menu-fg, #333)",
   fontSize: "14px",
   display: "flex",
   alignItems: "center",
@@ -929,13 +943,13 @@ const buttonStyle: React.CSSProperties = {
 
 const deleteButtonStyle: React.CSSProperties = {
   ...buttonStyle,
-  color: "#dc2626",
+  color: "var(--menu-danger, #dc2626)",
 };
 
 const menuStyle: React.CSSProperties = {
   position: "absolute",
-  backgroundColor: "#fff",
-  border: "1px solid #e5e7eb",
+  backgroundColor: "var(--menu-bg, #fff)",
+  border: "1px solid var(--menu-border, #e5e7eb)",
   borderRadius: "10px",
   boxShadow: "0 4px 16px rgba(0,0,0,0.12), 0 1px 4px rgba(0,0,0,0.08)",
   padding: "6px",
@@ -954,8 +968,8 @@ const submenuStyle: React.CSSProperties = {
   position: "absolute",
   top: 0,
   left: "100%",
-  backgroundColor: "#fff",
-  border: "1px solid #ddd",
+  backgroundColor: "var(--menu-bg, #fff)",
+  border: "1px solid var(--menu-border, #ddd)",
   borderRadius: "8px",
   boxShadow: "0px 4px 8px rgba(0, 0, 0, 0.1)",
   padding: "10px",
