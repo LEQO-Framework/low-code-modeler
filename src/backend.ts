@@ -243,24 +243,12 @@ export const startCompile = async (
       case consts.StatePreparationNode:
         switch (node.data.label) {
           case "Encode Value": {
+            const encoding = map(ENCODINGS, node.data.encodingType);
             return {
               id: node.id,
               type: "encode",
-              encoding: map(
-                {
-                  "Amplitude Encoding": "amplitude",
-                  "Angle Encoding": "angle",
-                  "Basis Encoding": "basis",
-                  "Custom Encoding": "custom",
-                  "Matrix Encoding": "matrix",
-                  "Schmidt Decomposition": "schmidt",
-                },
-                node.data.encodingType,
-              ),
-              bounds:
-                node.data.encodingType === "Basis Encoding"
-                  ? 0
-                  : parseFloat(node.data.bound),
+              encoding,
+              bounds: encodingBounds(encoding, node.data.bound),
               decimalPrecision:
                 node.data.decimalPrecision !== undefined &&
                 node.data.decimalPrecision !== ""
@@ -294,6 +282,20 @@ export const startCompile = async (
               type: "encode",
               encoding: "amplitude",
               bounds: parseFloat(node.data.bound),
+            };
+          case "Matrix Encoding":
+            return {
+              id: node.id,
+              type: "encode",
+              encoding: "matrix",
+              bounds: 0,
+            };
+          case "Schmidt Decomposition":
+            return {
+              id: node.id,
+              type: "encode",
+              encoding: "schmidt",
+              bounds: 0,
             };
 
           case "Prepare State":
@@ -991,6 +993,32 @@ export const startCompile = async (
     };
   }
 };
+
+/**
+ * Backend encoding of an "Encode Value" node. The properties panel stores the
+ * encoding type as "Matrix Encoding", older models the lowercase "matrix".
+ */
+const ENCODINGS = {
+  "Amplitude Encoding": "amplitude",
+  "Angle Encoding": "angle",
+  "Basis Encoding": "basis",
+  "Custom Encoding": "custom",
+  "Matrix Encoding": "matrix",
+  "Schmidt Decomposition": "schmidt",
+  amplitude: "amplitude",
+  angle: "angle",
+  basis: "basis",
+  custom: "custom",
+  matrix: "matrix",
+  schmidt: "schmidt",
+} as const;
+
+/** Basis, angle, matrix and Schmidt encoding do not use the bound, the backend expects 0. */
+function encodingBounds(encoding: string, bound: unknown): number {
+  return ["basis", "angle", "matrix", "schmidt"].includes(encoding)
+    ? 0
+    : parseFloat(String(bound));
+}
 
 /** Evaluates an angle in radians such as "0.5", "pi/2" or "-3*π/4". */
 function parseAngle(value: string): number {
