@@ -160,6 +160,7 @@ export const dataTypeValuePools: Record<string, ValuePool> = {
   "array:edgeArray": ["[0,1],[1,2]"], // QAOA graph: list of edges
   "array:normalized": ["0.6,0.8"], // amplitude encoding: L2 norm 1, length 2^n
   "array:unitary": ["0,1,1,0"], // matrix encoding: flattened Pauli-X
+  "array:stateVector": ["1,0,0,1"], // Schmidt decomposition: Bell state, length 2^n
   number: ["1"],
   bit: ["1"],
   boolean: ["true"],
@@ -184,12 +185,12 @@ export function resolvePool(key: string, ctx: ValuePoolContext): string[] {
 
 // --- Encoding constraints (mirror the backend's encode value handlers) ---
 
-/** "Amplitude Encoding" / "amplitude" -> "amplitude" */
+/** "Amplitude Encoding" / "amplitude" -> "amplitude", "Schmidt Decomposition" -> "schmidt" */
 export function encodingKind(encodingType: unknown): string {
   return String(encodingType ?? "")
     .trim()
     .toLowerCase()
-    .replace(/\s*encoding$/, "");
+    .replace(/\s*(encoding|decomposition)$/, "");
 }
 
 /** Parses an array value ("0,1", "[0,1],[1,0]") into a flat list of numbers. */
@@ -238,6 +239,19 @@ export function checkUnitaryMatrix(values: number[]): string | null {
     }
   }
   return null;
+}
+
+/**
+ * Schmidt decomposition prepares a state vector of length 2^n (n >= 1),
+ * the backend normalizes it, so only the zero vector is rejected.
+ */
+export function checkSchmidtStateVector(values: number[]): string | null {
+  if (!isPowerOfTwo(values.length)) {
+    return `Schmidt decomposition requires 2^n amplitudes (2, 4, 8, …), but got ${values.length}`;
+  }
+  return values.every((v) => v === 0)
+    ? "Schmidt decomposition requires a state vector that is not zero"
+    : null;
 }
 
 /**
@@ -306,7 +320,9 @@ function checkEncodedValue(node: any, ctx: SpecCheckContext): string[] {
       ? checkAmplitudeVector(values)
       : kind === "matrix"
         ? checkUnitaryMatrix(values)
-        : null;
+        : kind === "schmidt"
+          ? checkSchmidtStateVector(values)
+          : null;
   return problem ? [`Input value: ${problem}.`] : [];
 }
 
@@ -736,11 +752,13 @@ const ENCODE_VALUE_TYPES = [
   "Angle Encoding",
   "Custom Encoding",
   "Matrix Encoding",
+  "Schmidt Decomposition",
   "basis",
   "amplitude",
   "angle",
   "custom",
   "matrix",
+  "schmidt",
 ];
 
 const PREPARE_STATE_NAMES = [
@@ -861,8 +879,9 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
     boundOption([0.5, -0.5]),
   ]),
   encodingSpec("Custom Encoding", "any", [boundOption([0.8, 1.5])]),
-  encodingSpec("Matrix Encoding", "array:unitary", [boundOption([0.2, -1.0])]),
-  encodingSpec("Schmidt Decomposition", "array", [boundOption([0.1])]),
+  // matrix encoding and Schmidt decomposition do not use a bound
+  encodingSpec("Matrix Encoding", "array:unitary"),
+  encodingSpec("Schmidt Decomposition", "array:stateVector"),
   {
     id: "prepareState",
     label: "Prepare State",
