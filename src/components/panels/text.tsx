@@ -216,6 +216,7 @@ const STATE_PREPERATION_EXPLANATIONS: Record<string, string> = {
     "Encodes an array of numerical values into the amplitudes of a quantum state. It can represent many values using relatively few qubits, but preparing the state can require a deeper quantum circuit.",
 
   ["Matrix Encoding"]: "Encodes a non-unitary matrix into a unitary matrix.",
+  
   ["Schmidt Decomposition"]: "Computes the Schmidt coefficients.",
 
   ["Prepare State"]:
@@ -256,6 +257,13 @@ const INPUT_OUTPUT_EXPLANATIONS: Record<string, NodeInputOutputExplanation> = {
     input:
       "A classical matrix describing the operation or transformation to encode.",
     output: "A quantum representation of the encoded operation.",
+  },
+
+  ["Schmidt Decomposition"]: {
+    input:
+      "An array of numerical values describing the amplitudes of the quantum state.",
+    output:
+      "A quantum state prepared from the Schmidt decomposition of the input values.",
   },
 
   ["Prepare State"]: {
@@ -425,12 +433,6 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
 
   ["Matrix Encoding"]: {
     optional: {
-      bound: {
-        description:
-          "Defines the allowed error bound for the matrix encoding. The value must be between 0 and 1. A smaller value requires a more accurate encoding.",
-        minExperienceLevel: "explorer",
-      },
-
       implementation: {
         description:
           "Provides an optional custom implementation for the encoding operation.",
@@ -1880,8 +1882,11 @@ export const TextPanel = () => {
               </select>
             </div>
 
+            {/* basis, angle, matrix and Schmidt encoding have no bound */}
             {selectedNode.data.encodingType !== "Basis Encoding" &&
-              selectedNode.data.encodingType !== "Angle Encoding" && (
+              selectedNode.data.encodingType !== "Angle Encoding" &&
+              selectedNode.data.encodingType !== "Matrix Encoding" &&
+              selectedNode.data.encodingType !== "Schmidt Decomposition" && (
                 <>
                   <label
                     className="block text-sm font-medium text-start text-gray-700 mt-2"
