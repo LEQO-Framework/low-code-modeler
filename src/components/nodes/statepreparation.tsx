@@ -623,16 +623,25 @@ export const StatePreparationNode = memo((node: Node) => {
                     }}
                     onChange={(e) => handleStateChange(e, "encodingType")}
                   >
-                    <option value="basis">Basis Encoding</option>
-                    <option value="amplitude">Amplitude Encoding</option>
-                    <option value="angle">Angle Encoding</option>
-                    <option value="custom">Custom Encoding</option>
-                    <option value="matrix">Matrix Encoding</option>
+                    {/* same values as the encoding type in the properties panel */}
+                    <option value="Basis Encoding">Basis Encoding</option>
+                    <option value="Amplitude Encoding">
+                      Amplitude Encoding
+                    </option>
+                    <option value="Angle Encoding">Angle Encoding</option>
+                    <option value="Custom Encoding">Custom Encoding</option>
+                    <option value="Matrix Encoding">Matrix Encoding</option>
+                    <option value="Schmidt Decomposition">
+                      Schmidt Decomposition
+                    </option>
                   </select>
 
+                  {/* matrix and Schmidt encoding have no bound */}
                   {!node.data.encodingType.includes("Basis") &&
                     !node.data.encodingType.includes("Angle") &&
-                    !node.data.encodingType.includes("Custom") && (
+                    !node.data.encodingType.includes("Custom") &&
+                    !node.data.encodingType.includes("Matrix") &&
+                    !node.data.encodingType.includes("Schmidt") && (
                       <>
                         <label className="text-sm text-black block mt-2">
                           Error Bound:
@@ -668,9 +677,7 @@ export const StatePreparationNode = memo((node: Node) => {
                 </>
               )}
 
-              {(node.data.label === "Amplitude Encoding" ||
-                node.data.label === "Matrix Encoding" ||
-                node.data.label === "Schmidt Decomposition") && (
+              {node.data.label === "Amplitude Encoding" && (
                 <>
                   <label className="text-sm text-black block mt-2">
                     Error Bound:
