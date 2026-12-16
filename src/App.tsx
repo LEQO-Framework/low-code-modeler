@@ -2098,6 +2098,8 @@ If none apply, return { "algorithms": [] }.
             "Basis Encoding",
             "Angle Encoding",
             "Amplitude Encoding",
+            "Matrix Encoding",
+            "Schmidt Decomposition",
           ].includes(node.data.label)
         ) {
           const hasClassical = flow.edges?.some(

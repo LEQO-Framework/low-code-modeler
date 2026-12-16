@@ -139,7 +139,7 @@ export const categories: Record<string, CategoryEntry> = {
           ],
           description:
             "Encodes a normalized classical vector into quantum state amplitudes.",
-          completionGuaranteed: false,
+          completionGuaranteed: true,
           compactOptions: [false],
         },
         {
