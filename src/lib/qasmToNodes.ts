@@ -183,6 +183,7 @@ export function qasmToNodes(
         })),
         identifiers: gate.qubits.map((q) => `q${q}`),
         parameter: evaluateParam(gate.params),
+        parameterType: "radian",
         inputTypes: gate.qubits.map(() => "quantum register"),
         outputTypes: gate.qubits.map(() => "quantum register"),
         children: [],

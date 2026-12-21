@@ -84,6 +84,8 @@ import {
   SplitterNode,
   MergerNode,
   DataTypeNode,
+  parameterized_one_qubit,
+  parameterized_two_qubit,
 } from "./constants";
 import Joyride from "react-joyride";
 import { ConfigModal } from "./components/modals/configModal";
@@ -3592,6 +3594,11 @@ If none apply, return { "algorithms": [] }.
           completionGuaranteed: def?.completionGuaranteed ?? false,
 
           compactOptions,
+
+          ...(def.type === GateNode &&
+            [...parameterized_one_qubit, ...parameterized_two_qubit].includes(
+              def.label,
+            ) && { parameterType: "degree" }),
 
           // =====================================
           // PLUGIN NODE DATA

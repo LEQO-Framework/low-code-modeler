@@ -7,6 +7,7 @@ import {
   normalizeApiConnector,
   toBackendApiConnector,
 } from "./lib/apiConnector";
+import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
 type BackendNode = CompileRequest["nodes"][0];
@@ -411,7 +412,7 @@ export const startCompile = async (
               },
               node.data.label,
             ),
-            parameter: parseFloat(node.data.parameter),
+            parameter: gateAngleInRadians(node.data),
           };
         } else {
           return {
@@ -1022,12 +1023,8 @@ function encodingBounds(encoding: string, bound: unknown): number {
 
 /** Evaluates an angle in radians such as "0.5", "pi/2" or "-3*π/4". */
 function parseAngle(value: string): number {
-  const expr = value.trim().replace(/π|pi/gi, `(${Math.PI})`);
-  if (!/^[\d\s.+\-*/()eE]+$/.test(expr)) {
-    throw new Error(`Invalid gate parameter "${value}"`);
-  }
-  const result = Number(new Function(`return (${expr});`)());
-  if (!Number.isFinite(result)) {
+  const result = evaluateAngle(value);
+  if (result === null) {
     throw new Error(`Invalid gate parameter "${value}"`);
   }
   return result;
