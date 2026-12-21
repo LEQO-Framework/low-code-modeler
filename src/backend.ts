@@ -562,7 +562,7 @@ export const startCompile = async (
         return {
           id: node.id,
           type: "qft",
-          inverse: node.data.inverse,
+          inverse: node.type === consts.InverseQFTNode,
           //size: node.data.numberOutputs
         };
 
