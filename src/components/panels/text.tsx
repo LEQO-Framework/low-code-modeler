@@ -39,6 +39,12 @@ import {
 } from "@/constants";
 import { ArrowLeft } from "lucide-react";
 import { detectImplementationLanguage } from "@/backend";
+import {
+  angleUnit,
+  convertAngleText,
+  evaluateAngle,
+  type AngleUnit,
+} from "@/lib/gateAngles";
 import { CustomOperatorImplementation } from "./customOperatorImplementation";
 import { useEffect, useState } from "react";
 import { Node } from "reactflow";
@@ -1438,17 +1444,6 @@ export const TextPanel = () => {
     }
   }, [showPropertiesTab]);
 
-  useEffect(() => {
-    if (
-      selectedNode &&
-      !selectedNode.data.parameterType &&
-      (parameterized_one_qubit.includes(selectedNode.data.label) ||
-        parameterized_two_qubit.includes(selectedNode.data.label))
-    ) {
-      handleNumberChange("parameterType", "degree");
-    }
-  }, [selectedNode]);
-
   const [_fileName, setFileName] = useState("");
 
   const [_uncomputeFileName, setUncomputeFileName] = useState("");
@@ -1495,36 +1490,8 @@ export const TextPanel = () => {
     return normalized < 0 ? normalized + 360 : normalized;
   };
 
-  const degToRad = (deg: string | number) =>
-    (normalizeDegrees(parseFloat(String(deg))) * Math.PI) / 180;
-
   const radToDeg = (rad: string | number) =>
     normalizeDegrees((parseFloat(String(rad)) * 180) / Math.PI);
-
-  const safeEval = (expr: string) => {
-    try {
-      const sanitized = expr.replace(/π|pi/gi, `${Math.PI}`);
-
-      return sanitized;
-    } catch {
-      return NaN;
-    }
-  };
-
-  const handleParameterChange = (value: string) => {
-    const evaluated = safeEval(value);
-
-    if (!isNaN(Number(evaluated))) {
-      const storedValue =
-        selectedNode?.data.parameterType === "degree"
-          ? degToRad(value)
-          : radToDeg(value);
-
-      handleNumberChange("parameter", "" + storedValue);
-    } else {
-      handleNumberChange("parameter", String(evaluated));
-    }
-  };
 
   let validMinValue = 0;
 
@@ -1543,10 +1510,18 @@ export const TextPanel = () => {
 
   function handleNumberChange(field: string, value: string) {
     if (selectedNode) {
-      if (field === "parameterType") {
-        updateNodeValue(selectedNode.id, field, value);
-
-        handleParameterChange(selectedNode.data.parameter);
+      if (
+        field === "parameterType" &&
+        (parameterized_one_qubit.includes(selectedNode.data.label) ||
+          parameterized_two_qubit.includes(selectedNode.data.label))
+      ) {
+        const converted = convertAngleText(
+          selectedNode.data.parameter,
+          angleUnit(selectedNode.data),
+          value as AngleUnit,
+        );
+        selectedNode.data.parameter = converted;
+        updateNodeValue(selectedNode.id, "parameter", converted);
       }
 
       if (field === "implementation") {
@@ -2137,21 +2112,35 @@ export const TextPanel = () => {
 
                 <div className="mt-1">
                   <input
-                    type="number"
+                    type="text"
                     id="parameter"
                     name="parameter"
-                    value={
-                      selectedNode.data.parameterType === "degree"
-                        ? selectedNode.data.parameter
-                        : selectedNode.data.parameter || ""
-                    }
+                    value={selectedNode.data.parameter ?? ""}
                     onChange={(e) =>
                       handleNumberChange("parameter", e.target.value)
                     }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                    placeholder="Enter parameter"
+                    className={`border block w-full rounded-md sm:text-sm p-2 ${
+                      evaluateAngle(selectedNode.data.parameter) === null
+                        ? "border-red-500"
+                        : "border-gray-300"
+                    }`}
+                    placeholder={
+                      angleUnit(selectedNode.data) === "degree"
+                        ? "e.g. 90"
+                        : "e.g. pi/2 or 1.5708"
+                    }
                   />
                 </div>
+
+                {evaluateAngle(selectedNode.data.parameter) === null && (
+                  <p className="text-red-500 text-xs mt-1">
+                    Enter a number
+                    {angleUnit(selectedNode.data) === "radian"
+                      ? " or an expression with pi, e.g. pi/2"
+                      : ""}
+                    .
+                  </p>
+                )}
 
                 <label
                   className="block text-sm font-medium text-start text-gray-700 mt-4"
@@ -2164,7 +2153,7 @@ export const TextPanel = () => {
                   <select
                     id="parameterType"
                     name="parameterType"
-                    value={selectedNode.data.parameterType || ""}
+                    value={angleUnit(selectedNode.data)}
                     onChange={(e) =>
                       handleNumberChange("parameterType", e.target.value)
                     }
