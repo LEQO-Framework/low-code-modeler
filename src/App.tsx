@@ -58,6 +58,7 @@ import "./index.css";
 import { Placement } from "react-joyride";
 import {
   BackendJobFailedError,
+  cuMatrixFormatError,
   failedJobError,
   isPythonImplementation,
   isZeroIterations,
@@ -2439,6 +2440,17 @@ If none apply, return { "algorithms": [] }.
             nodeId: node.id,
             nodeType: node.type,
             description: `Universal Oracle "${node.id}" output is not connected.`,
+          });
+        }
+      }
+
+      if (node.type === GateNode && node.data?.label === "CU") {
+        const matrixError = cuMatrixFormatError(node.data.matrix);
+        if (matrixError) {
+          errors.push({
+            nodeId: node.id,
+            nodeType: node.type,
+            description: `CU gate "${node.id}": ${matrixError}.`,
           });
         }
       }

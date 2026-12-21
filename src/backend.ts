@@ -356,6 +356,8 @@ export const startCompile = async (
           };
         }
         if (node.data.label === "CU") {
+          const matrixError = cuMatrixFormatError(node.data.matrix);
+          if (matrixError) throw new Error(`CU gate: ${matrixError}`);
           return {
             id: node.id,
             type: "controlled-u",
@@ -1022,6 +1024,31 @@ function encodingBounds(encoding: string, bound: unknown): number {
   return ["basis", "angle", "matrix", "schmidt"].includes(encoding)
     ? 0
     : parseFloat(String(bound));
+}
+
+export function cuMatrixFormatError(text: unknown): string | null {
+  const example = "e.g. [[0, 1], [1, 0]]";
+  if (typeof text !== "string" || !text.trim()) {
+    return `enter a matrix, ${example}`;
+  }
+  let matrix: unknown;
+  try {
+    matrix = JSON.parse(text);
+  } catch {
+    return `the matrix must be a list of rows, ${example}`;
+  }
+  if (!Array.isArray(matrix)) {
+    return `the matrix must be a list of rows, ${example}`;
+  }
+  const size = matrix.length;
+  const isSquare =
+    size > 0 &&
+    matrix.every((row) => Array.isArray(row) && row.length === size);
+  if (!isSquare) return `the matrix must be square, ${example}`;
+  if (!matrix.flat().every((x) => typeof x === "number")) {
+    return "the matrix may only contain real numbers, complex entries are not supported yet";
+  }
+  return null;
 }
 
 // A Repeat condition that is a plain number counts iterations, the backend needs at least 1.
