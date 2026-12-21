@@ -619,6 +619,9 @@ export const startCompile = async (
         // condition, which the backend supports in workflows
         const condition = String(node.data?.condition ?? "").trim() || "1";
         const isIterationCount = /^\d+$/.test(condition);
+        if (isZeroIterations(condition)) {
+          throw new Error("Repeat must run at least once, but the number is 0");
+        }
         return {
           id: node.id,
           type: "repeat",
@@ -1019,6 +1022,12 @@ function encodingBounds(encoding: string, bound: unknown): number {
   return ["basis", "angle", "matrix", "schmidt"].includes(encoding)
     ? 0
     : parseFloat(String(bound));
+}
+
+// A Repeat condition that is a plain number counts iterations, the backend needs at least 1.
+export function isZeroIterations(condition: unknown): boolean {
+  const text = String(condition ?? "").trim();
+  return /^\d+$/.test(text) && parseInt(text, 10) === 0;
 }
 
 /** Evaluates an angle in radians such as "0.5", "pi/2" or "-3*π/4". */

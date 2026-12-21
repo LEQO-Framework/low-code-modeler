@@ -60,6 +60,7 @@ import {
   BackendJobFailedError,
   failedJobError,
   isPythonImplementation,
+  isZeroIterations,
   startCompile,
 } from "./backend";
 import {
@@ -2286,6 +2287,15 @@ If none apply, return { "algorithms": [] }.
           nodeId: node.id,
           nodeType: node.type,
           description: `Node "${label}" requires a condition.`,
+        });
+      } else if (
+        node.type === "controlStructureNode" &&
+        isZeroIterations(condition)
+      ) {
+        errors.push({
+          nodeId: node.id,
+          nodeType: node.type,
+          description: `Node "${label}" must repeat at least once.`,
         });
       }
 
