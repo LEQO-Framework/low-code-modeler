@@ -680,9 +680,9 @@ export const startCompile = async (
         return {
           id: node.id,
           type: "deutsch-jozsa",
-          numQubits: node.data.numQubits || 3,
-          oracleType: node.data.oracleType || "balanced",
-          balancedMask: node.data.balancedMask || 5,
+          numQubits: node.data.numQubits ?? 3,
+          oracleType: node.data.oracleType ?? "balanced",
+          balancedMask: node.data.balancedMask ?? 5,
           constantValue: node.data.constantValue ?? 0,
         } as any;
       case consts.UniversalOracleNode:

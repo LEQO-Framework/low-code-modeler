@@ -39,6 +39,7 @@ import { nodesConfig, tutorial } from "./config/site";
 import { appendHistory, useStore } from "./config/store";
 import { expandsWithoutQasm, openBlock } from "./lib/circuitLevel";
 import { analyzeComponents } from "./lib/componentAnalyzer";
+import { balancedMaskError } from "./lib/deutschJozsa";
 import { buildTemplateInsertion } from "./lib/templateInsert";
 import { useShallow } from "zustand/react/shallow";
 import { findNodeDefinition, handleDragOver } from "./lib/utils";
@@ -2489,12 +2490,15 @@ If none apply, return { "algorithms": [] }.
               nodeType: node.type,
               description: `Deutsch-Jozsa balanced oracle requires a mask value.`,
             });
-          } else if (numQubits && mask >= 1 << numQubits) {
-            errors.push({
-              nodeId: node.id,
-              nodeType: node.type,
-              description: `Deutsch-Jozsa balanced mask ${mask} exceeds ${numQubits}-qubit input range.`,
-            });
+          } else {
+            const maskError = balancedMaskError(numQubits, mask);
+            if (maskError) {
+              errors.push({
+                nodeId: node.id,
+                nodeType: node.type,
+                description: maskError,
+              });
+            }
           }
         }
 
