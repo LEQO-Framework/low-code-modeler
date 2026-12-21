@@ -1818,7 +1818,9 @@ If none apply, return { "algorithms": [] }.
       showToast(
         error instanceof BackendJobFailedError
           ? `Transformation of model ${id} failed: ${error.message}`
-          : "Error during result generation for model " + id + ".",
+          : error instanceof Error
+            ? `Error during result generation for model ${id}: ${error.message}`
+            : "Error during result generation for model " + id + ".",
         "error",
       );
       setLoading(false);
