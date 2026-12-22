@@ -7,6 +7,27 @@ export function angleUnit(data: { parameterType?: unknown }): AngleUnit {
   return data.parameterType === "degree" ? "degree" : "radian";
 }
 
+const PREFERRED_UNIT_KEY = "qonstruct-angle-unit";
+
+/** Unit of newly added gates, picked in the configuration dialog. */
+export function loadPreferredAngleUnit(): AngleUnit {
+  try {
+    return localStorage.getItem(PREFERRED_UNIT_KEY) === "radian"
+      ? "radian"
+      : "degree";
+  } catch {
+    return "degree";
+  }
+}
+
+export function savePreferredAngleUnit(unit: AngleUnit) {
+  try {
+    localStorage.setItem(PREFERRED_UNIT_KEY, unit);
+  } catch {
+    // storage not available: the choice only lasts for this session
+  }
+}
+
 export function evaluateAngle(text: unknown): number | null {
   const expr = String(text ?? "")
     .trim()

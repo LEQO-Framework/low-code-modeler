@@ -145,6 +145,10 @@ import { TestingModal } from "./components/modals/testingModal";
 import { validateModelStructure } from "./lib/modelValidation";
 import { validateFileContents } from "./lib/fileValidation";
 import { UNARY_OPERATORS } from "./lib/nodeSpecs";
+import {
+  loadPreferredAngleUnit,
+  savePreferredAngleUnit,
+} from "./lib/gateAngles";
 import { portTypeIndex, withPortTypes } from "./lib/portTypes";
 import {
   EdgeHighlightMarkers,
@@ -692,6 +696,9 @@ function App() {
   const [collaborationEndpoint, setCollaborationEndpoint] =
     usePersistedEndpoint("collaboration", DEFAULT_COLLABORATION_ENDPOINT);
   const [activeTab, setActiveTab] = useState("editor");
+  const [preferredAngleUnit, setPreferredAngleUnit] = useState(
+    loadPreferredAngleUnit,
+  );
   const [warningExecution, setWarningExecution] = useState(false);
   const [contextMenu, setContextMenu] = useState<{
     visible: boolean;
@@ -1071,6 +1078,8 @@ If none apply, return { "algorithms": [] }.
     setCompact(newValues.compactVisualization);
     setCompactVisualization(newValues.compactVisualization);
     setExperienceLevel(newValues.experienceLevel);
+    setPreferredAngleUnit(newValues.preferredAngleUnit);
+    savePreferredAngleUnit(newValues.preferredAngleUnit);
     setCompletionGuaranteed(newValues.completionGuaranteed);
     setAutoConnectOnEdgeDrop(newValues.autoConnectOnEdgeDrop);
     setAutoConnectOnSameLine(newValues.autoConnectOnSameLine);
@@ -3647,7 +3656,7 @@ If none apply, return { "algorithms": [] }.
           ...(def.type === GateNode &&
             [...parameterized_one_qubit, ...parameterized_two_qubit].includes(
               def.label,
-            ) && { parameterType: "degree" }),
+            ) && { parameterType: preferredAngleUnit }),
 
           // =====================================
           // PLUGIN NODE DATA
@@ -3749,6 +3758,7 @@ If none apply, return { "algorithms": [] }.
       cursors,
       myClientId,
       userName,
+      preferredAngleUnit,
     ],
   );
 
@@ -3879,6 +3889,7 @@ If none apply, return { "algorithms": [] }.
       collaborationModeOn,
       cursors,
       setTypeError,
+      addNodeToCanvas,
     ],
   );
 
@@ -6179,6 +6190,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         autoConnectOnEdgeDrop={autoConnectOnEdgeDrop}
         autoConnectOnSameLine={autoConnectOnSameLine}
         experienceLevel={experienceLevel}
+        preferredAngleUnit={preferredAngleUnit}
         collaborationMode={collaborationModeOn}
         tempCamundaEndpoint={camundaEndpoint}
         tempHostIp={hostIp}

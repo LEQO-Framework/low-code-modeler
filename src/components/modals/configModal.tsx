@@ -1,5 +1,6 @@
 import { useState, useEffect, ReactNode } from "react";
 import Modal from "./Modal";
+import type { AngleUnit } from "@/lib/gateAngles";
 
 /** Small "i" button that shows an explanation when hovered or focused. */
 const InfoButton = ({ text }: { text: string }) => (
@@ -119,6 +120,7 @@ const TABS: { key: string; label: string }[] = [
 interface ConfigModalProps {
   open: boolean;
   experienceLevel: string;
+  preferredAngleUnit: AngleUnit;
   compactVisualization: boolean;
   completionGuaranteed: boolean;
   autoConnectOnEdgeDrop: boolean;
@@ -127,6 +129,7 @@ interface ConfigModalProps {
   onClose: () => void;
   onSave: (values: {
     experienceLevel: string;
+    preferredAngleUnit: AngleUnit;
     compactVisualization: boolean;
     completionGuaranteed: boolean;
     autoConnectOnEdgeDrop: boolean;
@@ -183,6 +186,7 @@ export const ConfigModal = ({
   activeTab,
   setActiveTab,
   experienceLevel,
+  preferredAngleUnit,
   compactVisualization,
   completionGuaranteed,
   autoConnectOnEdgeDrop,
@@ -211,6 +215,8 @@ export const ConfigModal = ({
   // Local state copies
   const [localExperienceLevel, setLocalExperienceLevel] =
     useState(experienceLevel);
+  const [localPreferredAngleUnit, setLocalPreferredAngleUnit] =
+    useState(preferredAngleUnit);
   const [localCompletionGuaranteed, setLocalCompletionGuaranteed] =
     useState(completionGuaranteed);
   const [localCompactVisualization, setLocalCompactVisualization] =
@@ -256,6 +262,7 @@ export const ConfigModal = ({
   useEffect(() => {
     if (open) {
       setLocalExperienceLevel(experienceLevel);
+      setLocalPreferredAngleUnit(preferredAngleUnit);
       setLocalCompletionGuaranteed(completionGuaranteed);
       setLocalCompactVisualization(compactVisualization);
       setLocalAutoConnectOnEdgeDrop(autoConnectOnEdgeDrop);
@@ -288,6 +295,7 @@ export const ConfigModal = ({
     console.log("userName", localUserName);
     onSave({
       experienceLevel: localExperienceLevel,
+      preferredAngleUnit: localPreferredAngleUnit,
       tempCamundaEndpoint: localCamunda,
       tempHostIp: localHostIp,
       tempWineryEndpoint: localWinery,
@@ -368,6 +376,22 @@ export const ConfigModal = ({
                 >
                   <option value="explorer">Explorer</option>
                   <option value="pioneer">Pioneer</option>
+                </select>
+              </Setting>
+              <Setting
+                label="Angle Unit"
+                info="Unit in which newly added rotation gates start, e.g. RX or CRX. Gates that are already in the model keep their unit, which can be changed in the block. U1, U2 and U3 always use radians."
+              >
+                <select
+                  className="qwm-input"
+                  aria-label="Angle Unit"
+                  value={localPreferredAngleUnit}
+                  onChange={(e) =>
+                    setLocalPreferredAngleUnit(e.target.value as AngleUnit)
+                  }
+                >
+                  <option value="degree">Degree</option>
+                  <option value="radian">Radian</option>
                 </select>
               </Setting>
               <Setting
