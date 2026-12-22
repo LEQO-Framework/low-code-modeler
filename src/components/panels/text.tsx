@@ -1477,8 +1477,6 @@ export const TextPanel = () => {
     "clusteringAlgorithm",
     "numControls",
     "numTargets",
-    "matrix",
-    "controlValue",
     "explanation",
     "implementationLanguage",
     "implementationFileName",
@@ -2090,52 +2088,6 @@ export const TextPanel = () => {
 
         {selectedNode?.type === "gateNode" && (
           <>
-            {selectedNode.data.label === "CU" && (
-              <div className="p-2 mt-3">
-                <label
-                  className="block text-sm font-medium text-start text-gray-700"
-                  htmlFor="controlValue"
-                >
-                  Control Value
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="controlValue"
-                    name="controlValue"
-                    value={selectedNode.data.controlValue || ""}
-                    onChange={(e) =>
-                      handleNumberChange("controlValue", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="0">0</option>
-
-                    <option value="1">1</option>
-                  </select>
-                </div>
-
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-4"
-                  htmlFor="matrix"
-                >
-                  Matrix
-                </label>
-
-                <div className="mt-1">
-                  <input
-                    id="matrix"
-                    name="matrix"
-                    value={selectedNode.data.matrix || ""}
-                    onChange={(e) =>
-                      handleNumberChange("matrix", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  />
-                </div>
-              </div>
-            )}
-
             {multi_parameterized_two_qubit.includes(
               selectedNode.data.label,
             ) && (

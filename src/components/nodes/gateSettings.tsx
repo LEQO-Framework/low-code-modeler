@@ -1,5 +1,6 @@
 import { Node } from "reactflow";
 import { shallow } from "zustand/shallow";
+import { cuMatrixFormatError } from "@/backend";
 import { useStore } from "@/config/store";
 import {
   parameterized_one_qubit,
@@ -22,9 +23,9 @@ const selector = (state: {
   updateNodeValues: state.updateNodeValues,
 });
 
-const angleInputClass = (isInvalid: boolean) =>
+const inputClass = (isInvalid: boolean) =>
   cn(
-    "w-full min-w-0 px-1 text-xs text-center text-black bg-white border-2 outline-none",
+    "w-full min-w-0 px-1 text-xs text-black bg-white border-2 outline-none",
     isInvalid ? "border-red-500" : "border-transparent focus:border-blue-300",
   );
 
@@ -48,22 +49,63 @@ export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
   const hasAngle =
     parameterized_one_qubit.includes(data.label) ||
     parameterized_two_qubit.includes(data.label);
-  if (!uAngles && !hasAngle) return null;
+  const isCu = data.label === "CU";
+  if (!uAngles && !hasAngle && !isCu) return null;
 
   // the angles of U gates are always in radians
   const unit = uAngles ? "radian" : angleUnit(data);
   const uValues = String(data.parameter ?? "").split(",");
-  const isInvalid = uAngles
+  const isInvalidAngle = uAngles
     ? uAngles.some((_, i) => evaluateAngle(uValues[i]) === null)
     : evaluateAngle(data.parameter) === null;
 
+  let error: string | null = null;
+  if (isCu) {
+    error = cuMatrixFormatError(data.matrix);
+  } else if (isInvalidAngle) {
+    error =
+      unit === "radian"
+        ? "enter a number or an expression with pi, e.g. pi/2"
+        : "enter a number";
+  }
+
   return (
-    <div className="nodrag nopan absolute top-full -left-px w-[110px] z-10 cursor-default">
+    <div className="nodrag nopan absolute top-full -left-px w-[110px] z-10 text-left cursor-default">
       <div
         className="border border-t-0 border-solid bg-white shadow-md"
         style={{ borderColor }}
       >
-        {uAngles ? (
+        {isCu ? (
+          <>
+            <label className="flex items-center justify-between pl-1 text-xs text-black">
+              Control value
+              <select
+                value={String(data.controlValue ?? "0")}
+                onChange={(e) =>
+                  updateNodeValue(id, "controlValue", e.target.value)
+                }
+                className="h-6 text-xs text-black bg-white outline-none"
+              >
+                <option value="0">0</option>
+                <option value="1">1</option>
+              </select>
+            </label>
+            <label className="block border-t border-gray-300 text-xs text-black">
+              <span className="pl-1">Matrix</span>
+              <textarea
+                rows={2}
+                value={data.matrix ?? ""}
+                onChange={(e) => updateNodeValue(id, "matrix", e.target.value)}
+                placeholder="[[0, 1], [1, 0]]"
+                title={data.matrix ?? ""}
+                className={cn(
+                  "block resize-none nowheel",
+                  inputClass(error !== null),
+                )}
+              />
+            </label>
+          </>
+        ) : uAngles ? (
           uAngles.map((angle, index) => (
             <label
               key={angle}
@@ -88,8 +130,8 @@ export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
                 }}
                 placeholder="e.g. pi/2"
                 className={cn(
-                  "h-5 mx-1",
-                  angleInputClass(evaluateAngle(uValues[index]) === null),
+                  "h-5 mx-1 text-center",
+                  inputClass(evaluateAngle(uValues[index]) === null),
                 )}
               />
               rad
@@ -104,7 +146,7 @@ export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
               value={data.parameter ?? ""}
               onChange={(e) => updateNodeValue(id, "parameter", e.target.value)}
               placeholder={unit === "degree" ? "e.g. 90" : "e.g. pi/2"}
-              className={cn("h-6", angleInputClass(isInvalid))}
+              className={cn("h-6 text-center", inputClass(error !== null))}
             />
             <select
               aria-label="Angle unit"
@@ -125,10 +167,9 @@ export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
         )}
       </div>
 
-      {isInvalid && (
-        <div className="absolute top-full left-0 mt-1 bg-white text-xs text-red-600 border border-red-400 px-2 py-1 rounded shadow whitespace-nowrap">
-          Enter a number
-          {unit === "radian" ? " or an expression with pi, e.g. pi/2" : ""}.
+      {error && (
+        <div className="absolute top-full left-0 mt-1 bg-white text-xs text-red-600 border border-red-400 px-2 py-1 rounded shadow w-max max-w-[300px]">
+          {error[0].toUpperCase() + error.slice(1)}.
         </div>
       )}
     </div>
