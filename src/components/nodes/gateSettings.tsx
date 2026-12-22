@@ -1,7 +1,11 @@
 import { Node } from "reactflow";
 import { shallow } from "zustand/shallow";
 import { useStore } from "@/config/store";
-import { parameterized_one_qubit, parameterized_two_qubit } from "@/constants";
+import {
+  parameterized_one_qubit,
+  parameterized_two_qubit,
+  u_gate_parameters,
+} from "@/constants";
 import {
   angleUnit,
   convertAngleText,
@@ -17,6 +21,12 @@ const selector = (state: {
   updateNodeValue: state.updateNodeValue,
   updateNodeValues: state.updateNodeValues,
 });
+
+const angleInputClass = (isInvalid: boolean) =>
+  cn(
+    "w-full min-w-0 px-1 text-xs text-center text-black bg-white border-2 outline-none",
+    isInvalid ? "border-red-500" : "border-transparent focus:border-blue-300",
+  );
 
 interface GateSettingsProps {
   node: Node;
@@ -34,49 +44,85 @@ export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
     (state) => state.nodes.find((n) => n.id === id)?.data ?? node.data,
   );
 
+  const uAngles = u_gate_parameters[data.label];
   const hasAngle =
     parameterized_one_qubit.includes(data.label) ||
     parameterized_two_qubit.includes(data.label);
-  if (!hasAngle) return null;
+  if (!uAngles && !hasAngle) return null;
 
-  const unit = angleUnit(data);
-  const isInvalid = evaluateAngle(data.parameter) === null;
+  // the angles of U gates are always in radians
+  const unit = uAngles ? "radian" : angleUnit(data);
+  const uValues = String(data.parameter ?? "").split(",");
+  const isInvalid = uAngles
+    ? uAngles.some((_, i) => evaluateAngle(uValues[i]) === null)
+    : evaluateAngle(data.parameter) === null;
 
   return (
     <div className="nodrag nopan absolute top-full -left-px w-[110px] z-10 cursor-default">
       <div
-        className="flex border border-t-0 border-solid bg-white shadow-md"
+        className="border border-t-0 border-solid bg-white shadow-md"
         style={{ borderColor }}
       >
-        <input
-          type="text"
-          aria-label="Angle"
-          title={String(data.parameter ?? "")}
-          value={data.parameter ?? ""}
-          onChange={(e) => updateNodeValue(id, "parameter", e.target.value)}
-          placeholder={unit === "degree" ? "e.g. 90" : "e.g. pi/2"}
-          className={cn(
-            "w-full min-w-0 h-6 px-1 text-xs text-center text-black bg-white border-2 outline-none",
-            isInvalid
-              ? "border-red-500"
-              : "border-transparent focus:border-blue-300",
-          )}
-        />
-        <select
-          aria-label="Angle unit"
-          value={unit}
-          onChange={(e) => {
-            const newUnit = e.target.value as AngleUnit;
-            updateNodeValues(id, {
-              parameter: convertAngleText(data.parameter, unit, newUnit),
-              parameterType: newUnit,
-            });
-          }}
-          className="h-6 flex-shrink-0 text-xs text-black bg-white border-l border-gray-300 outline-none"
-        >
-          <option value="degree">deg</option>
-          <option value="radian">rad</option>
-        </select>
+        {uAngles ? (
+          uAngles.map((angle, index) => (
+            <label
+              key={angle}
+              className="flex items-center h-5 px-1 text-xs text-black"
+            >
+              {angle}
+              <input
+                type="text"
+                aria-label={`Angle ${angle}`}
+                title={uValues[index] ?? ""}
+                value={uValues[index] ?? ""}
+                onChange={(e) => {
+                  const input = e.target;
+                  if (input.value.includes(",")) {
+                    const cursor = input.selectionStart;
+                    input.value = input.value.replace(/,/g, ".");
+                    input.setSelectionRange(cursor, cursor);
+                  }
+                  const next = uAngles.map((_, i) => uValues[i] ?? "0");
+                  next[index] = input.value;
+                  updateNodeValue(id, "parameter", next.join(","));
+                }}
+                placeholder="e.g. pi/2"
+                className={cn(
+                  "h-5 mx-1",
+                  angleInputClass(evaluateAngle(uValues[index]) === null),
+                )}
+              />
+              rad
+            </label>
+          ))
+        ) : (
+          <div className="flex">
+            <input
+              type="text"
+              aria-label="Angle"
+              title={String(data.parameter ?? "")}
+              value={data.parameter ?? ""}
+              onChange={(e) => updateNodeValue(id, "parameter", e.target.value)}
+              placeholder={unit === "degree" ? "e.g. 90" : "e.g. pi/2"}
+              className={cn("h-6", angleInputClass(isInvalid))}
+            />
+            <select
+              aria-label="Angle unit"
+              value={unit}
+              onChange={(e) => {
+                const newUnit = e.target.value as AngleUnit;
+                updateNodeValues(id, {
+                  parameter: convertAngleText(data.parameter, unit, newUnit),
+                  parameterType: newUnit,
+                });
+              }}
+              className="h-6 flex-shrink-0 text-xs text-black bg-white border-l border-gray-300 outline-none"
+            >
+              <option value="degree">deg</option>
+              <option value="radian">rad</option>
+            </select>
+          </div>
+        )}
       </div>
 
       {isInvalid && (
