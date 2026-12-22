@@ -675,6 +675,11 @@ const BITWISE_OPERATORS = ["|", "&", "~", "^"];
 const COMPARISON_OPERATORS = ["<", ">", "<=", ">=", "==", "!="];
 const MIN_MAX_OPERATORS = ["min", "max"];
 
+/** Older models can store "=" for the comparison operator "==". */
+export function normalizeOperator(operator: any) {
+  return operator === "=" ? "==" : operator;
+}
+
 /** Operators that take a single operand. */
 export const UNARY_OPERATORS = ["~", "INVERT", "min", "max", "Min", "Max"];
 

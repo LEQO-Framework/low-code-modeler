@@ -631,7 +631,7 @@ export const StatePreparationNode = memo((node: Node) => {
                     }}
                     onChange={(e) => handleStateChange(e, "encodingType")}
                   >
-                    {/* same values as the encoding type in the properties panel */}
+                    {/* same values as ENCODINGS in backend.ts */}
                     <option value="Basis Encoding">Basis Encoding</option>
                     <option value="Amplitude Encoding">
                       Amplitude Encoding

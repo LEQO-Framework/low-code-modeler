@@ -27,6 +27,7 @@ import {
   findNodeSpec,
   isTypeCompatible,
   normalizeDataType,
+  normalizeOperator,
   portKind,
 } from "./nodeSpecs";
 
@@ -97,7 +98,8 @@ function checkOptions(spec: TestableNodeSpec, node: any): string[] {
     // A data node's value is checked against its data type instead.
     if (spec.nodeType === DATA_TYPE_NODE_TYPE && opt.key === "value") return;
 
-    const value = node.data?.[opt.key];
+    const stored = node.data?.[opt.key];
+    const value = opt.key === "operator" ? normalizeOperator(stored) : stored;
     if (isEmpty(value)) {
       if (opt.required)
         errors.push(`Required setting "${opt.label}" is missing.`);

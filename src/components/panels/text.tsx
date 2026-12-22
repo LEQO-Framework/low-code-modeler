@@ -28,9 +28,6 @@ import {
   parameterized_one_qubit,
   parameterized_two_qubit,
   multi_parameterized_two_qubit,
-  minMaxOperatorLabel,
-  comparisonOperatorLabel,
-  bitwiseOperatorLabel,
   multi_qubit_gates,
   non_parameterized_one_qubit,
   non_parameterized_two_qubit,
@@ -38,7 +35,6 @@ import {
 } from "@/constants";
 import { ArrowLeft } from "lucide-react";
 import { detectImplementationLanguage } from "@/backend";
-import { maxErrorField, maxErrorText } from "@/lib/encodingError";
 import { CustomOperatorImplementation } from "./customOperatorImplementation";
 import { useEffect, useState } from "react";
 import { Node } from "reactflow";
@@ -85,10 +81,10 @@ const NODE_EXPLANATIONS: Record<string, string> = {
     "Creates a quantum register. Set the size (number of qubits) in the output register.",
 
   [SplitterNode]:
-    "Splits a quantum register into separate registers according to a OpenQASM definition. Right click on the node to add more outputs.",
+    "Splits a quantum register into separate registers according to a OpenQASM definition. Set the number of outputs in the 'Outputs' field or right click on the node to add more outputs.",
 
   [MergerNode]:
-    "Merges quantum registers into a single register according to a OpenQASM definition. Right click on the node to add more inputs.",
+    "Merges quantum registers into a single register according to a OpenQASM definition. Set the number of inputs in the 'Inputs' field or right click on the node to add more inputs.",
 
   [OperatorNode]: "Applies one or more quantum gates to the selected qubits.",
 
@@ -1352,7 +1348,6 @@ const getNodeExplanation = (selectedNode: Node | null) => {
 
 const selector = (state: {
   selectedNode: Node | null;
-  completionGuaranteed: boolean;
   updateNodeLabel: (nodeId: string, nodeVal: string) => void;
   updateNodeValue: (
     nodeId: string,
@@ -1363,7 +1358,6 @@ const selector = (state: {
   experienceLevel: unknown;
 }) => ({
   selectedNode: state.selectedNode,
-  completionGuaranteed: state.completionGuaranteed,
   updateNodeLabel: state.updateNodeLabel,
   updateNodeValue: state.updateNodeValue,
   setSelectedNode: state.setSelectedNode,
@@ -1377,7 +1371,6 @@ export const TextPanel = () => {
     selectedNode,
     updateNodeValue,
     setSelectedNode,
-    completionGuaranteed,
     experienceLevel,
   } = useStore(selector, shallow);
 
@@ -1446,8 +1439,6 @@ export const TextPanel = () => {
     }
   }, [showPropertiesTab]);
 
-  const maxErrorKey = selectedNode ? maxErrorField(selectedNode.data) : null;
-
   const [_fileName, setFileName] = useState("");
 
   const [_uncomputeFileName, setUncomputeFileName] = useState("");
@@ -1461,10 +1452,7 @@ export const TextPanel = () => {
     "phi",
     "parameterType",
     "quantumStateName",
-    "encodingType",
     "implementationType",
-    "operator",
-    "minMaxOperator",
     "uncomputeImplementationType",
     "implementation",
     "fileName",
@@ -1472,15 +1460,12 @@ export const TextPanel = () => {
     "parameter",
     "nodeType",
     "indices",
-    "condition",
     "clusteringAlgorithm",
     "numControls",
     "numTargets",
     "explanation",
     "implementationLanguage",
     "implementationFileName",
-    "maxError",
-    "maxProbabilityError",
     "registerName",
     "value",
   ];
@@ -1803,216 +1788,15 @@ export const TextPanel = () => {
           </div>
         )}
 
-        {selectedNode?.data.label === "Encode Value" && (
+        {selectedNode?.type === OperatorNode && (
           <div className="p-2 mt-3">
-            <label
-              className="block text-sm font-medium text-start text-gray-700 mt-2"
-              htmlFor="encodingType"
-            >
-              Encoding Type
-            </label>
-
-            <div className="mt-1">
-              <select
-                id="encodingType"
-                name="encodingType"
-                value={selectedNode.data.encodingType || "Amplitude Encoding"}
-                onChange={(e) =>
-                  handleNumberChange("encodingType", e.target.value)
-                }
-                className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-              >
-                {!completionGuaranteed && (
-                  <option value="Amplitude Encoding">Amplitude Encoding</option>
-                )}
-
-                <option value="Angle Encoding">Angle Encoding</option>
-
-                <option value="Basis Encoding">Basis Encoding</option>
-
-                <option value="Custom Encoding">Custom Encoding</option>
-
-                {!completionGuaranteed && (
-                  <option value="Matrix Encoding">Matrix Encoding</option>
-                )}
-
-                {!completionGuaranteed && (
-                  <option value="Schmidt Decomposition">
-                    Schmidt Decomposition
-                  </option>
-                )}
-              </select>
-            </div>
-
-            {maxErrorKey && (
-              <>
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-2"
-                  htmlFor="panelMaxError"
-                >
-                  Max Error
-                </label>
-
-                <div className="mt-1">
-                  <input
-                    type="text"
-                    id="panelMaxError"
-                    value={
-                      selectedNode.data[maxErrorKey] ??
-                      maxErrorText(selectedNode.data)
-                    }
-                    onChange={(e) =>
-                      handleNumberChange(maxErrorKey, e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                    placeholder={
-                      maxErrorKey === "maxError" ? "e.g. 0.005" : "e.g. 0.05"
-                    }
-                  />
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {(selectedNode?.type === OperatorNode ||
-          selectedNode?.type === ClassicalOperatorNode) && (
-          <div className="p-2 mt-3">
-            {selectedNode.data.label.includes("Arithmetic Operator") && (
-              <>
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-2"
-                  htmlFor="arithmeticOperator"
-                >
-                  Arithmetic Operator
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="arithmeticOperator"
-                    name="arithmeticOperator"
-                    value={selectedNode.data.operator || "+"}
-                    onChange={(e) =>
-                      handleNumberChange("operator", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="+">+</option>
-
-                    {!completionGuaranteed && <option value="-">-</option>}
-
-                    {!completionGuaranteed && <option value="/">/</option>}
-
-                    {!completionGuaranteed && <option value="*">*</option>}
-
-                    {!completionGuaranteed && <option value="**">**</option>}
-                  </select>
-                </div>
-              </>
-            )}
-
-            {selectedNode.data.label.includes(comparisonOperatorLabel) && (
-              <>
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-2"
-                  htmlFor="comparisonOperator"
-                >
-                  Comparison Operator
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="comparisonOperator"
-                    name="comparisonOperator"
-                    value={selectedNode.data.operator || "≤"}
-                    onChange={(e) =>
-                      handleNumberChange("operator", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="<=">≤</option>
-
-                    <option value="<">&lt;</option>
-
-                    <option value="=">=</option>
-
-                    <option value="!=">≠</option>
-
-                    <option value=">">&gt;</option>
-
-                    <option value=">=">≥</option>
-                  </select>
-                </div>
-              </>
-            )}
-
-            {selectedNode.data.label.includes(minMaxOperatorLabel) && (
-              <>
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-2"
-                  htmlFor="minMaxOperator"
-                >
-                  Min/Max Operator
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="minMaxOperator"
-                    name="minMaxOperator"
-                    value={selectedNode.data.operator || "min"}
-                    onChange={(e) =>
-                      handleNumberChange("operator", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="min">Min</option>
-
-                    <option value="max">Max</option>
-                  </select>
-                </div>
-              </>
-            )}
-
-            {selectedNode.data.label.includes(bitwiseOperatorLabel) && (
-              <>
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-2"
-                  htmlFor="minMaxOperator"
-                >
-                  Bitwise Operator
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="minMaxOperator"
-                    name="minMaxOperator"
-                    value={selectedNode.data.operator || "min"}
-                    onChange={(e) =>
-                      handleNumberChange("operator", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="|">OR</option>
-
-                    <option value="&">AND</option>
-
-                    <option value="~">INVERT</option>
-
-                    <option value="^">XOR</option>
-                  </select>
-                </div>
-              </>
-            )}
-
-            {selectedNode?.type === OperatorNode && (
-              <ImplementationFields
-                selectedNode={selectedNode}
-                handleNumberChange={handleNumberChange}
-                handleFileUpload={handleFileUpload}
-                implementationContent={implementationContent}
-                type=""
-              />
-            )}
+            <ImplementationFields
+              selectedNode={selectedNode}
+              handleNumberChange={handleNumberChange}
+              handleFileUpload={handleFileUpload}
+              implementationContent={implementationContent}
+              type=""
+            />
           </div>
         )}
 
@@ -2171,56 +1955,6 @@ export const TextPanel = () => {
               implementationContent={implementationContent}
               type=""
             />
-          </div>
-        )}
-
-        {selectedNode?.type === ControlStructureNode && (
-          <div className="p-2 mt-3">
-            <label
-              className="block text-sm font-medium text-start text-gray-700"
-              htmlFor="condition"
-            >
-              Condition
-            </label>
-
-            <div className="mt-1">
-              <input
-                type="text"
-                id="condition"
-                name="condition"
-                value={selectedNode.data.condition || ""}
-                onChange={(e) =>
-                  handleNumberChange("condition", e.target.value)
-                }
-                className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                placeholder="Enter condition"
-              />
-            </div>
-          </div>
-        )}
-
-        {selectedNode?.type === IfElseNode && (
-          <div className="p-2 mt-3">
-            <label
-              className="block text-sm font-medium text-start text-gray-700"
-              htmlFor="condition"
-            >
-              Condition
-            </label>
-
-            <div className="mt-1">
-              <input
-                type="text"
-                id="condition"
-                name="condition"
-                value={selectedNode.data.condition || ""}
-                onChange={(e) =>
-                  handleNumberChange("condition", e.target.value)
-                }
-                className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                placeholder="Enter condition"
-              />
-            </div>
           </div>
         )}
       </aside>

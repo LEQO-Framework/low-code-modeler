@@ -9,6 +9,7 @@ import {
 } from "./lib/apiConnector";
 import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
+import { normalizeOperator } from "./lib/nodeSpecs";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
 type BackendNode = CompileRequest["nodes"][0];
@@ -532,7 +533,7 @@ export const startCompile = async (
         return {
           id: node.id,
           type: "operator",
-          operator: node.data.operator,
+          operator: normalizeOperator(node.data.operator),
         };
       case consts.ClassicalOutputOperationNode:
         return {
@@ -962,7 +963,9 @@ export const startCompile = async (
         min: "min",
         max: "max",
       };
-      const opName = OPERATOR_NAME_MAP[sourceNode.data?.operator] ?? "result";
+      const opName =
+        OPERATOR_NAME_MAP[normalizeOperator(sourceNode.data?.operator)] ??
+        "result";
       // append the full node ID, not a shortened one, to avoid collisions between similar IDs
       return `${opName}_out_${sourceNode.id}`;
     };
@@ -990,7 +993,7 @@ export const startCompile = async (
 };
 
 /**
- * Backend encoding of an "Encode Value" node. The properties panel stores the
+ * Backend encoding of an "Encode Value" node. The block stores the
  * encoding type as "Matrix Encoding", older models the lowercase "matrix".
  */
 const ENCODINGS = {
