@@ -102,7 +102,7 @@ export function qasmToNodes(
 
   // build the nodes and edges
   const SPACING_X = 200;
-  const SPACING_Y = 160;
+  const SPACING_Y = 180;
   const START_X = 100;
   const START_Y = 80;
 

@@ -40,12 +40,6 @@ import {
 import { ArrowLeft } from "lucide-react";
 import { detectImplementationLanguage } from "@/backend";
 import { maxErrorField, maxErrorText } from "@/lib/encodingError";
-import {
-  angleUnit,
-  convertAngleText,
-  evaluateAngle,
-  type AngleUnit,
-} from "@/lib/gateAngles";
 import { CustomOperatorImplementation } from "./customOperatorImplementation";
 import { useEffect, useState } from "react";
 import { Node } from "reactflow";
@@ -1521,20 +1515,6 @@ export const TextPanel = () => {
 
   function handleNumberChange(field: string, value: string) {
     if (selectedNode) {
-      if (
-        field === "parameterType" &&
-        (parameterized_one_qubit.includes(selectedNode.data.label) ||
-          parameterized_two_qubit.includes(selectedNode.data.label))
-      ) {
-        const converted = convertAngleText(
-          selectedNode.data.parameter,
-          angleUnit(selectedNode.data),
-          value as AngleUnit,
-        );
-        selectedNode.data.parameter = converted;
-        updateNodeValue(selectedNode.id, "parameter", converted);
-      }
-
       if (field === "implementation") {
         setImplementationContent(value);
         updateImplementationLanguage(value);
@@ -2111,73 +2091,6 @@ export const TextPanel = () => {
 
         {selectedNode?.type === "gateNode" && (
           <>
-            {(parameterized_one_qubit.includes(selectedNode.data.label) ||
-              parameterized_two_qubit.includes(selectedNode.data.label)) && (
-              <div className="p-2 mt-3">
-                <label
-                  className="block text-sm font-medium text-start text-gray-700"
-                  htmlFor="parameter"
-                >
-                  Parameter
-                </label>
-
-                <div className="mt-1">
-                  <input
-                    type="text"
-                    id="parameter"
-                    name="parameter"
-                    value={selectedNode.data.parameter ?? ""}
-                    onChange={(e) =>
-                      handleNumberChange("parameter", e.target.value)
-                    }
-                    className={`border block w-full rounded-md sm:text-sm p-2 ${
-                      evaluateAngle(selectedNode.data.parameter) === null
-                        ? "border-red-500"
-                        : "border-gray-300"
-                    }`}
-                    placeholder={
-                      angleUnit(selectedNode.data) === "degree"
-                        ? "e.g. 90"
-                        : "e.g. pi/2 or 1.5708"
-                    }
-                  />
-                </div>
-
-                {evaluateAngle(selectedNode.data.parameter) === null && (
-                  <p className="text-red-500 text-xs mt-1">
-                    Enter a number
-                    {angleUnit(selectedNode.data) === "radian"
-                      ? " or an expression with pi, e.g. pi/2"
-                      : ""}
-                    .
-                  </p>
-                )}
-
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-4"
-                  htmlFor="parameterType"
-                >
-                  Parameter Type
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="parameterType"
-                    name="parameterType"
-                    value={angleUnit(selectedNode.data)}
-                    onChange={(e) =>
-                      handleNumberChange("parameterType", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="degree">Degree</option>
-
-                    <option value="radian">Radian</option>
-                  </select>
-                </div>
-              </div>
-            )}
-
             {u_gate_parameters[selectedNode.data.label] && (
               <div className="p-2 mt-3">
                 <label className="block text-sm font-medium text-start text-gray-700 mb-2">

@@ -5,6 +5,7 @@ import { shallow } from "zustand/shallow";
 import { awareness } from "@/yjs";
 import { computeQubitIndices } from "@/lib/qubitIndexing";
 import { u_gate_parameters } from "@/constants";
+import { GateSettings } from "./gateSettings";
 
 const selector = (state: {
   selectedNode: Node | null;
@@ -134,6 +135,12 @@ export const GateNode = memo((node: Node) => {
     };
   }, [id]); // Re-run if node ID changes
 
+  const borderColor = remoteHighlightColor
+    ? remoteHighlightColor
+    : selected
+      ? "#3B82F6"
+      : "#374151";
+
   return (
     <div className="grand-parent overflow-visible">
       <div
@@ -141,11 +148,7 @@ export const GateNode = memo((node: Node) => {
           "w-[110px] h-[110px] border border-solid shadow-md bg-blue-100 relative overflow-visible"
         }
         style={{
-          borderColor: remoteHighlightColor
-            ? remoteHighlightColor
-            : selected
-              ? "#3B82F6"
-              : "#374151",
+          borderColor,
           boxShadow: remoteHighlightColor
             ? `0 0 0 3px ${remoteHighlightColor}40, 0 0 12px ${remoteHighlightColor}` // Glowing aura ring
             : undefined,
@@ -616,6 +619,8 @@ export const GateNode = memo((node: Node) => {
             />
           </>
         )}
+
+        <GateSettings node={node} borderColor={borderColor} />
       </div>
     </div>
   );
