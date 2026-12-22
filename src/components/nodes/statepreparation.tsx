@@ -664,11 +664,9 @@ export const StatePreparationNode = memo((node: Node) => {
                       errorField === "maxError" ? "e.g. 0.005" : "e.g. 0.05"
                     }
                   />
-                  {!maxErrorMessage && (
-                    <p className="text-xs text-gray-600 text-center mt-1">
-                      {maxErrorHint(node.data, inputNumbers)}
-                    </p>
-                  )}
+                  <p className="text-xs text-gray-600 text-center mt-1 min-h-8">
+                    {!maxErrorMessage && maxErrorHint(node.data, inputNumbers)}
+                  </p>
                 </>
               )}
 
