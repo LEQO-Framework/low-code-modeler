@@ -250,9 +250,7 @@ export const startCompile = async (
               id: node.id,
               type: "encode",
               encoding,
-              bounds: encodingBounds(encoding, node.data.bound),
-              maxError:
-                encoding === "basis" ? maxErrorForBackend(node.data) : null,
+              maxError: maxErrorForBackend(node.data),
             };
           }
 
@@ -261,7 +259,6 @@ export const startCompile = async (
               id: node.id,
               type: "encode",
               encoding: "basis",
-              bounds: 0,
               maxError: maxErrorForBackend(node.data),
             };
           case "Angle Encoding":
@@ -269,28 +266,26 @@ export const startCompile = async (
               id: node.id,
               type: "encode",
               encoding: "angle",
-              bounds: 0,
             };
           case "Amplitude Encoding":
             return {
               id: node.id,
               type: "encode",
               encoding: "amplitude",
-              bounds: parseFloat(node.data.bound),
+              maxError: maxErrorForBackend(node.data),
             };
           case "Matrix Encoding":
             return {
               id: node.id,
               type: "encode",
               encoding: "matrix",
-              bounds: 0,
             };
           case "Schmidt Decomposition":
             return {
               id: node.id,
               type: "encode",
               encoding: "schmidt",
-              bounds: 0,
+              maxError: maxErrorForBackend(node.data),
             };
 
           case "Prepare State":
@@ -1012,13 +1007,6 @@ const ENCODINGS = {
   matrix: "matrix",
   schmidt: "schmidt",
 } as const;
-
-/** Basis, angle, matrix and Schmidt encoding do not use the bound, the backend expects 0. */
-function encodingBounds(encoding: string, bound: unknown): number {
-  return ["basis", "angle", "matrix", "schmidt"].includes(encoding)
-    ? 0
-    : parseFloat(String(bound));
-}
 
 export function cuMatrixFormatError(text: unknown): string | null {
   const example = "e.g. [[0, 1], [1, 0]]";

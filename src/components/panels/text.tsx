@@ -39,6 +39,7 @@ import {
 } from "@/constants";
 import { ArrowLeft } from "lucide-react";
 import { detectImplementationLanguage } from "@/backend";
+import { maxErrorField, maxErrorText } from "@/lib/encodingError";
 import {
   angleUnit,
   convertAngleText,
@@ -420,15 +421,13 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
   },
 
   ["Amplitude Encoding"]: {
-    required: {
-      bound: {
+    optional: {
+      maxError: {
         description:
-          "Defines the allowed error bound for the amplitude encoding. The value must be between 0 and 1. A smaller value requires a more accurate encoding.",
+          "Defines the allowed error bound for the amplitude encoding. The value must be between 0 and 1. A smaller value requires a more accurate encoding. If empty or 0, the encoding is exact.",
         minExperienceLevel: "explorer",
       },
-    },
 
-    optional: {
       implementation: {
         description:
           "Provides an optional custom implementation for the encoding operation.",
@@ -442,6 +441,16 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
       implementation: {
         description:
           "Provides an optional custom implementation for the encoding operation.",
+        minExperienceLevel: "explorer",
+      },
+    },
+  },
+
+  ["Schmidt Decomposition"]: {
+    optional: {
+      maxError: {
+        description:
+          "Defines the allowed error bound for the Schmidt decomposition. The value must be between 0 and 1. A smaller value requires a more accurate encoding. If empty or 0, the encoding is exact.",
         minExperienceLevel: "explorer",
       },
     },
@@ -1444,6 +1453,8 @@ export const TextPanel = () => {
     }
   }, [showPropertiesTab]);
 
+  const maxErrorKey = selectedNode ? maxErrorField(selectedNode.data) : null;
+
   const [_fileName, setFileName] = useState("");
 
   const [_uncomputeFileName, setUncomputeFileName] = useState("");
@@ -1479,7 +1490,7 @@ export const TextPanel = () => {
     "implementationLanguage",
     "implementationFileName",
     "maxError",
-    "bound",
+    "maxProbabilityError",
     "registerName",
     "value",
   ];
@@ -1857,34 +1868,34 @@ export const TextPanel = () => {
               </select>
             </div>
 
-            {/* basis, angle, matrix and Schmidt encoding have no bound */}
-            {selectedNode.data.encodingType !== "Basis Encoding" &&
-              selectedNode.data.encodingType !== "Angle Encoding" &&
-              selectedNode.data.encodingType !== "Matrix Encoding" &&
-              selectedNode.data.encodingType !== "Schmidt Decomposition" && (
-                <>
-                  <label
-                    className="block text-sm font-medium text-start text-gray-700 mt-2"
-                    htmlFor="bound"
-                  >
-                    Bound
-                  </label>
+            {maxErrorKey && (
+              <>
+                <label
+                  className="block text-sm font-medium text-start text-gray-700 mt-2"
+                  htmlFor="panelMaxError"
+                >
+                  Max Error
+                </label>
 
-                  <div className="mt-1">
-                    <input
-                      type="text"
-                      id="bound"
-                      name="bound"
-                      value={selectedNode.data.bound || ""}
-                      onChange={(e) =>
-                        handleNumberChange("bound", e.target.value)
-                      }
-                      className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                      placeholder="Enter bound"
-                    />
-                  </div>
-                </>
-              )}
+                <div className="mt-1">
+                  <input
+                    type="text"
+                    id="panelMaxError"
+                    value={
+                      selectedNode.data[maxErrorKey] ??
+                      maxErrorText(selectedNode.data)
+                    }
+                    onChange={(e) =>
+                      handleNumberChange(maxErrorKey, e.target.value)
+                    }
+                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
+                    placeholder={
+                      maxErrorKey === "maxError" ? "e.g. 0.005" : "e.g. 0.05"
+                    }
+                  />
+                </div>
+              </>
+            )}
           </div>
         )}
 

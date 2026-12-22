@@ -815,9 +815,12 @@ function encodingSpec(
   };
 }
 
-const boundOption = (values: number[]): TestableOption => ({
-  key: "bound",
-  label: "Error Bound",
+const maxErrorOption = (
+  key: "maxError" | "maxProbabilityError",
+  values: number[],
+): TestableOption => ({
+  key,
+  label: "Max Error",
   values,
   numeric: true,
   min: 0,
@@ -859,6 +862,7 @@ function dataTypeSpec(
 
 export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
   // ===== Boundary Elements: Classical To Quantum =====
+  // no Max Error here, validateFlow checks the one of the selected encoding type
   encodingSpec("Encode Value", "any", [], {
     options: [
       {
@@ -868,27 +872,20 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         allowed: ENCODE_VALUE_TYPES,
         required: true,
       },
-      boundOption([0.1, -0.5]),
     ],
   }),
   encodingSpec("Basis Encoding", "any", [
-    {
-      key: "maxError",
-      label: "Max Error",
-      values: [0.005, -1],
-      numeric: true,
-      min: 0,
-      max: 1,
-    },
+    maxErrorOption("maxError", [0.005, -1]),
   ]),
   encodingSpec("Angle Encoding", "array"),
   encodingSpec("Amplitude Encoding", "array:normalized", [
-    boundOption([0.5, -0.5]),
+    maxErrorOption("maxProbabilityError", [0.05, -0.5]),
   ]),
-  encodingSpec("Custom Encoding", "any", [boundOption([0.8, 1.5])]),
-  // matrix encoding and Schmidt decomposition do not use a bound
+  encodingSpec("Custom Encoding", "any"),
   encodingSpec("Matrix Encoding", "array:unitary"),
-  encodingSpec("Schmidt Decomposition", "array:stateVector"),
+  encodingSpec("Schmidt Decomposition", "array:stateVector", [
+    maxErrorOption("maxProbabilityError", [0.05, -0.5]),
+  ]),
   {
     id: "prepareState",
     label: "Prepare State",

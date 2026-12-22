@@ -2582,7 +2582,6 @@ export const initialization = {
         compactOptions: [true],
         identifiers: ["q148064"],
         encodingType: "Basis Encoding",
-        bound: 0,
         size: "",
         outputIdentifier: "",
         inputTypes: ["Number"],

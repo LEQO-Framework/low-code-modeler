@@ -19,6 +19,7 @@ import { awareness } from "@/yjs";
 import { expansionFor, isBasisEncoding } from "@/lib/statePreparationGroups";
 import { expandStatePreparation } from "@/lib/circuitLevel";
 import {
+  maxErrorField,
   maxErrorHint,
   maxErrorProblem,
   maxErrorText,
@@ -52,7 +53,6 @@ const selector = (state: {
 export const StatePreparationNode = memo((node: Node) => {
   console.log("StatePreparation Node Beginning to exist");
 
-  const [bound] = useState("");
   const [quantumStateName, setQuantumStateName] = useState("Bell State φ+");
   const [showingChildren] = useState(false);
   const [sizeError, setSizeError] = useState(false);
@@ -62,7 +62,6 @@ export const StatePreparationNode = memo((node: Node) => {
   const [encodingType, setEncodingType] = useState("Basis Encoding");
   const [mounted, setMounted] = useState(false);
   const [startsWithDigitError, setStartsWithDigitError] = useState(false);
-  const [boundError, setBoundError] = useState(false);
 
   const [mixedView, setMixedView] = useState(false);
 
@@ -121,10 +120,10 @@ export const StatePreparationNode = memo((node: Node) => {
   const updateNodeInternals = useUpdateNodeInternals();
   const reactFlow = useReactFlow();
 
-  const usesMaxError = isBasisEncoding(node.data);
-  const maxErrorMessage = usesMaxError ? maxErrorProblem(node.data) : null;
+  const errorField = maxErrorField(node.data);
+  const maxErrorMessage = maxErrorProblem(node.data);
   const inputNumbers = edges
-    .filter((e) => usesMaxError && e.target === node.id)
+    .filter((e) => errorField && e.target === node.id)
     .flatMap((e) => {
       const source = nodes.find((n) => n.id === e.source);
       return source?.type === DataTypeNode ? numbersOf(source.data.value) : [];
@@ -190,12 +189,6 @@ export const StatePreparationNode = memo((node: Node) => {
 
     if (field === "encodingType") {
       setEncodingType(value);
-    }
-
-    if (field === "bound") {
-      const num = parseFloat(value);
-      const isValid = value === "" || (!isNaN(num) && num >= 0 && num <= 1);
-      setBoundError(!isValid);
     }
 
     node.data[field] = value;
@@ -534,7 +527,7 @@ export const StatePreparationNode = memo((node: Node) => {
               </div>
             )}
 
-          {(boundError || maxErrorMessage) && (
+          {maxErrorMessage && (
             <div className="absolute top-2 right-[-40px] group z-20">
               <AlertCircle className="text-red-600 w-5 h-5" />
               <div
@@ -549,7 +542,7 @@ export const StatePreparationNode = memo((node: Node) => {
                     : "110px",
                 }}
               >
-                {maxErrorMessage ?? "Bound must be a number between 0 and 1."}
+                {maxErrorMessage}
               </div>
             </div>
           )}
@@ -650,47 +643,10 @@ export const StatePreparationNode = memo((node: Node) => {
                       Schmidt Decomposition
                     </option>
                   </select>
-
-                  {/* matrix and Schmidt encoding have no bound */}
-                  {!node.data.encodingType.includes("Basis") &&
-                    !node.data.encodingType.includes("Angle") &&
-                    !node.data.encodingType.includes("Custom") &&
-                    !node.data.encodingType.includes("Matrix") &&
-                    !node.data.encodingType.includes("Schmidt") && (
-                      <>
-                        <label className="text-sm text-black block mt-2">
-                          Error Bound:
-                        </label>
-                        <input
-                          className="w-full p-1 mt-1 text-sm text-center text-black border-2 border-blue-300 rounded-full"
-                          type="text"
-                          id="bound"
-                          value={node.data.bound || bound}
-                          onChange={(e) => handleStateChange(e, "bound")}
-                          placeholder="Enter bound"
-                        />
-                      </>
-                    )}
                 </>
               )}
 
-              {node.data.label === "Amplitude Encoding" && (
-                <>
-                  <label className="text-sm text-black block mt-2">
-                    Error Bound:
-                  </label>
-                  <input
-                    className="w-full p-1 mt-1 text-sm text-center text-black border-2 border-blue-300 rounded-full"
-                    type="text"
-                    id="bound"
-                    value={node.data.bound || bound}
-                    onChange={(e) => handleStateChange(e, "bound")}
-                    placeholder="Enter bound"
-                  />
-                </>
-              )}
-
-              {usesMaxError && (
+              {errorField && (
                 <>
                   <label className="text-sm text-black block mt-2">
                     Max Error:
@@ -702,9 +658,11 @@ export const StatePreparationNode = memo((node: Node) => {
                     )}
                     type="text"
                     id="maxError"
-                    value={node.data.maxError ?? maxErrorText(node.data)}
-                    onChange={(e) => handleStateChange(e, "maxError")}
-                    placeholder="e.g. 0.005"
+                    value={node.data[errorField] ?? maxErrorText(node.data)}
+                    onChange={(e) => handleStateChange(e, errorField)}
+                    placeholder={
+                      errorField === "maxError" ? "e.g. 0.005" : "e.g. 0.05"
+                    }
                   />
                   {!maxErrorMessage && (
                     <p className="text-xs text-gray-600 text-center mt-1">

@@ -1,17 +1,39 @@
-// Max error of basis encoding: how far each encoded number may be off.
+import { isBasisEncoding } from "./statePreparationGroups";
+
 interface MaxErrorData {
+  label?: unknown;
+  encodingType?: unknown;
   maxError?: unknown;
+  maxProbabilityError?: unknown;
   decimalPrecision?: unknown;
 }
 
 /**
- * Older models store decimal places instead. Two places mean an error of at most
- * 0.005. An emptied field ("") stays empty.
+ * Where a block stores its max error, null if its encoding has none. It limits the
+ * error of each number for basis encoding, but of each probability for amplitude and
+ * Schmidt encoding, so switching the encoding type must not reuse the value.
+ */
+export function maxErrorField(
+  data: MaxErrorData,
+): "maxError" | "maxProbabilityError" | null {
+  if (isBasisEncoding(data)) return "maxError";
+  const encoding =
+    data.label === "Encode Value" ? data.encodingType : data.label;
+  return /amplitude|schmidt/i.test(String(encoding ?? ""))
+    ? "maxProbabilityError"
+    : null;
+}
+
+/**
+ * Older basis encoding blocks store decimal places instead. Two places mean an error
+ * of at most 0.005. An emptied field ("") stays empty.
  */
 export function maxErrorText(data: MaxErrorData): string {
-  if (data.maxError !== undefined && data.maxError !== null) {
-    return String(data.maxError).trim();
-  }
+  const field = maxErrorField(data);
+  if (!field) return "";
+  const value = data[field];
+  if (value !== undefined && value !== null) return String(value).trim();
+  if (field !== "maxError") return "";
   const places = parseInt(String(data.decimalPrecision ?? ""), 10);
   return places >= 0 ? String(Number(`5e-${places + 1}`)) : "";
 }
@@ -20,12 +42,17 @@ export function maxErrorProblem(data: MaxErrorData): string | null {
   const text = maxErrorText(data);
   if (!text) return null;
   const value = Number(text);
+  if (maxErrorField(data) === "maxProbabilityError") {
+    return value >= 0 && value <= 1
+      ? null
+      : "Max error must be a number between 0 and 1.";
+  }
   return value > 0 && value <= 1
     ? null
     : "Max error must be a number above 0 and at most 1.";
 }
 
-/** The max error for the backend, null keeps the decimal places of the input. */
+/** The max error for the backend, null if it is empty or the encoding has none. */
 export function maxErrorForBackend(data: MaxErrorData): number | null {
   const problem = maxErrorProblem(data);
   if (problem) throw new Error(problem);
@@ -51,6 +78,12 @@ const count = (n: number, unit: string) =>
 
 /** Explains the precision, with the same number of binary places as the backend. */
 export function maxErrorHint(data: MaxErrorData, inputs: number[]): string {
+  if (maxErrorField(data) === "maxProbabilityError") {
+    const limit = Number(maxErrorText(data));
+    return limit > 0
+      ? `Measured probabilities are off by at most ${limit}`
+      : "Exact";
+  }
   if (inputs.length > 0 && inputs.every(Number.isInteger)) {
     return "Whole numbers are encoded exactly";
   }

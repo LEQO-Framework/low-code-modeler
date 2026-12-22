@@ -811,7 +811,6 @@ export function QasmDiracPanel(props: Props) {
                 if (d.encodingType) parts.push(`Encoding: ${d.encodingType}`);
                 if (maxErrorText(d))
                   parts.push(`Max Error: ${maxErrorText(d)}`);
-                if (d.bound !== undefined) parts.push(`Bound: ${d.bound}`);
                 if (d.value !== undefined) parts.push(`Value: ${d.value}`);
                 if (d.inputs?.length)
                   parts.push(
