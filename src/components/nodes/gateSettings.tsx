@@ -1,3 +1,5 @@
+import { ComponentProps } from "react";
+import { ChevronDown } from "lucide-react";
 import { Node } from "reactflow";
 import { shallow } from "zustand/shallow";
 import { cuMatrixFormatError } from "@/backend";
@@ -23,34 +25,59 @@ const selector = (state: {
   updateNodeValues: state.updateNodeValues,
 });
 
-const inputClass = (isInvalid: boolean) =>
+const fieldClass = (isInvalid = false) =>
   cn(
-    "w-full min-w-0 px-1 text-xs text-black bg-white border-2 outline-none",
-    isInvalid ? "border-red-500" : "border-transparent focus:border-blue-300",
+    "text-xs text-black bg-white border-2 rounded-full outline-none",
+    isInvalid ? "border-red-500" : "border-blue-300 focus:border-blue-500",
   );
+
+const FieldSelect = ({ className, ...props }: ComponentProps<"select">) => (
+  <span className="relative flex-shrink-0">
+    <select
+      className={cn(
+        "block h-6 pl-1.5 pr-3.5 appearance-none bg-none",
+        fieldClass(),
+        className,
+      )}
+      {...props}
+    />
+    <ChevronDown className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-black pointer-events-none" />
+  </span>
+);
 
 interface GateSettingsProps {
   node: Node;
   borderColor: string;
+  gateHeight: number;
+  glow?: string;
 }
 
+export const hasGateSettings = (label: string) =>
+  label === "CU" ||
+  !!u_gate_parameters[label] ||
+  parameterized_one_qubit.includes(label) ||
+  parameterized_two_qubit.includes(label);
+
 /**
- * Input fields of a gate, attached below its box. They are positioned absolutely,
- * so the size of the gate and the position of its ports do not change.
+ * Input fields of a gate, which extend its box downwards. They are positioned
+ * absolutely, so the size of the gate and the position of its ports do not change.
  */
-export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
+export const GateSettings = ({
+  node,
+  borderColor,
+  gateHeight,
+  glow,
+}: GateSettingsProps) => {
   const { id } = node;
   const { updateNodeValue, updateNodeValues } = useStore(selector, shallow);
   const data = useStore(
     (state) => state.nodes.find((n) => n.id === id)?.data ?? node.data,
   );
 
+  if (!hasGateSettings(data.label)) return null;
   const uAngles = u_gate_parameters[data.label];
-  const hasAngle =
-    parameterized_one_qubit.includes(data.label) ||
-    parameterized_two_qubit.includes(data.label);
   const isCu = data.label === "CU";
-  if (!uAngles && !hasAngle && !isCu) return null;
+  const overlap = uAngles ? 8 : 1;
 
   // the angles of U gates are always in radians
   const unit = uAngles ? "radian" : angleUnit(data);
@@ -70,28 +97,35 @@ export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
   }
 
   return (
-    <div className="nodrag nopan absolute top-full -left-px w-[110px] z-10 text-left cursor-default">
+    <div
+      className="nodrag nopan absolute top-full -left-px w-[110px] text-left cursor-default"
+      style={{ marginTop: -overlap }}
+    >
       <div
-        className="border border-t-0 border-solid bg-white shadow-md"
+        className="gate-ring absolute inset-x-0 bottom-0 pointer-events-none"
+        style={{ top: overlap + 1 - gateHeight, boxShadow: glow }}
+      />
+      <div
+        className="relative px-1 pt-0.5 pb-1 border border-t-0 border-solid bg-blue-100 shadow-md"
         style={{ borderColor }}
       >
         {isCu ? (
           <>
-            <label className="flex items-center justify-between pl-1 text-xs text-black">
+            <label className="flex items-center justify-between text-[11px] text-black whitespace-nowrap">
               Control value
-              <select
+              <FieldSelect
                 value={String(data.controlValue ?? "0")}
                 onChange={(e) =>
                   updateNodeValue(id, "controlValue", e.target.value)
                 }
-                className="h-6 text-xs text-black bg-white outline-none"
+                className="w-[34px]"
               >
                 <option value="0">0</option>
                 <option value="1">1</option>
-              </select>
+              </FieldSelect>
             </label>
-            <label className="block border-t border-gray-300 text-xs text-black">
-              <span className="pl-1">Matrix</span>
+            <label className="block text-[11px] text-black">
+              Matrix
               <textarea
                 rows={2}
                 value={data.matrix ?? ""}
@@ -99,8 +133,9 @@ export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
                 placeholder="[[0, 1], [1, 0]]"
                 title={data.matrix ?? ""}
                 className={cn(
-                  "block resize-none nowheel",
-                  inputClass(error !== null),
+                  "block w-full px-1.5 resize-none nowheel",
+                  fieldClass(error !== null),
+                  "rounded-xl",
                 )}
               />
             </label>
@@ -109,7 +144,7 @@ export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
           uAngles.map((angle, index) => (
             <label
               key={angle}
-              className="flex items-center h-5 px-1 text-xs text-black"
+              className="flex items-center h-[22px] px-0.5 text-xs text-black"
             >
               {angle}
               <input
@@ -130,15 +165,15 @@ export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
                 }}
                 placeholder="e.g. pi/2"
                 className={cn(
-                  "h-5 mx-1 text-center",
-                  inputClass(evaluateAngle(uValues[index]) === null),
+                  "h-5 w-full min-w-0 mx-1 px-1 text-center",
+                  fieldClass(evaluateAngle(uValues[index]) === null),
                 )}
               />
               rad
             </label>
           ))
         ) : (
-          <div className="flex">
+          <div className="flex gap-1">
             <input
               type="text"
               aria-label="Angle"
@@ -146,9 +181,12 @@ export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
               value={data.parameter ?? ""}
               onChange={(e) => updateNodeValue(id, "parameter", e.target.value)}
               placeholder={unit === "degree" ? "e.g. 90" : "e.g. pi/2"}
-              className={cn("h-6 text-center", inputClass(error !== null))}
+              className={cn(
+                "h-6 w-full min-w-0 px-0.5 text-center",
+                fieldClass(error !== null),
+              )}
             />
-            <select
+            <FieldSelect
               aria-label="Angle unit"
               value={unit}
               onChange={(e) => {
@@ -158,17 +196,17 @@ export const GateSettings = ({ node, borderColor }: GateSettingsProps) => {
                   parameterType: newUnit,
                 });
               }}
-              className="h-6 flex-shrink-0 text-xs text-black bg-white border-l border-gray-300 outline-none"
+              className="w-[48px]"
             >
               <option value="degree">deg</option>
               <option value="radian">rad</option>
-            </select>
+            </FieldSelect>
           </div>
         )}
       </div>
 
       {error && (
-        <div className="absolute top-full left-0 mt-1 bg-white text-xs text-red-600 border border-red-400 px-2 py-1 rounded shadow w-max max-w-[300px]">
+        <div className="absolute top-full left-0 mt-2.5 bg-white text-xs text-red-600 border border-red-400 px-2 py-1 rounded shadow w-max max-w-[300px]">
           {error[0].toUpperCase() + error.slice(1)}.
         </div>
       )}

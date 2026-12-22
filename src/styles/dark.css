@@ -247,6 +247,7 @@ html.dark .react-flow__selection {
 }
 
 html.dark .react-flow__node.selected,
+html.dark .react-flow__node.selected .gate-ring,
 html.dark .react-flow__node.selected.selectable:focus,
 html.dark .react-flow__node.selected.selectable:focus-visible {
   outline-color: #60a5fa;
