@@ -12,12 +12,18 @@ import {
 import { shallow } from "zustand/shallow";
 import OutputPort from "../utils/outputPort";
 import { isPositiveIntegerSize } from "../utils/outputPort";
-import { classicalConstructColor } from "@/constants";
+import { classicalConstructColor, DataTypeNode } from "@/constants";
 import { AlertCircle } from "lucide-react";
 import { findDuplicateOutputIdentifiers } from "../utils/utils";
 import { awareness } from "@/yjs";
 import { expansionFor, isBasisEncoding } from "@/lib/statePreparationGroups";
 import { expandStatePreparation } from "@/lib/circuitLevel";
+import {
+  maxErrorHint,
+  maxErrorProblem,
+  maxErrorText,
+  numbersOf,
+} from "@/lib/encodingError";
 
 const selector = (state: {
   selectedNode: Node | null;
@@ -114,6 +120,15 @@ export const StatePreparationNode = memo((node: Node) => {
 
   const updateNodeInternals = useUpdateNodeInternals();
   const reactFlow = useReactFlow();
+
+  const usesMaxError = isBasisEncoding(node.data);
+  const maxErrorMessage = usesMaxError ? maxErrorProblem(node.data) : null;
+  const inputNumbers = edges
+    .filter((e) => usesMaxError && e.target === node.id)
+    .flatMap((e) => {
+      const source = nodes.find((n) => n.id === e.source);
+      return source?.type === DataTypeNode ? numbersOf(source.data.value) : [];
+    });
 
   // A prepared state (Bell, GHZ, uniform superposition, or one collapsed from a
   // recognized group) or a basis encoding can be shown as its circuit: a group with only
@@ -519,7 +534,7 @@ export const StatePreparationNode = memo((node: Node) => {
               </div>
             )}
 
-          {boundError && (
+          {(boundError || maxErrorMessage) && (
             <div className="absolute top-2 right-[-40px] group z-20">
               <AlertCircle className="text-red-600 w-5 h-5" />
               <div
@@ -534,7 +549,7 @@ export const StatePreparationNode = memo((node: Node) => {
                     : "110px",
                 }}
               >
-                Bound must be a number between 0 and 1.
+                {maxErrorMessage ?? "Bound must be a number between 0 and 1."}
               </div>
             </div>
           )}
@@ -656,24 +671,6 @@ export const StatePreparationNode = memo((node: Node) => {
                         />
                       </>
                     )}
-
-                  {node.data.encodingType === "Basis Encoding" && (
-                    <>
-                      <label className="text-sm text-black block mt-2">
-                        Decimal Precision:
-                      </label>
-                      <input
-                        className="w-full p-1 mt-1 text-sm text-center text-black border-2 border-blue-300 rounded-full"
-                        type="number"
-                        min="0"
-                        value={node.data.decimalPrecision ?? ""}
-                        onChange={(e) =>
-                          handleStateChange(e, "decimalPrecision")
-                        }
-                        placeholder="e.g. 1"
-                      />
-                    </>
-                  )}
                 </>
               )}
 
@@ -693,19 +690,27 @@ export const StatePreparationNode = memo((node: Node) => {
                 </>
               )}
 
-              {node.data.label === "Basis Encoding" && (
+              {usesMaxError && (
                 <>
                   <label className="text-sm text-black block mt-2">
-                    Decimal Precision:
+                    Max Error:
                   </label>
                   <input
-                    className="w-full p-1 mt-1 text-sm text-center text-black border-2 border-blue-300 rounded-full"
-                    type="number"
-                    min="0"
-                    value={node.data.decimalPrecision ?? ""}
-                    onChange={(e) => handleStateChange(e, "decimalPrecision")}
-                    placeholder="e.g. 1"
+                    className={cn(
+                      "w-full p-1 mt-1 text-sm text-center text-black border-2 rounded-full",
+                      maxErrorMessage ? "border-red-500" : "border-blue-300",
+                    )}
+                    type="text"
+                    id="maxError"
+                    value={node.data.maxError ?? maxErrorText(node.data)}
+                    onChange={(e) => handleStateChange(e, "maxError")}
+                    placeholder="e.g. 0.005"
                   />
+                  {!maxErrorMessage && (
+                    <p className="text-xs text-gray-600 text-center mt-1">
+                      {maxErrorHint(node.data, inputNumbers)}
+                    </p>
+                  )}
                 </>
               )}
 

@@ -872,7 +872,14 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
     ],
   }),
   encodingSpec("Basis Encoding", "any", [
-    intOption("decimalPrecision", "Decimal Precision", [2, -1], 0, 15, false),
+    {
+      key: "maxError",
+      label: "Max Error",
+      values: [0.005, -1],
+      numeric: true,
+      min: 0,
+      max: 1,
+    },
   ]),
   encodingSpec("Angle Encoding", "array"),
   encodingSpec("Amplitude Encoding", "array:normalized", [

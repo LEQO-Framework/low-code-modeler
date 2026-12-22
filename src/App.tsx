@@ -40,6 +40,8 @@ import { appendHistory, useStore } from "./config/store";
 import { expandsWithoutQasm, openBlock } from "./lib/circuitLevel";
 import { analyzeComponents } from "./lib/componentAnalyzer";
 import { balancedMaskError } from "./lib/deutschJozsa";
+import { maxErrorProblem } from "./lib/encodingError";
+import { isBasisEncoding } from "./lib/statePreparationGroups";
 import { buildTemplateInsertion } from "./lib/templateInsert";
 import { useShallow } from "zustand/react/shallow";
 import { findNodeDefinition, handleDragOver } from "./lib/utils";
@@ -2120,6 +2122,16 @@ If none apply, return { "algorithms": [] }.
               nodeId: node.id,
               nodeType: node.type,
               description: `Node "${node.id}" has no classical data input connected.`,
+            });
+          }
+          const maxErrorMessage = isBasisEncoding(node.data)
+            ? maxErrorProblem(node.data)
+            : null;
+          if (maxErrorMessage) {
+            errors.push({
+              nodeId: node.id,
+              nodeType: node.type,
+              description: `Node "${node.id}": ${maxErrorMessage}`,
             });
           }
           if (

@@ -7,6 +7,7 @@ import {
   normalizeApiConnector,
   toBackendApiConnector,
 } from "./lib/apiConnector";
+import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
@@ -250,11 +251,8 @@ export const startCompile = async (
               type: "encode",
               encoding,
               bounds: encodingBounds(encoding, node.data.bound),
-              decimalPrecision:
-                node.data.decimalPrecision !== undefined &&
-                node.data.decimalPrecision !== ""
-                  ? parseInt(node.data.decimalPrecision, 10)
-                  : null,
+              maxError:
+                encoding === "basis" ? maxErrorForBackend(node.data) : null,
             };
           }
 
@@ -264,11 +262,7 @@ export const startCompile = async (
               type: "encode",
               encoding: "basis",
               bounds: 0,
-              decimalPrecision:
-                node.data.decimalPrecision !== undefined &&
-                node.data.decimalPrecision !== ""
-                  ? parseInt(node.data.decimalPrecision, 10)
-                  : null,
+              maxError: maxErrorForBackend(node.data),
             };
           case "Angle Encoding":
             return {

@@ -395,9 +395,9 @@ interface PropertyExplanationGroup {
 const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
   ["Basis Encoding"]: {
     optional: {
-      decimalPrecision: {
+      maxError: {
         description:
-          "Determines how many digits after the decimal point are considered when converting a numeric value into its binary representation. A higher precision allows more fractional digits to be represented.",
+          "Determines how far a numeric value may be off when converting it into its binary representation. The value must be above 0 and at most 1. A smaller value allows more fractional digits to be represented. If empty, the digits after the decimal point are kept.",
         minExperienceLevel: "explorer",
       },
 
@@ -1478,7 +1478,7 @@ export const TextPanel = () => {
     "explanation",
     "implementationLanguage",
     "implementationFileName",
-    "decimalPrecision",
+    "maxError",
     "bound",
     "registerName",
     "value",
