@@ -326,7 +326,7 @@ export const startCompile = async (
         return {
           id: node.id,
           type: "measure",
-          basis: node.data.basis || "Z",
+          basis: String(node.data.basis ?? "").trim() || "Z",
           indices:
             (node.data.indices || null)
               ?.split(",")
@@ -1029,6 +1029,26 @@ export function cuMatrixFormatError(text: unknown): string | null {
   if (!isSquare) return `the matrix must be square, ${example}`;
   if (!matrix.flat().every((x) => typeof x === "number")) {
     return "the matrix may only contain real numbers, complex entries are not supported yet";
+  }
+  return null;
+}
+
+/** Checks the measurement basis: one letter for all qubits or one per index. */
+export function measurementBasisError(
+  basis: unknown,
+  indices: unknown,
+): string | null {
+  const letters = String(basis ?? "").trim();
+  if (!letters) return null;
+  if (!/^[IXYZ]+$/i.test(letters))
+    return "the basis may only contain X, Y and Z";
+  const indexText = String(indices ?? "").trim();
+  if (
+    letters.length > 1 &&
+    indexText &&
+    indexText.split(",").length !== letters.length
+  ) {
+    return "enter one basis for all qubits or one per index";
   }
   return null;
 }

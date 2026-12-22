@@ -61,6 +61,7 @@ import { Placement } from "react-joyride";
 import {
   BackendJobFailedError,
   cuMatrixFormatError,
+  measurementBasisError,
   failedJobError,
   isPythonImplementation,
   isZeroIterations,
@@ -2248,6 +2249,17 @@ If none apply, return { "algorithms": [] }.
             nodeId: node.id,
             nodeType: node.type,
             description: `Indices of measurement node "${node.id}" can only contain numbers separated by commas.`,
+          });
+        }
+        const basisError = measurementBasisError(
+          node.data?.basis,
+          node.data?.indices,
+        );
+        if (basisError) {
+          errors.push({
+            nodeId: node.id,
+            nodeType: node.type,
+            description: `Measurement node "${node.id}": ${basisError}.`,
           });
         }
       }
