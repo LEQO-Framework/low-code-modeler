@@ -13,6 +13,7 @@ import {
   getPayloadEntries,
   normalizeApiConnector,
 } from "./apiConnector";
+import { evaluateAngle } from "./gateAngles";
 import { propertyErrors } from "./propertyConstraints";
 import {
   CONTENT_TYPE_EXTENSIONS,
@@ -61,6 +62,8 @@ const INPUT_CHECKED_ENCODINGS = [
   "Basis Encoding",
   "Angle Encoding",
   "Amplitude Encoding",
+  "Matrix Encoding",
+  "Schmidt Decomposition",
 ];
 
 function inputsCheckedElsewhere(node: any): boolean {
@@ -127,12 +130,16 @@ function checkOptions(spec: TestableNodeSpec, node: any): string[] {
         errors.push(`"${opt.label}" is ${n}, above the maximum of ${opt.max}.`);
       }
     }
-    if (
-      opt.numericExpression &&
-      !Number.isFinite(Number(String(value).trim())) &&
-      !/^[\d\s.+\-*/()πpi]+$/.test(String(value).trim())
-    ) {
-      errors.push(`"${opt.label}" must be a numeric value, but is "${value}".`);
+    if (opt.numericExpression) {
+      const angles = String(value).split(",");
+      if (
+        angles.length !== (opt.expressionCount ?? 1) ||
+        angles.some((angle) => evaluateAngle(angle) === null)
+      ) {
+        errors.push(
+          `"${opt.label}" must be ${opt.patternDescription ?? "a numeric value"}, but is "${value}".`,
+        );
+      }
     }
     if (opt.pattern && !opt.pattern.test(String(value).trim())) {
       errors.push(

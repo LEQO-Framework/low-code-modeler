@@ -344,6 +344,8 @@ export interface TestableOption {
   max?: number;
   /** Numeric value or expression with π (gate parameters). */
   numericExpression?: boolean;
+  /** Number of comma-separated numeric expressions, 1 if not set. */
+  expressionCount?: number;
   /** Format a string value must match. */
   pattern?: RegExp;
   patternDescription?: string;
@@ -547,9 +549,8 @@ function uGateSpec(label: string, parameterCount: number): TestableNodeSpec {
           Array.from({ length: parameterCount }, () => "pi/2").join(","),
         ],
         required: true,
-        pattern: new RegExp(
-          `^[\\d\\s.+\\-*/()πpi]+(,[\\d\\s.+\\-*/()πpi]+){${parameterCount - 1}}$`,
-        ),
+        numericExpression: true,
+        expressionCount: parameterCount,
         patternDescription: `${parameterCount} comma-separated angle(s)`,
       },
     ],
@@ -827,9 +828,6 @@ const maxErrorOption = (
   key,
   label: "Max Error",
   values,
-  numeric: true,
-  min: 0,
-  max: 1,
 });
 
 // --- Data types ---
