@@ -40,7 +40,7 @@ export const SendRequestModal = ({
       open={open}
       onClose={onClose}
       footer={
-        <div className="flex justify-end space-x-2">
+        <div data-tour="mt-send" className="flex justify-end space-x-2">
           <button className="btn btn-primary" onClick={sendToBackend}>
             Send
           </button>
@@ -51,7 +51,7 @@ export const SendRequestModal = ({
       }
     >
       <div className="space-y-4">
-        <div>
+        <div data-tour="mt-compilation-target">
           <label className="block mb-1 font-semibold">Compilation Target</label>
           <select
             className="select select-bordered w-full"

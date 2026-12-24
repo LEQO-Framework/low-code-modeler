@@ -3,6 +3,7 @@ import { Node } from "reactflow";
 import { shallow } from "zustand/shallow";
 import { useStore } from "@/config/store";
 import { AddNodePanel } from "./panels";
+import type { PaletteView } from "./tours/exampleData";
 
 type PanelProps = {
   onAddNode?: (
@@ -14,19 +15,24 @@ type PanelProps = {
     data: Record<string, string>,
     point?: { x: number; y: number },
   ) => boolean;
+  tourView?: PaletteView | null;
 };
 
 const selector = (state: { selectedNode: Node | null }) => ({
   selectedNode: state.selectedNode,
 });
 
-export const Palette = ({ onAddNode, onPlaceNode }: PanelProps) => {
+export const Palette = ({ onAddNode, onPlaceNode, tourView }: PanelProps) => {
   const { selectedNode } = useStore(selector, shallow);
   const CurrentPanel = getPanel(selectedNode?.type || "");
 
   return (
     <div className="bg-gray-100 border-gray-200 ">
-      <CurrentPanel onAddNode={onAddNode} onPlaceNode={onPlaceNode} />
+      <CurrentPanel
+        onAddNode={onAddNode}
+        onPlaceNode={onPlaceNode}
+        tourView={tourView}
+      />
     </div>
   );
 };

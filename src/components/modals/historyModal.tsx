@@ -210,6 +210,7 @@ export const HistoryModal = ({
         open={open}
         onClose={onClose}
         className="w-full max-w-[95vw]"
+        tourId="history"
         footer={
           <div className="flex justify-end">
             <button className="btn btn-secondary" onClick={onClose}>
@@ -221,20 +222,27 @@ export const HistoryModal = ({
         <>
           <div className="relative">
             <button
+              data-tour="history-refresh"
+              title="Refresh"
+              aria-label="Refresh"
               className="btn btn-primary btn-sm absolute top-0 right-0"
               onClick={onRefresh}
             >
               <RefreshCw size={16} />
             </button>
           </div>
-          <div className="flex gap-2 mb-3 border-b pb-2">
+          <div 
+            data-tour="history-tabs"
+            className="flex gap-2 mb-3 border-b pb-2">
             <button
+              data-tour="history-generation"
               className={`px-3 py-1 ${activeTab === "generation" ? "font-bold underline" : ""}`}
               onClick={() => setActiveTab("generation")}
             >
               Generation
             </button>
             <button
+              data-tour="history-execution"
               className={`px-3 py-1 ${activeTab === "execution" ? "font-bold underline" : ""}`}
               onClick={() => setActiveTab("execution")}
             >
@@ -244,7 +252,9 @@ export const HistoryModal = ({
 
           <div className="max-h-[70vh] overflow-y-auto overflow-x-auto">
             {activeTab === "execution" && (
-              <table className="min-w-full table-auto border border-gray-300">
+              <table 
+                data-tour="history-execution-table"
+                className="min-w-full table-auto border border-gray-300">
                 <thead className="bg-gray-100">
                   <tr>
                     <th className="px-4 py-2 border">Name</th>
@@ -352,7 +362,9 @@ export const HistoryModal = ({
               </table>
             )}
             {activeTab === "generation" && (
-              <table className="min-w-full table-auto border border-gray-300">
+              <table 
+                data-tour="history-generation-table"
+                className="min-w-full table-auto border border-gray-300">
                 <thead className="bg-gray-100">
                   <tr>
                     <th className="px-4 py-2 border">ID</th>

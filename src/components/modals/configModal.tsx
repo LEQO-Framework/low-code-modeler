@@ -327,11 +327,16 @@ export const ConfigModal = ({
   return (
     <Modal
       title="Configuration"
+      tourId="configuration"
       open={open}
       onClose={onClose}
       footer={
         <div className="flex justify-end space-x-2">
-          <button className="btn btn-primary" onClick={handleSave}>
+          <button
+            className="btn btn-primary"
+            data-tour="config-save"
+            onClick={handleSave}
+          >
             Save
           </button>
           <button className="btn btn-secondary" onClick={onClose}>
@@ -346,6 +351,7 @@ export const ConfigModal = ({
             <button
               key={tab.key}
               role="tab"
+              data-tour={`config-tab-${tab.key}`}
               aria-selected={activeTab === tab.key}
               className={`px-4 py-2 text-sm ${
                 activeTab === tab.key

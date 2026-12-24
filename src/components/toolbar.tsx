@@ -5,7 +5,6 @@ import {
   UploadCloud,
   Settings,
   Send,
-  HelpCircle,
   Clock,
   ChevronDown,
   Puzzle,
@@ -20,6 +19,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useTheme } from "@/hooks/useTheme";
+import { HelpMenu } from "./tours/HelpMenu";
 
 import {
   Button,
@@ -42,7 +42,6 @@ interface ToolbarProps {
   uploadPatternSolution: () => void;
   openPatternSolution: () => void;
   openHistory: () => void;
-  startTour: () => void;
   onSaveAsTemplate: () => void;
   onManageTemplates: () => void;
   onGroupSelected: () => void;
@@ -65,7 +64,6 @@ export default function Toolbar({
   uploadPatternSolution,
   openPatternSolution,
   openHistory,
-  startTour,
   onSaveAsTemplate,
   onManageTemplates,
   generateModel,
@@ -143,6 +141,7 @@ export default function Toolbar({
                 size="sm"
                 onClick={onLoadJson}
                 title="Open New Diagram"
+                data-tour="toolbar-new"
                 className="border border-gray-300 hover:bg-gray-200"
               >
                 <FilePlus className="h-4 w-4 mr-1" />
@@ -154,6 +153,7 @@ export default function Toolbar({
                     variant="ghost"
                     size="sm"
                     title="Open Diagram"
+                    data-tour="toolbar-open"
                     className="border border-gray-300 hover:bg-gray-200"
                   >
                     <FolderOpen className="h-4 w-4 mr-1" />
@@ -185,6 +185,7 @@ export default function Toolbar({
                     variant="ghost"
                     size="sm"
                     title="Save Diagram"
+                    data-tour="toolbar-save"
                     className="border border-gray-300 hover:bg-gray-200"
                   >
                     <Save className="h-4 w-4 mr-1" />
@@ -216,6 +217,7 @@ export default function Toolbar({
                     variant="ghost"
                     size="sm"
                     title="Upload to GitHub"
+                    data-tour="toolbar-upload"
                     className="border border-gray-300 hover:bg-gray-200"
                   >
                     <UploadCloud className="h-4 w-4 mr-1" />
@@ -346,6 +348,7 @@ export default function Toolbar({
                 size="sm"
                 onClick={sendToBackend}
                 title="Transformation of the model into a quantum circuit or workflow"
+                data-tour="toolbar-transform"
                 className="border border-gray-300 hover:bg-gray-200"
               >
                 <Send className="h-4 w-4 mr-1" />
@@ -357,6 +360,7 @@ export default function Toolbar({
                 size="sm"
                 onClick={openHistory}
                 title="Execute the transformed models"
+                data-tour="toolbar-history"
                 className="border border-gray-300 hover:bg-gray-200"
               >
                 <Clock className="h-4 w-4 mr-1" />
@@ -376,15 +380,7 @@ export default function Toolbar({
               Help
             </span>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={startTour}
-              title="Help"
-              className="border border-gray-300 hover:bg-gray-200"
-            >
-              <HelpCircle className="h-4 w-4 mr-1" />
-            </Button>
+            <HelpMenu />
           </div>
         </div>
       </div>

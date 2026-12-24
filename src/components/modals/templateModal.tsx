@@ -2,12 +2,15 @@ import React, { useState, useEffect } from "react";
 import Modal from "./Modal";
 import { Download, Upload, Trash2, ImageIcon } from "lucide-react";
 import { templateIconSrc } from "@/lib/templatePreview";
+import { EXAMPLE_TEMPLATE } from "../tours/exampleData";
 
 interface ManageTemplateModalProps {
   open: boolean;
   onClose: () => void;
   templates: any[];
   onSave: (updatedTemplates: any[]) => void;
+  /** Shows an example while the library is empty (tutorial). It is only displayed, never saved. */
+  showExample?: boolean;
 }
 
 export const ManageTemplateModal = ({
@@ -15,6 +18,7 @@ export const ManageTemplateModal = ({
   onClose,
   templates,
   onSave,
+  showExample = false,
 }: ManageTemplateModalProps) => {
   const [localTemplates, setLocalTemplates] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -32,11 +36,14 @@ export const ManageTemplateModal = ({
     }
   }, [toast]);
 
-  const filteredTemplates = localTemplates.filter(
-    (t) =>
-      t.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.description?.toLowerCase().includes(searchQuery.toLowerCase()),
-  );
+  const isExampleShown = showExample && localTemplates.length === 0;
+  const filteredTemplates = isExampleShown
+    ? [EXAMPLE_TEMPLATE]
+    : localTemplates.filter(
+        (t) =>
+          t.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          t.description?.toLowerCase().includes(searchQuery.toLowerCase()),
+      );
 
   // Copy the templates when the dialog opens, so that Cancel discards all changes made in the dialog.
   useEffect(() => {
@@ -226,6 +233,7 @@ export const ManageTemplateModal = ({
   return (
     <Modal
       title="User Templates"
+      tourId="templates"
       open={open}
       onClose={close}
       className="w-[92vw] max-w-5xl"
@@ -245,6 +253,7 @@ export const ManageTemplateModal = ({
                   : "bg-gray-300 text-gray-500 cursor-not-allowed"
               }`}
               disabled={!hasUnsavedChanges}
+              data-tour="templates-save"
               onClick={() => {
                 onSave(localTemplates);
                 close();
@@ -297,12 +306,16 @@ export const ManageTemplateModal = ({
                 <input
                   type="text"
                   placeholder="Search templates..."
+                  data-tour="templates-search"
                   className="border rounded-md px-3 py-2 text-sm bg-white min-w-[220px] focus:outline-none focus:ring-2 focus:ring-blue-500"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
 
-                <label className="flex items-center gap-2 bg-blue-600 text-white px-3 py-2 rounded-md hover:bg-blue-700 text-sm font-medium cursor-pointer">
+                <label 
+                  data-tour="templates-import"
+                  className="flex items-center gap-2 bg-blue-600 text-white px-3 py-2 rounded-md hover:bg-blue-700 text-sm font-medium cursor-pointer"
+                >
                   <input
                     type="file"
                     multiple
@@ -316,7 +329,7 @@ export const ManageTemplateModal = ({
               </div>
             </div>
 
-            {localTemplates.length === 0 ? (
+            {localTemplates.length === 0 && !isExampleShown ? (
               <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-10 text-center">
                 <div className="text-sm font-medium text-gray-700">
                   No saved templates
@@ -333,9 +346,10 @@ export const ManageTemplateModal = ({
               </div>
             ) : (
               <div className="space-y-2">
-                {filteredTemplates.map((template) => (
+                {filteredTemplates.map((template, i) => (
                   <div
                     key={template.id}
+                    data-tour={i === 0 ? "templates-row" : undefined}
                     className="flex items-start gap-4 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm transition hover:border-gray-300"
                   >
                     {/* Preview of the model; click to replace it with an own image */}

@@ -104,11 +104,16 @@ export const QunicornModal = ({
       title={`Qunicorn Deployment (${step}/3)`}
       open={open}
       onClose={onClose}
+      tourId="execution"
       footer={
         <div className="flex justify-end space-x-2">
           {step === 1 && (
             <>
-              <button className="btn btn-primary" onClick={onStep1Deploy}>
+              <button
+                className="btn btn-primary"
+                data-tour="exec-deploy"
+                onClick={onStep1Deploy}
+              >
                 Deploy
               </button>
               <button className="btn btn-secondary" onClick={onClose}>
@@ -128,6 +133,7 @@ export const QunicornModal = ({
                       ? "btn-primary"
                       : "btn-secondary"
                 }`}
+                data-tour="exec-create"
                 onClick={!warningExecution ? handleCreateJob : undefined}
                 disabled={warningExecution}
               >
@@ -143,6 +149,7 @@ export const QunicornModal = ({
             <>
               {!executed && (
                 <button
+                  data-tour="exec-execute"
                   className={`btn ${warningExecution ? "btn-disabled opacity-60" : "btn-primary"}`}
                   onClick={!warningExecution ? onStep3Execute : undefined}
                   disabled={warningExecution}
@@ -157,6 +164,7 @@ export const QunicornModal = ({
               )}
               {executed && (
                 <button
+                  data-tour="exec-execute"
                   className={`btn ${warningExecution ? "btn-disabled opacity-60" : "btn-primary"}`}
                   onClick={
                     !warningExecution
@@ -201,44 +209,46 @@ export const QunicornModal = ({
               shots, and access token.
             </p>
 
-            <div>
-              <label className="block font-medium mb-1">Quantum Device</label>
-              <div className="flex items-center space-x-2">
-                <input
-                  type="text"
-                  className="w-full border rounded px-3 py-2"
-                  value={selectedDevice}
-                  onChange={(e) => setSelectedDevice(e.target.value)}
-                  placeholder="aer_simulator"
-                />
+            <div data-tour="exec-device" className="space-y-4">
+              <div>
+                <label className="block font-medium mb-1">Quantum Device</label>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="text"
+                    className="w-full border rounded px-3 py-2"
+                    value={selectedDevice}
+                    onChange={(e) => setSelectedDevice(e.target.value)}
+                    placeholder="aer_simulator"
+                  />
+                  {warningExecution && (
+                    <AlertTriangle className="text-yellow-500" />
+                  )}
+                </div>
                 {warningExecution && (
-                  <AlertTriangle className="text-yellow-500" />
+                  <p className="text-yellow-600 text-sm mt-1">
+                    ⚠️ Execution on <code>aer_simulator</code> is only possible
+                    till 29 qubits. Please specify another device.
+                  </p>
                 )}
               </div>
-              {warningExecution && (
-                <p className="text-yellow-600 text-sm mt-1">
-                  ⚠️ Execution on <code>aer_simulator</code> is only possible
-                  till 29 qubits. Please specify another device.
-                </p>
-              )}
+
+              <div>
+                <label className="block font-medium mb-1">Provider</label>
+                <select
+                  className="w-full border rounded px-3 py-2"
+                  value={provider}
+                  onChange={(e) => setProvider(e.target.value)}
+                >
+                  <option value="">Select a provider</option>
+                  <option value="IBM">IBM</option>
+                  <option value="AWS">AWS</option>
+                  <option value="RIGETTI">RIGETTI</option>
+                  <option value="QMWARE">QMWARE</option>
+                </select>
+              </div>
             </div>
 
-            <div>
-              <label className="block font-medium mb-1">Provider</label>
-              <select
-                className="w-full border rounded px-3 py-2"
-                value={provider}
-                onChange={(e) => setProvider(e.target.value)}
-              >
-                <option value="">Select a provider</option>
-                <option value="IBM">IBM</option>
-                <option value="AWS">AWS</option>
-                <option value="RIGETTI">RIGETTI</option>
-                <option value="QMWARE">QMWARE</option>
-              </select>
-            </div>
-
-            <div>
+            <div data-tour="exec-shots">
               <label className="block font-medium mb-1">Number of Shots</label>
               <input
                 type="number"
@@ -249,7 +259,7 @@ export const QunicornModal = ({
               />
             </div>
 
-            <div>
+            <div data-tour="exec-token">
               <label className="block font-medium mb-1">Access Token</label>
               <input
                 type="text"
@@ -263,7 +273,7 @@ export const QunicornModal = ({
         )}
 
         {step === 3 && (
-          <div>
+          <div data-tour="exec-result">
             {errorMessage ? (
               <p className="text-red-600 font-semibold">{errorMessage}</p>
             ) : (

@@ -57,7 +57,6 @@ import {
 import { initialDiagram } from "./config/site";
 import Modal, { NewDiagramModal } from "./Modal";
 import "./index.css";
-import { Placement } from "react-joyride";
 import {
   BackendJobFailedError,
   cuMatrixFormatError,
@@ -91,8 +90,22 @@ import {
   DataTypeNode,
   parameterized_one_qubit,
   parameterized_two_qubit,
+  boundaryNodes,
+  dataTypes,
 } from "./constants";
-import Joyride from "react-joyride";
+import { TourRunner } from "./components/tours/TourRunner";
+import { wait, waitFor } from "./components/tours/dom";
+import {
+  EXAMPLE_MISSING_VALUES,
+  exampleExecution,
+  ExecutionPage,
+  PaletteView,
+} from "./components/tours/exampleData";
+import {
+  EXAMPLE_NUMBER_ID,
+  TourEnv,
+  TourStep,
+} from "./components/tours/registry";
 import { ConfigModal } from "./components/modals/configModal";
 import { QunicornModal } from "./components/modals/qunicornModal";
 import { SendRequestModal } from "./components/modals/backendModal";
@@ -157,6 +170,7 @@ import {
 // Namespace import: several example names (grover_algorithm, qaoa, swap_test, ...)
 // collide with templates and label constants imported above.
 import * as exampleModels from "./constants/exampleModels";
+import { FeatureHub } from "./components/tours/FeatureHub";
 
 const BPMN_NS = "http://www.omg.org/spec/BPMN/20100524/MODEL";
 const CAMUNDA_NS = "http://camunda.org/schema/1.0/bpmn";
@@ -549,6 +563,7 @@ function App() {
     setSelectedNode,
     setNodes,
     updateNodeValue,
+    setContainsPlaceholder,
     completeNodeInitialization,
     updateParent,
     updateChildren,
@@ -1492,48 +1507,115 @@ If none apply, return { "algorithms": [] }.
     });
   }, [experienceLevel]);
 
-  const [runTour, setRunTour] = useState(false);
 
-  const joyrideSteps: {
-    target: string;
-    content: string;
-    placement?: Placement;
-  }[] = [
+  /** The user's diagram while a tour shows an example. */
+  const tourSnapshot = useRef<{
+    flow: string;
+    containsPlaceholder: boolean;
+    history: Pick<
+      ReturnType<typeof useStore.getState>,
+      "history" | "historyIndex" | "redoStack"
+    >;
+  } | null>(null);
+
+  const saveUserDiagram = () => {
+    // Going back to the first step must not replace the diagram with the example.
+    if (tourSnapshot.current) return;
+    const { history, historyIndex, redoStack } = useStore.getState();
+    tourSnapshot.current = {
+      flow: JSON.stringify({
+        metadata: {
+          ...metadata,
+          containsPlaceholder,
+          id: `flow-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+        },
+        ...reactFlowInstance.toObject(),
+      }),
+      containsPlaceholder,
+      history: { history, historyIndex, redoStack },
+    };
+  };
+
+  const restoreUserDiagram = () => {
+    const snapshot = tourSnapshot.current;
+    if (!snapshot) return;
+    tourSnapshot.current = null;
+    setSelectedNode(null);
+    overwriteFlow(JSON.parse(snapshot.flow));
+    setContainsPlaceholder(snapshot.containsPlaceholder);
+    useStore.setState(snapshot.history); // undo must not lead back to the example
+  };
+
+  // Category of the palette that a tour opens; null leaves the palette to the user.
+  const [paletteView, setPaletteView] = useState<PaletteView | null>(null);
+
+  const mainSteps: TourStep[] = [
     {
       target: ".toolbar-container",
-      content:
-        "This is the toolbar where you can save, restore, or send your diagrams.",
+      content: "This is the toolbar where you can save, restore, or send your diagrams.",
+      before: () => {
+        // was: step:before index 0
+        setIsPaletteOpen(true);
+        setIsPanelOpen(true);
+        saveUserDiagram();
+      },
     },
     {
-      target: ".backend-button",
+      target: '[data-tour="toolbar-transform"]',
       content:
         "This transforms the model into QASM code or workflows, which can then be executed on quantum devices or on a workflow engine.",
     },
     {
       target: ".palette-container",
       content:
-        "This is the palette, where you can drag and drop blocks. Quantum blocks are depicted in blue and classical blocks are depicted in orange.",
+        "This is the palette. The blocks are sorted into categories; click a category to open it and drag a block onto the canvas. Quantum blocks are depicted in blue and classical blocks are depicted in orange.",
       placement: "right",
+      before: () => setPaletteView({ category: boundaryNodes }),
     },
     {
       target: ".react-flow__pane",
       content: "This is the main diagram canvas.",
       placement: "top-start",
+      before: () => {
+        // was: index 3 -> startTour2() + setExpanded(true)
+        overwriteFlow(tutorial);
+        setExpanded(true);
+      },
     },
     {
       target: ".experience-mode",
-      content:
-        "This panel allows you to configure the editor based on your preferences.",
+      content: "This panel allows you to configure the editor based on your preferences.",
       placement: "right",
+      before: () => {
+        // was: index 4. getNode reads React Flow directly, so it already sees the tutorial nodes.
+        setSelectedNode(reactFlowInstance.getNode("086a4f77-2562-44d3-b0df-7cfe83ae369a"));
+      },
     },
     {
       target: ".classical-node",
-      content: "This is a classical node that requires a value.",
+      content:
+        "This is a classical node that requires a value. You find it in the palette under Data Types.",
+      before: () => {
+        setPaletteView({ category: dataTypes, block: "Number" });
+        // was: index 5
+        setExpanded(false);
+        setSelectedNode(reactFlowInstance.getNode("e2a719bf-516c-4601-84d1-de643b05ea02"));
+      },
     },
     {
       target: ".grand-parent",
       content:
-        "This value is then encoded via the state preparation block into a quantum state.",
+        "This value is then encoded via the state preparation block into a quantum state. You find it in the palette under Boundary Elements.",
+      before: () => {
+        setPaletteView({
+          category: boundaryNodes,
+          block: "Basis Encoding",
+        });
+        // was: index 6
+        setExpanded(false);
+        setSelectedNode(null);
+      },
     },
     {
       target: ".currentPanel-container",
@@ -1541,7 +1623,113 @@ If none apply, return { "algorithms": [] }.
         "This is the properties panel, where you can configure the properties of blocks or the model.",
       placement: "left",
     },
+    {
+      target: ".toolbar-container",
+      content: <FeatureHub />,
+      placement: "bottom",
+      styles: { tooltip: { width: 460 } },
+      locale: { last: "Finish" },
+      hideBackButton: true,
+      before: () => {
+        setPaletteView(null);
+        restoreUserDiagram();
+      },
+    },
   ];
+
+  // Example data of the tours. It only replaces what the dialogs display, so a job of
+  // the user stays as it is.
+  const [executionPage, setExecutionPage] = useState<ExecutionPage | null>(
+    null,
+  );
+  const [isMissingValuesExample, setIsMissingValuesExample] = useState(false);
+  const [isTemplateExample, setIsTemplateExample] = useState(false);
+  const [isProfileExample, setIsProfileExample] = useState(false);
+
+  const tourEnv: TourEnv = {
+    openModal: (id) => {
+      switch (id) {
+        case "configuration":
+          return setIsConfigOpen(true);
+        case "templates":
+          return setIsManageTemplatesOpen(true);
+        case "domainProfiles":
+          return openDomainProfileEditor();
+        case "algorithmDetection":
+          return startQuantumAlgorithmSelection();
+        case "modelGeneration":
+          return setIsPromptModalOpen(true);
+        case "history":
+          // Do not wait for the jobs: the tour also works while they are loading.
+          fetchHistory();
+          return setHistoryOpen(true);
+        case "modelTransformation":
+          return handleOpenValidation();
+        case "execution":
+          return setExecutionPage("deploy");
+      }
+    },
+    closeModal: (id) => {
+      switch (id) {
+        case "configuration":
+          return setIsConfigOpen(false);
+        case "templates":
+          return setIsManageTemplatesOpen(false);
+        case "domainProfiles":
+          return closeDomainProfileEditor();
+        case "algorithmDetection":
+          return setQuantumAlgorithmModalStep(0);
+        case "modelGeneration":
+          return handleClosePromptModal();
+        case "history":
+          return setHistoryOpen(false);
+        case "modelTransformation":
+          // The tour continues from the validation into the send dialog.
+          setIsValidationOpen(false);
+          return setModalOpen(false);
+        case "execution":
+          return setExecutionPage(null);
+      }
+    },
+    loadExample: async () => {
+      saveUserDiagram();
+      setContainsPlaceholder(false);
+      // Empty the canvas first, so that the blocks do not keep values entered before.
+      overwriteFlow({ nodes: [], edges: [] });
+      await wait(50);
+      overwriteFlow(structuredClone(tutorial));
+      await waitFor(
+        `.react-flow__node[data-id="${EXAMPLE_NUMBER_ID}"]`,
+      ).catch(() => {});
+    },
+    completeExample: async () => {
+      const { nodes, updateNodeValues } = useStore.getState();
+      const number = nodes.find((n) => n.id === EXAMPLE_NUMBER_ID);
+      if (/^\d+$/.test(String(number?.data.value ?? "").trim())) return;
+      setContainsPlaceholder(false);
+      updateNodeValues(EXAMPLE_NUMBER_ID, { value: "5" });
+      await wait(50);
+    },
+    restoreDiagram: restoreUserDiagram,
+    showAlgorithmStep: setQuantumAlgorithmModalStep,
+    showTemplateExample: setIsTemplateExample,
+    showProfileExample: setIsProfileExample,
+    showPalette: (view) => {
+      if (view) setIsPaletteOpen(true);
+      setPaletteView(view);
+    },
+    showMissingValues: setIsMissingValuesExample,
+    showExecution: setExecutionPage,
+  };
+
+  const restoreAfterMainTour = () => {
+    setPaletteView(null);
+    setExpanded(false);
+    setSelectedNode(null);
+    const toolbar = document.querySelector(".toolbar-container");
+    if (toolbar) (toolbar as HTMLElement).style.overflowX = "auto";
+    restoreUserDiagram(); // no-op if the last step already restored it
+  };
 
   const [, setProcessingModalOpen] = useState(false);
 
@@ -1922,13 +2110,6 @@ If none apply, return { "algorithms": [] }.
   const openHistoryModal = async () => {
     await fetchHistory();
     setHistoryOpen(true);
-  };
-
-  const startTour2 = () => {
-    setRunTour(true);
-    console.log("load tutorial");
-    overwriteFlow(tutorial);
-    console.log("load toturial");
   };
 
   interface ValidationItem {
@@ -2793,15 +2974,6 @@ If none apply, return { "algorithms": [] }.
     );
   };
 
-  const startTour3 = () => {
-    overwriteFlow(modeledDiagram);
-  };
-
-  const startTour = () => {
-    setRunTour(true);
-    console.log("load tutorial");
-    console.log("load toturial");
-  };
   const handleDeploy = async () => {
     setIsQunicornOpen(true);
     setLoading(true);
@@ -4815,7 +4987,6 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
     [collaborationModeOn, awareness, setSelectedNode],
   );
 
-  const [modeledDiagram, setModeledDiagram] = useState(null);
 
   useEffect(() => {
     if (!reactFlowInstance || hasLoadedFromUrl.current) return;
@@ -6027,88 +6198,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
 
   return (
     <>
-      <Joyride
-        steps={joyrideSteps}
-        run={runTour}
-        continuous
-        showSkipButton
-        showProgress
-        styles={{
-          options: {
-            primaryColor: "#007bff",
-            zIndex: 10000,
-          },
-        }}
-        callback={(data) => {
-          const { index, type } = data;
-          console.log("HELP");
-          console.log(index);
-          console.log(type);
-          if (type === "step:before" && index === 0) {
-            // open both side panels if they're not opened
-
-            setIsPaletteOpen(true);
-            setIsPanelOpen(true);
-
-            const fileContent = reactFlowInstance.toObject();
-            const validMetadata = {
-              ...metadata,
-              containsPlaceholder: containsPlaceholder,
-              id: `flow-${Date.now()}`,
-              timestamp: new Date().toISOString(),
-            };
-
-            console.log(validMetadata);
-            console.log(metadata);
-
-            const flowWithMetadata = {
-              metadata: validMetadata,
-              ...fileContent,
-            };
-            setModeledDiagram(JSON.stringify(flowWithMetadata));
-            //setExpanded(true);
-          }
-          if (type === "step:before" && index === 3) {
-            startTour2();
-            setExpanded(true);
-          }
-          if (type === "step:before" && index === 4) {
-            const id = "086a4f77-2562-44d3-b0df-7cfe83ae369a";
-            const node = nodes.find((n) => n.id === id);
-            setSelectedNode(node);
-            console.log("NODES", nodes);
-            console.log("SELECTED NODE", node);
-          }
-          if (type === "step:before" && index === 5) {
-            setExpanded(false);
-            const id = "e2a719bf-516c-4601-84d1-de643b05ea02";
-            const node = nodes.find((n) => n.id === id);
-            setSelectedNode(node);
-            console.log("NODES", nodes);
-            console.log("SELECTED NODE", node);
-          }
-          if (type === "step:before" && index === 6) {
-            setExpanded(false);
-            setSelectedNode(null);
-          }
-          if (type === "step:after" && index === 7) {
-            startTour3();
-          }
-          if (["finished", "skipped"].includes(data.status)) {
-            setRunTour(false);
-
-            setExpanded(false);
-            const toolbar = document.querySelector(".toolbar-container");
-            if (toolbar) {
-              (toolbar as HTMLElement).style.overflowX = "auto";
-            }
-            if (modeledDiagram) {
-              console.log("Load old diagram.");
-              overwriteFlow(JSON.parse(modeledDiagram));
-            }
-          }
-        }}
-      />
+      <TourRunner env={tourEnv} mainSteps={mainSteps} onMainTourEnd={restoreAfterMainTour} />
 
       <div className="toolbar-container bg-gray-100 w-full">
         <Toolbar
@@ -6125,9 +6215,6 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           createDomainProfile={() => openDomainProfileEditor()}
           startQuantumAlgorithmSelection={startQuantumAlgorithmSelection}
           openHistory={() => openHistoryModal()}
-          startTour={() => {
-            startTour();
-          }}
           onSaveAsTemplate={handleSaveAsTemplate}
           onManageTemplates={handleManageTemplates}
           onGroupSelected={handleGroupSelected}
@@ -6221,10 +6308,11 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         onClose={() => setIsManageTemplatesOpen(false)}
         templates={userTemplates}
         onSave={handleManageTemplatesSave}
+        showExample={isTemplateExample}
       />
 
       <QunicornModal
-        open={isQunicornOpen}
+        open={isQunicornOpen || executionPage !== null}
         step={modalStep}
         executed={executed}
         onClose={handleClose}
@@ -6243,11 +6331,12 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         errorMessage={errorMessage}
         progress={progress}
         chartData={chartData}
+        {...(executionPage && exampleExecution(executionPage))}
       />
 
       <PromptFlowModal
         open={isPromptModalOpen}
-        stepTest={stateTest}
+        stepTest={isMissingValuesExample ? 2 : stateTest}
         onClose={handleClosePromptModal}
         showToast={showToast}
         mistralToken={mistralToken}
@@ -6255,7 +6344,11 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         lowcodeBackendEndpoint={lowcodeBackendEndpoint}
         generationBackendEndpoint={generationBackendEndpoint}
         jobId={selectedJob?.uuid}
-        missingValues={selectedJob?.missingValues || []}
+        missingValues={
+          isMissingValuesExample
+            ? EXAMPLE_MISSING_VALUES
+            : selectedJob?.missingValues || []
+        }
         onMissingValuesSubmitted={async (
           jobId: string,
           values: Array<{ id: string; value: any; type: string }>,
@@ -6315,6 +6408,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         }
         onSaveProfiles={handleSaveDomainProfileList}
         onDuplicateProfile={handleDuplicateDomainProfile}
+        showExample={isProfileExample}
       />
 
       <AiModal
@@ -6434,6 +6528,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
               <Palette
                 onAddNode={addNodeToCanvas}
                 onPlaceNode={placeFromPalette}
+                tourView={paletteView}
               />
             )}
           </div>
