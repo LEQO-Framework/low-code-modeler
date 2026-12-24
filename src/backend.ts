@@ -7,6 +7,10 @@ import {
   normalizeApiConnector,
   toBackendApiConnector,
 } from "./lib/apiConnector";
+import { expandZeroControls } from "./lib/controlValue";
+import { maxErrorForBackend } from "./lib/encodingError";
+import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
+import { normalizeOperator } from "./lib/nodeSpecs";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
 type BackendNode = CompileRequest["nodes"][0];
@@ -82,10 +86,10 @@ export const startCompile = async (
   compilation_target: string,
 ): Promise<Response> => {
   // 1. Deep clone nodes to safely inject missing parentNodes based on visual geometry
-  const nodes = rawNodes.map((n) => ({ ...n, data: { ...n.data } }));
+  let nodes = rawNodes.map((n) => ({ ...n, data: { ...n.data } }));
 
   // --- GHOST EDGE SANITIZATION ---
-  const edges = rawEdges.filter(
+  let edges = rawEdges.filter(
     (e) =>
       nodes.some((n) => n.id === e.source) &&
       nodes.some((n) => n.id === e.target),
@@ -138,6 +142,7 @@ export const startCompile = async (
       }
     }
   });
+  ({ nodes, edges } = expandZeroControls(nodes, edges));
 
   function resolveRegisterSize(
     nodeId: string,
@@ -243,29 +248,12 @@ export const startCompile = async (
       case consts.StatePreparationNode:
         switch (node.data.label) {
           case "Encode Value": {
+            const encoding = map(ENCODINGS, node.data.encodingType);
             return {
               id: node.id,
               type: "encode",
-              encoding: map(
-                {
-                  "Amplitude Encoding": "amplitude",
-                  "Angle Encoding": "angle",
-                  "Basis Encoding": "basis",
-                  "Custom Encoding": "custom",
-                  "Matrix Encoding": "matrix",
-                  "Schmidt Decomposition": "schmidt",
-                },
-                node.data.encodingType,
-              ),
-              bounds:
-                node.data.encodingType === "Basis Encoding"
-                  ? 0
-                  : parseFloat(node.data.bound),
-              decimalPrecision:
-                node.data.decimalPrecision !== undefined &&
-                node.data.decimalPrecision !== ""
-                  ? parseInt(node.data.decimalPrecision, 10)
-                  : null,
+              encoding,
+              maxError: maxErrorForBackend(node.data),
             };
           }
 
@@ -274,26 +262,33 @@ export const startCompile = async (
               id: node.id,
               type: "encode",
               encoding: "basis",
-              bounds: 0,
-              decimalPrecision:
-                node.data.decimalPrecision !== undefined &&
-                node.data.decimalPrecision !== ""
-                  ? parseInt(node.data.decimalPrecision, 10)
-                  : null,
+              maxError: maxErrorForBackend(node.data),
             };
           case "Angle Encoding":
             return {
               id: node.id,
               type: "encode",
               encoding: "angle",
-              bounds: 0,
             };
           case "Amplitude Encoding":
             return {
               id: node.id,
               type: "encode",
               encoding: "amplitude",
-              bounds: parseFloat(node.data.bound),
+              maxError: maxErrorForBackend(node.data),
+            };
+          case "Matrix Encoding":
+            return {
+              id: node.id,
+              type: "encode",
+              encoding: "matrix",
+            };
+          case "Schmidt Decomposition":
+            return {
+              id: node.id,
+              type: "encode",
+              encoding: "schmidt",
+              maxError: maxErrorForBackend(node.data),
             };
 
           case "Prepare State":
@@ -334,7 +329,7 @@ export const startCompile = async (
         return {
           id: node.id,
           type: "measure",
-          basis: node.data.basis || "Z",
+          basis: String(node.data.basis ?? "").trim() || "Z",
           indices:
             (node.data.indices || null)
               ?.split(",")
@@ -353,6 +348,8 @@ export const startCompile = async (
           };
         }
         if (node.data.label === "CU") {
+          const matrixError = cuMatrixFormatError(node.data.matrix);
+          if (matrixError) throw new Error(`CU gate: ${matrixError}`);
           return {
             id: node.id,
             type: "controlled-u",
@@ -409,7 +406,7 @@ export const startCompile = async (
               },
               node.data.label,
             ),
-            parameter: parseFloat(node.data.parameter),
+            parameter: gateAngleInRadians(node.data),
           };
         } else {
           return {
@@ -538,7 +535,7 @@ export const startCompile = async (
         return {
           id: node.id,
           type: "operator",
-          operator: node.data.operator,
+          operator: normalizeOperator(node.data.operator),
         };
       case consts.ClassicalOutputOperationNode:
         return {
@@ -559,7 +556,7 @@ export const startCompile = async (
         return {
           id: node.id,
           type: "qft",
-          inverse: node.data.inverse,
+          inverse: node.type === consts.InverseQFTNode,
           //size: node.data.numberOutputs
         };
 
@@ -616,6 +613,9 @@ export const startCompile = async (
         // condition, which the backend supports in workflows
         const condition = String(node.data?.condition ?? "").trim() || "1";
         const isIterationCount = /^\d+$/.test(condition);
+        if (isZeroIterations(condition)) {
+          throw new Error("Repeat must run at least once, but the number is 0");
+        }
         return {
           id: node.id,
           type: "repeat",
@@ -672,9 +672,9 @@ export const startCompile = async (
         return {
           id: node.id,
           type: "deutsch-jozsa",
-          numQubits: node.data.numQubits || 3,
-          oracleType: node.data.oracleType || "balanced",
-          balancedMask: node.data.balancedMask || 5,
+          numQubits: node.data.numQubits ?? 3,
+          oracleType: node.data.oracleType ?? "balanced",
+          balancedMask: node.data.balancedMask ?? 5,
           constantValue: node.data.constantValue ?? 0,
         } as any;
       case consts.UniversalOracleNode:
@@ -965,7 +965,9 @@ export const startCompile = async (
         min: "min",
         max: "max",
       };
-      const opName = OPERATOR_NAME_MAP[sourceNode.data?.operator] ?? "result";
+      const opName =
+        OPERATOR_NAME_MAP[normalizeOperator(sourceNode.data?.operator)] ??
+        "result";
       // append the full node ID, not a shortened one, to avoid collisions between similar IDs
       return `${opName}_out_${sourceNode.id}`;
     };
@@ -992,14 +994,80 @@ export const startCompile = async (
   }
 };
 
+/**
+ * Backend encoding of an "Encode Value" node. The block stores the
+ * encoding type as "Matrix Encoding", older models the lowercase "matrix".
+ */
+const ENCODINGS = {
+  "Amplitude Encoding": "amplitude",
+  "Angle Encoding": "angle",
+  "Basis Encoding": "basis",
+  "Custom Encoding": "custom",
+  "Matrix Encoding": "matrix",
+  "Schmidt Decomposition": "schmidt",
+  amplitude: "amplitude",
+  angle: "angle",
+  basis: "basis",
+  custom: "custom",
+  matrix: "matrix",
+  schmidt: "schmidt",
+} as const;
+
+export function cuMatrixFormatError(text: unknown): string | null {
+  const example = "e.g. [[0, 1], [1, 0]]";
+  if (typeof text !== "string" || !text.trim()) {
+    return `enter a matrix, ${example}`;
+  }
+  let matrix: unknown;
+  try {
+    matrix = JSON.parse(text);
+  } catch {
+    return `the matrix must be a list of rows, ${example}`;
+  }
+  if (!Array.isArray(matrix)) {
+    return `the matrix must be a list of rows, ${example}`;
+  }
+  const size = matrix.length;
+  const isSquare =
+    size > 0 &&
+    matrix.every((row) => Array.isArray(row) && row.length === size);
+  if (!isSquare) return `the matrix must be square, ${example}`;
+  if (!matrix.flat().every((x) => typeof x === "number")) {
+    return "the matrix may only contain real numbers, complex entries are not supported yet";
+  }
+  return null;
+}
+
+/** Checks the measurement basis: one letter for all qubits or one per index. */
+export function measurementBasisError(
+  basis: unknown,
+  indices: unknown,
+): string | null {
+  const letters = String(basis ?? "").trim();
+  if (!letters) return null;
+  if (!/^[IXYZ]+$/i.test(letters))
+    return "the basis may only contain X, Y and Z";
+  const indexText = String(indices ?? "").trim();
+  if (
+    letters.length > 1 &&
+    indexText &&
+    indexText.split(",").length !== letters.length
+  ) {
+    return "enter one basis for all qubits or one per index";
+  }
+  return null;
+}
+
+// A Repeat condition that is a plain number counts iterations, the backend needs at least 1.
+export function isZeroIterations(condition: unknown): boolean {
+  const text = String(condition ?? "").trim();
+  return /^\d+$/.test(text) && parseInt(text, 10) === 0;
+}
+
 /** Evaluates an angle in radians such as "0.5", "pi/2" or "-3*π/4". */
 function parseAngle(value: string): number {
-  const expr = value.trim().replace(/π|pi/gi, `(${Math.PI})`);
-  if (!/^[\d\s.+\-*/()eE]+$/.test(expr)) {
-    throw new Error(`Invalid gate parameter "${value}"`);
-  }
-  const result = Number(new Function(`return (${expr});`)());
-  if (!Number.isFinite(result)) {
+  const result = evaluateAngle(value);
+  if (result === null) {
     throw new Error(`Invalid gate parameter "${value}"`);
   }
   return result;

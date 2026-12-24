@@ -9,6 +9,7 @@ import {
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { awareness } from "@/yjs";
+import { isZeroIterations } from "@/backend";
 import {
   CF_COLORS,
   ChamferedFrame,
@@ -214,8 +215,15 @@ export const ControlStructureNode = memo((node: Node) => {
             fontSize: "12px",
             height: "24px",
             width: "150px",
-            borderColor: CF_COLORS.diamondStroke,
+            borderColor: isZeroIterations(node.data.condition)
+              ? "#dc2626"
+              : CF_COLORS.diamondStroke,
           }}
+          title={
+            isZeroIterations(node.data.condition)
+              ? "Must repeat at least once"
+              : undefined
+          }
           value={node.data.condition || ""}
           onChange={(e) => {
             node.data["condition"] = e.target.value;

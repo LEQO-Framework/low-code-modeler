@@ -328,9 +328,10 @@ export interface components {
        */
       bounds?: number;
       /**
-       * Precision
+       * Maxerror
+       * @description Largest allowed error, a larger value allows a smaller circuit.
        */
-      decimalPrecision?: number | null;
+      maxError?: number | null;
     };
     /** FileLiteralNode */
     FileLiteralNode: {

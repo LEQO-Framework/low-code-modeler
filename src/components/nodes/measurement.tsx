@@ -1,3 +1,4 @@
+import { measurementBasisError } from "@/backend";
 import { useStore } from "@/config/store";
 import React, { memo, useState, useRef, useEffect } from "react";
 import { Edge, Handle, Node, Position } from "reactflow";
@@ -107,6 +108,20 @@ export const MeasurementNode = memo((node: Node) => {
 
   const id = node.id;
 
+  const storedData = nodes.find((n) => n.id === id)?.data ?? data;
+  const basisError = measurementBasisError(
+    storedData.basis,
+    storedData.indices,
+  );
+
+  const handleBasisChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const cursor = input.selectionStart;
+    input.value = input.value.toUpperCase();
+    input.setSelectionRange(cursor, cursor);
+    updateNodeValue(id, "basis", input.value);
+  };
+
   const [remoteHighlightColor, setRemoteHighlightColor] = useState<
     string | null
   >(null);
@@ -173,6 +188,14 @@ export const MeasurementNode = memo((node: Node) => {
             </div>
           </div>
         )}
+        {basisError && (
+          <div className="absolute top-2 right-[-50px] group z-20">
+            <AlertCircle className="text-red-600 w-5 h-5" />
+            <div className="absolute top-[105px] left-[20px] z-10 bg-white text-xs text-red-600 border border-red-400 px-3 py-1 rounded shadow min-w-[150px] whitespace-nowrap">
+              {basisError[0].toUpperCase() + basisError.slice(1)}
+            </div>
+          </div>
+        )}
         <div className="w-full flex items-center" style={{ height: "52px" }}>
           {node.data.implementation && (
             <img
@@ -231,6 +254,26 @@ export const MeasurementNode = memo((node: Node) => {
                 />
               </div>
             </div>
+          </div>
+          <div className="mb-3 mt-2 ml-4 text-center">
+            <label
+              htmlFor={`basis-${id}`}
+              className="text-black text-xs mb-1 block"
+            >
+              Basis (default Z)
+            </label>
+            <input
+              id={`basis-${id}`}
+              type="text"
+              className={`nodrag nopan p-1 text-black opacity-75 text-xs rounded-full w-[100px] text-center border-2 ${
+                basisError
+                  ? "bg-red-500 border-red-500"
+                  : "bg-white border-blue-300"
+              }`}
+              value={storedData.basis ?? ""}
+              placeholder="e.g. XYZ"
+              onChange={handleBasisChange}
+            />
           </div>
         </div>
         <div className="custom-node-port-in mb-3 mt-2">

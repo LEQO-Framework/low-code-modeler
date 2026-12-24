@@ -55,6 +55,36 @@ export type CategoryContent =
       [subcategory: string]: Node[] | { [subsubcategory: string]: Node[] };
     };
 
+/**
+ * Block that adds a controlled gate which acts when its control qubits are |0⟩. On the
+ * canvas it is the normal gate with a control value of 0.
+ */
+const controlledOnZero = (
+  gate: string,
+  displayName: string,
+  description: string,
+  controlValue = "0",
+): Node => {
+  const name = gate.replace("(θ)", "");
+  return {
+    label: `${gate} (Control 0)`,
+    displayName,
+    aliases: [
+      "Controlled-0",
+      "Control 0",
+      "Open Control",
+      "Negative Control",
+      gate,
+    ],
+    type: consts.GateNode,
+    icon: [`${name}_0_palette.png`, `PaletteIcon_${name}_0_Beginner.png`],
+    description,
+    completionGuaranteed: true,
+    compactOptions: [true, false],
+    data: { label: gate, controlValue },
+  };
+};
+
 export const categories: Record<string, CategoryEntry> = {
   [consts.boundaryNodes]: {
     description:
@@ -139,7 +169,7 @@ export const categories: Record<string, CategoryEntry> = {
           ],
           description:
             "Encodes a normalized classical vector into quantum state amplitudes.",
-          completionGuaranteed: false,
+          completionGuaranteed: true,
           compactOptions: [false],
         },
         {
@@ -430,13 +460,62 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "CU",
           displayName: "Controlled-U (CU)",
-          aliases: ["Controlled-U"],
+          aliases: ["Controlled-U", "Controlled-0"],
           type: consts.GateNode,
           icon: ["CU_palette.png", "PaletteIcon_CU_Beginner.png"],
-          description: "Controlled U: applies U if control is |1⟩.",
+          description:
+            "Controlled U: applies U if the control has the selected value (0 or 1).",
           completionGuaranteed: true,
           compactOptions: [true, false],
         },
+      ],
+      "Controlled-0 Gates": [
+        controlledOnZero(
+          "CNOT",
+          "Controlled-0 X (CNOT)",
+          "Flips the target if the control is |0⟩.",
+        ),
+        controlledOnZero(
+          "CY",
+          "Controlled-0 Y (CY)",
+          "Applies Y to the target if the control is |0⟩.",
+        ),
+        controlledOnZero(
+          "CZ",
+          "Controlled-0 Z (CZ)",
+          "Applies Z to the target if the control is |0⟩.",
+        ),
+        controlledOnZero(
+          "CH",
+          "Controlled-0 H (CH)",
+          "Applies a Hadamard gate to the target if the control is |0⟩.",
+        ),
+        controlledOnZero(
+          "CRX(θ)",
+          "Controlled-0 RX(θ)",
+          "Rotates the target by θ around the X-axis if the control is |0⟩.",
+        ),
+        controlledOnZero(
+          "CRY(θ)",
+          "Controlled-0 RY(θ)",
+          "Rotates the target by θ around the Y-axis if the control is |0⟩.",
+        ),
+        controlledOnZero(
+          "CRZ(θ)",
+          "Controlled-0 RZ(θ)",
+          "Rotates the target by θ around the Z-axis if the control is |0⟩.",
+        ),
+        controlledOnZero(
+          "Toffoli",
+          "Controlled-0 Toffoli (CCNOT)",
+          "Flips the target if both controls are |0⟩.",
+          "00",
+        ),
+        controlledOnZero(
+          "CSWAP",
+          "Controlled-0 Fredkin (CSWAP)",
+          "Swaps two qubits if the control is |0⟩.",
+        ),
       ],
       "Multi-Control Blocks": [
         {

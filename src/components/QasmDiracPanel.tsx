@@ -32,6 +32,7 @@ import {
 import { buildLatexExport, type LatexExportOptions } from "./latexExport";
 import { gateAtLine, sameGate, type GateLocator } from "./utils/qasmLines";
 import { useStore } from "@/config/store";
+import { maxErrorText } from "@/lib/encodingError";
 import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -808,9 +809,8 @@ export function QasmDiracPanel(props: Props) {
                 const parts: string[] = [];
                 if (d.label) parts.push(`Node: "${d.label}"`);
                 if (d.encodingType) parts.push(`Encoding: ${d.encodingType}`);
-                if (d.decimalPrecision !== undefined)
-                  parts.push(`Decimal Precision: ${d.decimalPrecision}`);
-                if (d.bound !== undefined) parts.push(`Bound: ${d.bound}`);
+                if (maxErrorText(d))
+                  parts.push(`Max Error: ${maxErrorText(d)}`);
                 if (d.value !== undefined) parts.push(`Value: ${d.value}`);
                 if (d.inputs?.length)
                   parts.push(

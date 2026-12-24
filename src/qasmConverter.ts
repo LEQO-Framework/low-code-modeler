@@ -61,6 +61,7 @@ function createGateNode(
       completionGuaranteed: true,
       compactOptions: [true, false],
       parameter,
+      parameterType: "radian",
     },
     width: 110,
     height: 110,

@@ -28,10 +28,6 @@ import {
   parameterized_one_qubit,
   parameterized_two_qubit,
   multi_parameterized_two_qubit,
-  u_gate_parameters,
-  minMaxOperatorLabel,
-  comparisonOperatorLabel,
-  bitwiseOperatorLabel,
   multi_qubit_gates,
   non_parameterized_one_qubit,
   non_parameterized_two_qubit,
@@ -85,10 +81,10 @@ const NODE_EXPLANATIONS: Record<string, string> = {
     "Creates a quantum register. Set the size (number of qubits) in the output register.",
 
   [SplitterNode]:
-    "Splits a quantum register into separate registers according to a OpenQASM definition. Right click on the node to add more outputs.",
+    "Splits a quantum register into separate registers according to a OpenQASM definition. Set the number of outputs in the 'Outputs' field or right click on the node to add more outputs.",
 
   [MergerNode]:
-    "Merges quantum registers into a single register according to a OpenQASM definition. Right click on the node to add more inputs.",
+    "Merges quantum registers into a single register according to a OpenQASM definition. Set the number of inputs in the 'Inputs' field or right click on the node to add more inputs.",
 
   [OperatorNode]: "Applies one or more quantum gates to the selected qubits.",
 
@@ -216,6 +212,7 @@ const STATE_PREPERATION_EXPLANATIONS: Record<string, string> = {
     "Encodes an array of numerical values into the amplitudes of a quantum state. It can represent many values using relatively few qubits, but preparing the state can require a deeper quantum circuit.",
 
   ["Matrix Encoding"]: "Encodes a non-unitary matrix into a unitary matrix.",
+  
   ["Schmidt Decomposition"]: "Computes the Schmidt coefficients.",
 
   ["Prepare State"]:
@@ -256,6 +253,13 @@ const INPUT_OUTPUT_EXPLANATIONS: Record<string, NodeInputOutputExplanation> = {
     input:
       "A classical matrix describing the operation or transformation to encode.",
     output: "A quantum representation of the encoded operation.",
+  },
+
+  ["Schmidt Decomposition"]: {
+    input:
+      "An array of numerical values describing the amplitudes of the quantum state.",
+    output:
+      "A quantum state prepared from the Schmidt decomposition of the input values.",
   },
 
   ["Prepare State"]: {
@@ -381,9 +385,9 @@ interface PropertyExplanationGroup {
 const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
   ["Basis Encoding"]: {
     optional: {
-      decimalPrecision: {
+      maxError: {
         description:
-          "Determines how many digits after the decimal point are considered when converting a numeric value into its binary representation. A higher precision allows more fractional digits to be represented.",
+          "Determines how far a numeric value may be off when converting it into its binary representation. The value must be above 0 and at most 1. A smaller value allows more fractional digits to be represented. If empty, the digits after the decimal point are kept.",
         minExperienceLevel: "explorer",
       },
 
@@ -406,15 +410,13 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
   },
 
   ["Amplitude Encoding"]: {
-    required: {
-      bound: {
+    optional: {
+      maxError: {
         description:
-          "Defines the allowed error bound for the amplitude encoding. The value must be between 0 and 1. A smaller value requires a more accurate encoding.",
+          "Defines the allowed error bound for the amplitude encoding. The value must be between 0 and 1. A smaller value requires a more accurate encoding. If empty or 0, the encoding is exact.",
         minExperienceLevel: "explorer",
       },
-    },
 
-    optional: {
       implementation: {
         description:
           "Provides an optional custom implementation for the encoding operation.",
@@ -425,15 +427,19 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
 
   ["Matrix Encoding"]: {
     optional: {
-      bound: {
-        description:
-          "Defines the allowed error bound for the matrix encoding. The value must be between 0 and 1. A smaller value requires a more accurate encoding.",
-        minExperienceLevel: "explorer",
-      },
-
       implementation: {
         description:
           "Provides an optional custom implementation for the encoding operation.",
+        minExperienceLevel: "explorer",
+      },
+    },
+  },
+
+  ["Schmidt Decomposition"]: {
+    optional: {
+      maxError: {
+        description:
+          "Defines the allowed error bound for the Schmidt decomposition. The value must be between 0 and 1. A smaller value requires a more accurate encoding. If empty or 0, the encoding is exact.",
         minExperienceLevel: "explorer",
       },
     },
@@ -738,7 +744,7 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
 
       basis: {
         description:
-          "Specifies the measurement basis. Supported bases are X, Y, and Z.",
+          "Specifies the measurement basis. Supported bases are X, Y, and Z. Enter one letter for all qubits or one per measured qubit, e.g. XYZ.",
         minExperienceLevel: "explorer",
       },
 
@@ -1342,7 +1348,6 @@ const getNodeExplanation = (selectedNode: Node | null) => {
 
 const selector = (state: {
   selectedNode: Node | null;
-  completionGuaranteed: boolean;
   updateNodeLabel: (nodeId: string, nodeVal: string) => void;
   updateNodeValue: (
     nodeId: string,
@@ -1353,7 +1358,6 @@ const selector = (state: {
   experienceLevel: unknown;
 }) => ({
   selectedNode: state.selectedNode,
-  completionGuaranteed: state.completionGuaranteed,
   updateNodeLabel: state.updateNodeLabel,
   updateNodeValue: state.updateNodeValue,
   setSelectedNode: state.setSelectedNode,
@@ -1367,7 +1371,6 @@ export const TextPanel = () => {
     selectedNode,
     updateNodeValue,
     setSelectedNode,
-    completionGuaranteed,
     experienceLevel,
   } = useStore(selector, shallow);
 
@@ -1436,17 +1439,6 @@ export const TextPanel = () => {
     }
   }, [showPropertiesTab]);
 
-  useEffect(() => {
-    if (
-      selectedNode &&
-      !selectedNode.data.parameterType &&
-      (parameterized_one_qubit.includes(selectedNode.data.label) ||
-        parameterized_two_qubit.includes(selectedNode.data.label))
-    ) {
-      handleNumberChange("parameterType", "degree");
-    }
-  }, [selectedNode]);
-
   const [_fileName, setFileName] = useState("");
 
   const [_uncomputeFileName, setUncomputeFileName] = useState("");
@@ -1460,29 +1452,20 @@ export const TextPanel = () => {
     "phi",
     "parameterType",
     "quantumStateName",
-    "encodingType",
     "implementationType",
-    "operator",
-    "minMaxOperator",
     "uncomputeImplementationType",
     "implementation",
     "fileName",
     "uncomputeImplementation",
     "parameter",
     "nodeType",
-    "basis",
     "indices",
-    "condition",
     "clusteringAlgorithm",
     "numControls",
     "numTargets",
-    "matrix",
-    "controlValue",
     "explanation",
     "implementationLanguage",
     "implementationFileName",
-    "decimalPrecision",
-    "bound",
     "registerName",
     "value",
   ];
@@ -1493,36 +1476,8 @@ export const TextPanel = () => {
     return normalized < 0 ? normalized + 360 : normalized;
   };
 
-  const degToRad = (deg: string | number) =>
-    (normalizeDegrees(parseFloat(String(deg))) * Math.PI) / 180;
-
   const radToDeg = (rad: string | number) =>
     normalizeDegrees((parseFloat(String(rad)) * 180) / Math.PI);
-
-  const safeEval = (expr: string) => {
-    try {
-      const sanitized = expr.replace(/π|pi/gi, `${Math.PI}`);
-
-      return sanitized;
-    } catch {
-      return NaN;
-    }
-  };
-
-  const handleParameterChange = (value: string) => {
-    const evaluated = safeEval(value);
-
-    if (!isNaN(Number(evaluated))) {
-      const storedValue =
-        selectedNode?.data.parameterType === "degree"
-          ? degToRad(value)
-          : radToDeg(value);
-
-      handleNumberChange("parameter", "" + storedValue);
-    } else {
-      handleNumberChange("parameter", String(evaluated));
-    }
-  };
 
   let validMinValue = 0;
 
@@ -1541,12 +1496,6 @@ export const TextPanel = () => {
 
   function handleNumberChange(field: string, value: string) {
     if (selectedNode) {
-      if (field === "parameterType") {
-        updateNodeValue(selectedNode.id, field, value);
-
-        handleParameterChange(selectedNode.data.parameter);
-      }
-
       if (field === "implementation") {
         setImplementationContent(value);
         updateImplementationLanguage(value);
@@ -1839,213 +1788,15 @@ export const TextPanel = () => {
           </div>
         )}
 
-        {selectedNode?.data.label === "Encode Value" && (
+        {selectedNode?.type === OperatorNode && (
           <div className="p-2 mt-3">
-            <label
-              className="block text-sm font-medium text-start text-gray-700 mt-2"
-              htmlFor="encodingType"
-            >
-              Encoding Type
-            </label>
-
-            <div className="mt-1">
-              <select
-                id="encodingType"
-                name="encodingType"
-                value={selectedNode.data.encodingType || "Amplitude Encoding"}
-                onChange={(e) =>
-                  handleNumberChange("encodingType", e.target.value)
-                }
-                className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-              >
-                {!completionGuaranteed && (
-                  <option value="Amplitude Encoding">Amplitude Encoding</option>
-                )}
-
-                <option value="Angle Encoding">Angle Encoding</option>
-
-                <option value="Basis Encoding">Basis Encoding</option>
-
-                <option value="Custom Encoding">Custom Encoding</option>
-
-                {!completionGuaranteed && (
-                  <option value="Matrix Encoding">Matrix Encoding</option>
-                )}
-
-                {!completionGuaranteed && (
-                  <option value="Schmidt Decomposition">
-                    Schmidt Decomposition
-                  </option>
-                )}
-              </select>
-            </div>
-
-            {selectedNode.data.encodingType !== "Basis Encoding" &&
-              selectedNode.data.encodingType !== "Angle Encoding" && (
-                <>
-                  <label
-                    className="block text-sm font-medium text-start text-gray-700 mt-2"
-                    htmlFor="bound"
-                  >
-                    Bound
-                  </label>
-
-                  <div className="mt-1">
-                    <input
-                      type="text"
-                      id="bound"
-                      name="bound"
-                      value={selectedNode.data.bound || ""}
-                      onChange={(e) =>
-                        handleNumberChange("bound", e.target.value)
-                      }
-                      className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                      placeholder="Enter bound"
-                    />
-                  </div>
-                </>
-              )}
-          </div>
-        )}
-
-        {(selectedNode?.type === OperatorNode ||
-          selectedNode?.type === ClassicalOperatorNode) && (
-          <div className="p-2 mt-3">
-            {selectedNode.data.label.includes("Arithmetic Operator") && (
-              <>
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-2"
-                  htmlFor="arithmeticOperator"
-                >
-                  Arithmetic Operator
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="arithmeticOperator"
-                    name="arithmeticOperator"
-                    value={selectedNode.data.operator || "+"}
-                    onChange={(e) =>
-                      handleNumberChange("operator", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="+">+</option>
-
-                    {!completionGuaranteed && <option value="-">-</option>}
-
-                    {!completionGuaranteed && <option value="/">/</option>}
-
-                    {!completionGuaranteed && <option value="*">*</option>}
-
-                    {!completionGuaranteed && <option value="**">**</option>}
-                  </select>
-                </div>
-              </>
-            )}
-
-            {selectedNode.data.label.includes(comparisonOperatorLabel) && (
-              <>
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-2"
-                  htmlFor="comparisonOperator"
-                >
-                  Comparison Operator
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="comparisonOperator"
-                    name="comparisonOperator"
-                    value={selectedNode.data.operator || "≤"}
-                    onChange={(e) =>
-                      handleNumberChange("operator", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="<=">≤</option>
-
-                    <option value="<">&lt;</option>
-
-                    <option value="=">=</option>
-
-                    <option value="!=">≠</option>
-
-                    <option value=">">&gt;</option>
-
-                    <option value=">=">≥</option>
-                  </select>
-                </div>
-              </>
-            )}
-
-            {selectedNode.data.label.includes(minMaxOperatorLabel) && (
-              <>
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-2"
-                  htmlFor="minMaxOperator"
-                >
-                  Min/Max Operator
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="minMaxOperator"
-                    name="minMaxOperator"
-                    value={selectedNode.data.operator || "min"}
-                    onChange={(e) =>
-                      handleNumberChange("operator", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="min">Min</option>
-
-                    <option value="max">Max</option>
-                  </select>
-                </div>
-              </>
-            )}
-
-            {selectedNode.data.label.includes(bitwiseOperatorLabel) && (
-              <>
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-2"
-                  htmlFor="minMaxOperator"
-                >
-                  Bitwise Operator
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="minMaxOperator"
-                    name="minMaxOperator"
-                    value={selectedNode.data.operator || "min"}
-                    onChange={(e) =>
-                      handleNumberChange("operator", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="|">OR</option>
-
-                    <option value="&">AND</option>
-
-                    <option value="~">INVERT</option>
-
-                    <option value="^">XOR</option>
-                  </select>
-                </div>
-              </>
-            )}
-
-            {selectedNode?.type === OperatorNode && (
-              <ImplementationFields
-                selectedNode={selectedNode}
-                handleNumberChange={handleNumberChange}
-                handleFileUpload={handleFileUpload}
-                implementationContent={implementationContent}
-                type=""
-              />
-            )}
+            <ImplementationFields
+              selectedNode={selectedNode}
+              handleNumberChange={handleNumberChange}
+              handleFileUpload={handleFileUpload}
+              implementationContent={implementationContent}
+              type=""
+            />
           </div>
         )}
 
@@ -2076,38 +1827,6 @@ export const TextPanel = () => {
               </>
             )}
 
-            <label
-              className="block text-sm font-medium text-start text-gray-700 mt-2"
-              htmlFor="basis"
-            >
-              Basis
-            </label>
-
-            <div className="mt-1">
-              <input
-                type="text"
-                id="basis"
-                name="basis"
-                value={selectedNode.data.basis || ""}
-                onChange={(e) => {
-                  const value = e.target.value.toUpperCase();
-
-                  if (/^[XYZ]*$/.test(value)) {
-                    handleNumberChange("basis", value);
-                  }
-                }}
-                className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                placeholder="e.g. XYZ"
-              />
-            </div>
-
-            {selectedNode.data.basis &&
-              !/^[XYZ]+$/.test(selectedNode.data.basis.toUpperCase()) && (
-                <p className="text-red-500 text-xs mt-1">
-                  Basis may only contain X, Y, or Z.
-                </p>
-              )}
-
             <ImplementationFields
               selectedNode={selectedNode}
               handleNumberChange={handleNumberChange}
@@ -2120,148 +1839,6 @@ export const TextPanel = () => {
 
         {selectedNode?.type === "gateNode" && (
           <>
-            {(parameterized_one_qubit.includes(selectedNode.data.label) ||
-              parameterized_two_qubit.includes(selectedNode.data.label)) && (
-              <div className="p-2 mt-3">
-                <label
-                  className="block text-sm font-medium text-start text-gray-700"
-                  htmlFor="parameter"
-                >
-                  Parameter
-                </label>
-
-                <div className="mt-1">
-                  <input
-                    type="number"
-                    id="parameter"
-                    name="parameter"
-                    value={
-                      selectedNode.data.parameterType === "degree"
-                        ? selectedNode.data.parameter
-                        : selectedNode.data.parameter || ""
-                    }
-                    onChange={(e) =>
-                      handleNumberChange("parameter", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                    placeholder="Enter parameter"
-                  />
-                </div>
-
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-4"
-                  htmlFor="parameterType"
-                >
-                  Parameter Type
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="parameterType"
-                    name="parameterType"
-                    value={selectedNode.data.parameterType || ""}
-                    onChange={(e) =>
-                      handleNumberChange("parameterType", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="degree">Degree</option>
-
-                    <option value="radian">Radian</option>
-                  </select>
-                </div>
-              </div>
-            )}
-
-            {u_gate_parameters[selectedNode.data.label] && (
-              <div className="p-2 mt-3">
-                <label className="block text-sm font-medium text-start text-gray-700 mb-2">
-                  Parameters (radian, e.g. pi/2)
-                </label>
-
-                {u_gate_parameters[selectedNode.data.label].map(
-                  (angle, index, angles) => {
-                    const values = String(selectedNode.data.parameter ?? "")
-                      .split(",")
-                      .map((v) => v.trim());
-
-                    return (
-                      <div key={angle} className="mb-3">
-                        <label
-                          className="block text-xs font-medium text-gray-600"
-                          htmlFor={`u-param-${index}`}
-                        >
-                          {angle}
-                        </label>
-
-                        <input
-                          type="text"
-                          id={`u-param-${index}`}
-                          name={`u-param-${index}`}
-                          value={values[index] ?? ""}
-                          onChange={(e) => {
-                            const next = angles.map(
-                              (_, i) => values[i] ?? "0",
-                            );
-                            next[index] = e.target.value.replace(/,/g, "");
-                            handleNumberChange("parameter", next.join(","));
-                          }}
-                          className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                          placeholder={`Enter ${angle}`}
-                        />
-                      </div>
-                    );
-                  },
-                )}
-              </div>
-            )}
-
-            {selectedNode.data.label === "CU" && (
-              <div className="p-2 mt-3">
-                <label
-                  className="block text-sm font-medium text-start text-gray-700"
-                  htmlFor="controlValue"
-                >
-                  Control Value
-                </label>
-
-                <div className="mt-1">
-                  <select
-                    id="controlValue"
-                    name="controlValue"
-                    value={selectedNode.data.controlValue || ""}
-                    onChange={(e) =>
-                      handleNumberChange("controlValue", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  >
-                    <option value="0">0</option>
-
-                    <option value="1">1</option>
-                  </select>
-                </div>
-
-                <label
-                  className="block text-sm font-medium text-start text-gray-700 mt-4"
-                  htmlFor="matrix"
-                >
-                  Matrix
-                </label>
-
-                <div className="mt-1">
-                  <input
-                    id="matrix"
-                    name="matrix"
-                    value={selectedNode.data.matrix || ""}
-                    onChange={(e) =>
-                      handleNumberChange("matrix", e.target.value)
-                    }
-                    className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                  />
-                </div>
-              </div>
-            )}
-
             {multi_parameterized_two_qubit.includes(
               selectedNode.data.label,
             ) && (
@@ -2378,56 +1955,6 @@ export const TextPanel = () => {
               implementationContent={implementationContent}
               type=""
             />
-          </div>
-        )}
-
-        {selectedNode?.type === ControlStructureNode && (
-          <div className="p-2 mt-3">
-            <label
-              className="block text-sm font-medium text-start text-gray-700"
-              htmlFor="condition"
-            >
-              Condition
-            </label>
-
-            <div className="mt-1">
-              <input
-                type="text"
-                id="condition"
-                name="condition"
-                value={selectedNode.data.condition || ""}
-                onChange={(e) =>
-                  handleNumberChange("condition", e.target.value)
-                }
-                className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                placeholder="Enter condition"
-              />
-            </div>
-          </div>
-        )}
-
-        {selectedNode?.type === IfElseNode && (
-          <div className="p-2 mt-3">
-            <label
-              className="block text-sm font-medium text-start text-gray-700"
-              htmlFor="condition"
-            >
-              Condition
-            </label>
-
-            <div className="mt-1">
-              <input
-                type="text"
-                id="condition"
-                name="condition"
-                value={selectedNode.data.condition || ""}
-                onChange={(e) =>
-                  handleNumberChange("condition", e.target.value)
-                }
-                className="border block w-full border-gray-300 rounded-md sm:text-sm p-2"
-                placeholder="Enter condition"
-              />
-            </div>
           </div>
         )}
       </aside>

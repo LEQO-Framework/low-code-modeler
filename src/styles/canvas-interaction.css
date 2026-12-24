@@ -8,11 +8,17 @@
  * block makes every selected block obvious. */
 .react-flow__node.selected,
 .react-flow__node.selected.selectable:focus,
-.react-flow__node.selected.selectable:focus-visible {
+.react-flow__node.selected.selectable:focus-visible,
+.react-flow__node.selected .gate-ring {
   /* React Flow removes the outline of the focused (last clicked) block */
   outline: 3px solid #3b82f6;
   outline-offset: 4px;
   border-radius: 4px;
+}
+
+/* gates with input fields: the ring is drawn around the gate and its fields */
+.react-flow__node.selected:has(.gate-ring) {
+  outline: none !important;
 }
 
 /* ===== Larger hit areas (invisible, the look does not change) ===== */
