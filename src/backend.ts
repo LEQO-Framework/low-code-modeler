@@ -7,6 +7,7 @@ import {
   normalizeApiConnector,
   toBackendApiConnector,
 } from "./lib/apiConnector";
+import { expandZeroControls } from "./lib/controlValue";
 import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
 import { normalizeOperator } from "./lib/nodeSpecs";
@@ -85,10 +86,10 @@ export const startCompile = async (
   compilation_target: string,
 ): Promise<Response> => {
   // 1. Deep clone nodes to safely inject missing parentNodes based on visual geometry
-  const nodes = rawNodes.map((n) => ({ ...n, data: { ...n.data } }));
+  let nodes = rawNodes.map((n) => ({ ...n, data: { ...n.data } }));
 
   // --- GHOST EDGE SANITIZATION ---
-  const edges = rawEdges.filter(
+  let edges = rawEdges.filter(
     (e) =>
       nodes.some((n) => n.id === e.source) &&
       nodes.some((n) => n.id === e.target),
@@ -141,6 +142,7 @@ export const startCompile = async (
       }
     }
   });
+  ({ nodes, edges } = expandZeroControls(nodes, edges));
 
   function resolveRegisterSize(
     nodeId: string,

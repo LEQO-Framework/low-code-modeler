@@ -59,8 +59,18 @@ export const hasGateSettings = (label: string) =>
   parameterized_two_qubit.includes(label);
 
 /**
- * Input fields of a gate, which extend its box downwards. They are positioned
- * absolutely, so the size of the gate and the position of its ports do not change.
+ * Height of the fields inside the box of a one-qubit gate, which stays a square. 0 for
+ * other gates, their fields extend the box downwards.
+ */
+export const innerSettingsHeight = (label: string) => {
+  if (parameterized_one_qubit.includes(label)) return 30;
+  const angles = u_gate_parameters[label];
+  return angles ? angles.length * 22 + 6 : 0;
+};
+
+/**
+ * Input fields of a gate. They are positioned absolutely, so the size of the gate and
+ * the position of its ports do not change.
  */
 export const GateSettings = ({
   node,
@@ -77,7 +87,7 @@ export const GateSettings = ({
   if (!hasGateSettings(data.label)) return null;
   const uAngles = u_gate_parameters[data.label];
   const isCu = data.label === "CU";
-  const overlap = uAngles ? 8 : 1;
+  const isInside = innerSettingsHeight(data.label) > 0;
 
   // the angles of U gates are always in radians
   const unit = uAngles ? "radian" : angleUnit(data);
@@ -98,15 +108,26 @@ export const GateSettings = ({
 
   return (
     <div
-      className="nodrag nopan absolute top-full -left-px w-[110px] text-left cursor-default"
-      style={{ marginTop: -overlap }}
+      className={cn(
+        "nodrag nopan absolute text-left cursor-default",
+        isInside ? "inset-x-0 bottom-0" : "top-full -left-px w-[110px] -mt-px",
+      )}
     >
+      {!isInside && (
+        <div
+          className="gate-ring absolute inset-x-0 bottom-0 pointer-events-none"
+          style={{ top: 2 - gateHeight, boxShadow: glow }}
+        />
+      )}
       <div
-        className="gate-ring absolute inset-x-0 bottom-0 pointer-events-none"
-        style={{ top: overlap + 1 - gateHeight, boxShadow: glow }}
-      />
-      <div
-        className="relative px-1 pt-0.5 pb-1 border border-t-0 border-solid bg-blue-100 shadow-md"
+        className={cn(
+          "relative pt-0.5 pb-1",
+          isInside
+            ? uAngles
+              ? "px-2"
+              : "px-1"
+            : "px-1 border border-t-0 border-solid bg-blue-100 shadow-md",
+        )}
         style={{ borderColor }}
       >
         {isCu ? (

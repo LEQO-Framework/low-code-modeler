@@ -4,6 +4,8 @@
  * generator (components/modals/testingModal.tsx).
  */
 
+import { controlValues } from "./controlValue";
+
 export const QAOA_NODE_TYPE = "qaoa";
 export const STATE_PREPARATION_NODE_TYPE = "statePreparationNode";
 export const CLASSICAL_OPERATOR_NODE_TYPE = "classicalOperatorNode";
@@ -486,6 +488,21 @@ function gatePortLabel(label: string, arity: number, i: number): string {
   return arity === 2 ? "Control" : `Control ${i + 1}`;
 }
 
+/** One digit per control qubit, the first value is the default. */
+function controlValueOptions(label: string): TestableOption[] {
+  const count = controlValues({ label }).length;
+  if (count === 0) return [];
+  const values = count === 1 ? ["1", "0"] : ["11", "10", "01", "00"];
+  return [
+    {
+      key: "controlValue",
+      label: "Control Value",
+      values: label === "CU" ? ["0", "1"] : values,
+      allowed: values,
+    },
+  ];
+}
+
 function gateSpec(
   label: string,
   arity: number,
@@ -511,17 +528,20 @@ function gateSpec(
     width: 110,
     height: 110 * Math.max(1, arity),
     equalQuantumInputSizes: arity > 1,
-    options: parameterized
-      ? [
-          {
-            key: "parameter",
-            label: "Angle",
-            values: ["90", "0.5", "pi/2"],
-            numericExpression: true,
-            required: true,
-          },
-        ]
-      : [],
+    options: [
+      ...(parameterized
+        ? [
+            {
+              key: "parameter",
+              label: "Angle",
+              values: ["90", "0.5", "pi/2"],
+              numericExpression: true,
+              required: true,
+            },
+          ]
+        : []),
+      ...controlValueOptions(label),
+    ],
     inputs: Array.from({ length: arity }, (_, i) =>
       quantumPort(
         `q${i}`,

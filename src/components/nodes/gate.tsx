@@ -5,7 +5,12 @@ import { shallow } from "zustand/shallow";
 import { awareness } from "@/yjs";
 import { computeQubitIndices } from "@/lib/qubitIndexing";
 import { u_gate_parameters } from "@/constants";
-import { GateSettings, hasGateSettings } from "./gateSettings";
+import { ControlledGateImage } from "./controlledGateImage";
+import {
+  GateSettings,
+  hasGateSettings,
+  innerSettingsHeight,
+} from "./gateSettings";
 
 const selector = (state: {
   selectedNode: Node | null;
@@ -98,6 +103,9 @@ export const GateNode = memo((node: Node) => {
     }
   }, [node, experienceLevel, data.label, node?.data, node?.id]);
   const baseSize = 110;
+  const innerHeight = innerSettingsHeight(data.label);
+  // center of the symbol, above the fields inside the block
+  const symbolTop = `calc(50% - ${innerHeight / 2}px)`;
   const handleCount = isThreeQubit ? 3 : isTwoQubit ? 2 : isQubit ? 0 : 1;
 
   const dynamicSize = handleCount <= 1 ? baseSize : baseSize * handleCount;
@@ -152,7 +160,8 @@ export const GateNode = memo((node: Node) => {
         }
         style={{
           borderColor,
-          boxShadow: hasGateSettings(data.label) ? undefined : glow,
+          boxShadow:
+            hasGateSettings(data.label) && !innerHeight ? undefined : glow,
           width: `${baseSize}px`,
           height: `${dynamicSize}px`,
         }}
@@ -167,14 +176,23 @@ export const GateNode = memo((node: Node) => {
           </div>
         )}
 
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center font-bold z-0 text-xl">
+        <div
+          className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 text-center font-bold z-0 text-xl"
+          style={{ top: symbolTop }}
+        >
           {(experienceLevel === "pioneer" || isLabelOnly) &&
             (data.label === "Qubit Circuit" ? (
               "|0⟩"
             ) : data.label === "CNOT" ? (
-              <img src="CNOT.png" alt="CNOT gate" className="w-5 h-15" />
+              <ControlledGateImage
+                data={data}
+                src="CNOT.png"
+                alt="CNOT gate"
+                className="w-5 h-15"
+              />
             ) : data.label === "Toffoli" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="Toffoli.png"
                 alt="Toffoli gate"
                 className="w-5 h-15 object-fit object-center"
@@ -182,61 +200,71 @@ export const GateNode = memo((node: Node) => {
             ) : data.label === "SWAP" ? (
               <img src="SWAP.png" alt="SWAP gate" className="w-5 h-15" />
             ) : data.label === "CSWAP" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CSWAP.png"
                 alt="CSWAP gate"
                 className="w-5 h-15 object-fit object-center"
               />
             ) : data.label === "CY" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CY.png"
                 alt="CY gate"
                 className="w-8 h-18 object-fit object-center translate-y-1"
               />
             ) : data.label === "CZ" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CZ.png"
                 alt="CZ gate"
                 className="w-8 h-18 object-fit object-center translate-y-1"
               />
             ) : data.label === "CH" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CH.png"
                 alt="CH gate"
                 className="w-9 h-19 object-fit object-center translate-y-1"
               />
             ) : data.label === "CRX(θ)" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CRX.png"
                 alt="CRX gate"
                 className="w-12 h-22 object-fit object-center"
               />
             ) : data.label === "CRY(θ)" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CRY.png"
                 alt="CRY gate"
                 className="w-12 h-22 object-fit object-center"
               />
             ) : data.label === "CRZ(θ)" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CRZ.png"
                 alt="CRZ gate"
                 className="w-12 h-22 object-fit object-center"
               />
             ) : data.label === "CU(θ,φ,λ,γ)" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CU.png"
                 alt="CU gate"
-                className="w-14 h-19 object-fit object-center translate-y-1"
+                className="w-[54px] h-19 object-fit object-center translate-y-1"
               />
             ) : data.label === "CU" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CU.png"
                 alt="CU gate"
-                className="w-14 h-19 object-fit object-center translate-y-1"
+                className="w-[54px] h-19 object-fit object-center translate-y-1"
               />
             ) : data.label === "CP(λ)" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CP.png"
                 alt="CP gate"
                 className="w-10 h-22 object-fit object-center"
@@ -265,17 +293,22 @@ export const GateNode = memo((node: Node) => {
               data.label
             ))}
         </div>
-        <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-center font-bold z-0 text-xl">
+        <div
+          className="absolute -translate-x-1/2 -translate-y-1/2 text-center font-bold z-0 text-xl"
+          style={{ top: symbolTop }}
+        >
           {experienceLevel === "explorer" &&
             (data.label === "CNOT" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="cnotBeginner.png"
                 alt="CNOT gate"
                 style={{ width: "80px", height: "200px", marginLeft: "68px" }}
                 className=""
               />
             ) : data.label === "Toffoli" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="toffoliBeginner.png"
                 alt="Toffoli gate"
                 style={{ width: "80px", height: "270px", marginLeft: "68px" }}
@@ -301,7 +334,8 @@ export const GateNode = memo((node: Node) => {
                 className=""
               />
             ) : data.label === "CSWAP" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="cswapBeginner.png"
                 alt="Controlled-SWAP gate"
                 style={{
@@ -313,56 +347,64 @@ export const GateNode = memo((node: Node) => {
                 className=""
               />
             ) : data.label === "CY" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="cyBeginner.png"
                 alt="Controlled-Y gate"
                 style={{ width: "80px", height: "200px", marginLeft: "68px" }}
                 className=""
               />
             ) : data.label === "CZ" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="czBeginner.png"
                 alt="Controlled-Z gate"
                 style={{ width: "80px", height: "200px", marginLeft: "68px" }}
                 className=""
               />
             ) : data.label === "CH" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="chBeginner.png"
                 alt="Controlled-H gate"
                 style={{ width: "80px", height: "200px", marginLeft: "68px" }}
                 className=""
               />
             ) : data.label === "CRX(θ)" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="crxBeginner.png"
                 alt="Controlled-Rotate-X gate"
                 style={{ width: "80px", height: "200px", marginLeft: "68px" }}
                 className=""
               />
             ) : data.label === "CRY(θ)" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="cryBeginner.png"
                 alt="Controlled-Rotate-Y gate"
                 style={{ width: "80px", height: "200px", marginLeft: "68px" }}
                 className=""
               />
             ) : data.label === "CRZ(θ)" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="crzBeginner.png"
                 alt="Controlled-Rotate-Z gate"
                 style={{ width: "80px", height: "200px", marginLeft: "68px" }}
                 className=""
               />
             ) : data.label === "CU" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CU_beginner.png"
                 alt="CU gate"
                 className=""
                 style={{ width: "80px", height: "200px", marginLeft: "68px" }}
               />
             ) : data.label === "CP(λ)" ? (
-              <img
+              <ControlledGateImage
+                data={data}
                 src="CP.png"
                 alt="CP gate"
                 className="w-10 h-22 object-fit object-center"
@@ -378,21 +420,21 @@ export const GateNode = memo((node: Node) => {
               <img
                 src="rotatexBeginner.png"
                 alt="Rotate-X gate"
-                style={{ width: "300px", height: "100px", marginLeft: "55px" }}
+                style={{ width: "84px", height: "78px", marginLeft: "67px" }}
                 className=""
               />
             ) : data.label === "RY(θ)" ? (
               <img
                 src="rotateyBeginner.png"
                 alt="Rotate-Y gate"
-                style={{ width: "300px", height: "100px", marginLeft: "55px" }}
+                style={{ width: "84px", height: "78px", marginLeft: "67px" }}
                 className=""
               />
             ) : data.label === "RZ(θ)" ? (
               <img
                 src="rotatezBeginner.png"
                 alt="Rotate-Z gate"
-                style={{ width: "300px", height: "100px", marginLeft: "55px" }}
+                style={{ width: "84px", height: "78px", marginLeft: "67px" }}
                 className=""
               />
             ) : data.label === "SDG" ? (

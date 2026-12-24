@@ -3655,8 +3655,11 @@ If none apply, return { "algorithms": [] }.
 
           ...(def.type === GateNode &&
             [...parameterized_one_qubit, ...parameterized_two_qubit].includes(
-              def.label,
+              def.data?.label ?? def.label,
             ) && { parameterType: preferredAngleUnit }),
+
+          // e.g. the label and control value of a controlled-0 gate
+          ...(def.type === GateNode && def.data),
 
           // =====================================
           // PLUGIN NODE DATA
