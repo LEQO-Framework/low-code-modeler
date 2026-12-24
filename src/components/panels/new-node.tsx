@@ -16,6 +16,7 @@ import {
 } from "../modals/domainProfileModal";
 import { domainBlockIcon } from "@/lib/domainBlockIcon";
 import { templateIconSrc } from "@/lib/templatePreview";
+import { EXAMPLE_TEMPLATE, type PaletteView } from "../tours/exampleData";
 
 const selector = (state: {
   compact: boolean;
@@ -92,9 +93,15 @@ interface AddNodePanelProps {
     data: Record<string, string>,
     point?: { x: number; y: number },
   ) => boolean;
+  /** Set while a tour shows the palette; replaces the open category and the search. */
+  tourView?: PaletteView | null;
 }
 
-export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
+export const AddNodePanel = ({
+  onAddNode,
+  onPlaceNode,
+  tourView,
+}: AddNodePanelProps) => {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeSubcategories, setActiveSubcategories] = useState<Set<string>>(
     new Set(),
@@ -119,8 +126,12 @@ export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
     } else {
       baseCategories = staticCategories;
     }
+    const shownTemplates =
+      userTemplates.length === 0 && tourView?.category === consts.templates
+        ? [EXAMPLE_TEMPLATE]
+        : userTemplates;
     // no user templates: only return standard templates (baseCategories)
-    if (userTemplates.length === 0) return baseCategories;
+    if (shownTemplates.length === 0) return baseCategories;
 
     // else: deep copy of staticCategories + user templates as Subcategory
     return {
@@ -130,14 +141,38 @@ export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
         content: {
           "Standard Templates": baseCategories[consts.templates]?.content,
           // Shows the preview of each model (or a schematic of it) instead of a generic icon.
-          "User Templates": userTemplates.map((template) => ({
+          "User Templates": shownTemplates.map((template) => ({
             ...template,
+            displayName: template.name || template.label,
             icon: templateIconSrc(template),
           })),
         },
       },
     };
-  }, [userTemplates, domainProfile, allDomainProfiles]);
+  }, [userTemplates, domainProfile, allDomainProfiles, tourView]);
+
+  // Show the block that a tour talks about.
+  useEffect(() => {
+    const target = tourView?.block
+      ? "palette-block"
+      : tourView?.subcategory && "palette-user-templates";
+    if (!target) return;
+    const scrollToTarget = () => {
+      const aside = asideRef.current;
+      const element = aside?.querySelector(`[data-tour="${target}"]`);
+      if (!aside || !element) return;
+      const area = aside.getBoundingClientRect();
+      const { top, height } = element.getBoundingClientRect();
+      aside.scrollTop +=
+        top - area.top - Math.max((area.height - height) / 2, 0);
+    };
+    scrollToTarget();
+    // The pictures of the blocks above load later and move the block down.
+    const timers = [150, 400, 800].map((ms) =>
+      window.setTimeout(scrollToTarget, ms),
+    );
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [tourView]);
 
   const defaultOpenSubcategories = useMemo(() => {
     const open = new Set<string>();
@@ -929,6 +964,7 @@ export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
   const renderTile = (node: Node) => {
     const src = iconSrc(node);
     const name = nodeName(node);
+    const isTourBlock = !!tourView?.block && node.label === tourView.block;
     // multi-qubit gates (CNOT, SWAP, Toffoli, ...) are tall and narrow pictures: give
     // them a taller preview so they are not shrunk to a sliver
     const aspect = src ? iconAspects[src] : undefined;
@@ -949,7 +985,8 @@ export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
     return (
       <div
         key={node.label}
-        className={`${large ? "col-span-full " : ""}palette-tile flex flex-col items-center gap-1 rounded-md border border-gray-200 bg-white p-1.5 cursor-grab active:cursor-grabbing hover:border-blue-400 hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition select-none`}
+        data-tour={isTourBlock ? "palette-block" : undefined}
+        className={`${large ? "col-span-full " : ""}${isTourBlock ? "ring-4 ring-blue-500 " : ""}palette-tile flex flex-col items-center gap-1 rounded-md border border-gray-200 bg-white p-1.5 cursor-grab active:cursor-grabbing hover:border-blue-400 hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 transition select-none`}
         onDragStart={(event) => onDragStart(event, node)}
         onDoubleClick={() => placeNode(node)}
         onKeyDown={(event) => {
@@ -1079,7 +1116,7 @@ export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
           </p>
         </div>
 
-        {searchQuery ? (
+        {searchQuery && !tourView ? (
           <div className="mb-4">
             {filteredNodes.length > 0 ? (
               <>
@@ -1111,7 +1148,9 @@ export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
                   category === DATA_TYPES_CATEGORY
                     ? consts.dataTypes
                     : category;
-                const isOpen = activeCategory === category;
+                const isOpen = tourView
+                  ? categoryName === tourView.category
+                  : activeCategory === category;
 
                 return (
                   <section
@@ -1171,9 +1210,19 @@ export const AddNodePanel = ({ onAddNode, onPlaceNode }: AddNodePanelProps) => {
                               )
                               .map(([subcategory, subGroup]) => {
                                 const key = `${category}-${subcategory}`;
-                                const subOpen = activeSubcategories.has(key);
+                                const subOpen = tourView
+                                  ? (tourView.subcategory ?? subcategory) ===
+                                    subcategory
+                                  : activeSubcategories.has(key);
                                 return (
-                                  <div key={subcategory}>
+                                  <div
+                                    key={subcategory}
+                                    data-tour={
+                                      subcategory === "User Templates"
+                                        ? "palette-user-templates"
+                                        : undefined
+                                    }
+                                  >
                                     <button
                                       className="w-full flex items-center gap-2 rounded px-1 py-1.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-100"
                                       onClick={() => toggleSubcategory(key)}

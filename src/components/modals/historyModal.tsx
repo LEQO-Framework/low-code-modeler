@@ -222,6 +222,9 @@ export const HistoryModal = ({
         <>
           <div className="relative">
             <button
+              data-tour="history-refresh"
+              title="Refresh"
+              aria-label="Refresh"
               className="btn btn-primary btn-sm absolute top-0 right-0"
               onClick={onRefresh}
             >

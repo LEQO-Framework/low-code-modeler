@@ -301,6 +301,7 @@ export default function PromptFlowModal({
           footer={
             <div className="flex justify-end space-x-2">
               <button
+                data-tour="gen-generate"
                 className="btn btn-primary"
                 onClick={handleSubmitMissingValues}
                 disabled={

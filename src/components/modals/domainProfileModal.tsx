@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useId } from "react";
 import Modal from "./Modal";
+import { EXAMPLE_PROFILE } from "../tours/exampleData";
 import { categories, CategoryEntry } from "../panels/categories";
 import {
   ImageIcon,
@@ -1322,6 +1323,9 @@ export function MappingEditor({
   );
 }
 
+const EXAMPLE_NODES = toEditableNodesFromDomainProfile(EXAMPLE_PROFILE);
+const EXAMPLE_ENUMS = toEditableEnums(EXAMPLE_PROFILE.domainEnums);
+
 export default function DomainProfileTableModal({
   open,
   onClose,
@@ -1332,6 +1336,7 @@ export default function DomainProfileTableModal({
   onEditProfile,
   onSaveProfiles,
   onDuplicateProfile,
+  showExample = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -1343,20 +1348,27 @@ export default function DomainProfileTableModal({
   /** Persists the saved-profile list after deleting / reordering */
   onSaveProfiles: (profiles: DomainProfile[]) => void;
   onDuplicateProfile: (index: number) => void;
+  /** Shows an example instead of the entered profile (tutorial). The input itself is kept. */
+  showExample?: boolean;
 }) {
-  const [localNodes, setLocalNodes] = useState<EditableNodeProfile[]>([]);
+  const [ownNodes, setLocalNodes] = useState<EditableNodeProfile[]>([]);
 
-  const [localEnums, setLocalEnums] = useState<EditableEnumProfile[]>([]);
+  const [ownEnums, setLocalEnums] = useState<EditableEnumProfile[]>([]);
 
-  const [removedEnumNames, setRemovedEnumNames] = useState<string[]>([]);
+  const [ownRemovedEnumNames, setRemovedEnumNames] = useState<string[]>([]);
 
-  const [profileName, setProfileName] = useState("");
+  const [ownProfileName, setProfileName] = useState("");
+
+  const localNodes = showExample ? EXAMPLE_NODES : ownNodes;
+  const localEnums = showExample ? EXAMPLE_ENUMS : ownEnums;
+  const removedEnumNames = showExample ? [] : ownRemovedEnumNames;
+  const profileName = showExample ? EXAMPLE_PROFILE.name : ownProfileName;
 
   const [draggedProfileIndex, setDraggedProfileIndex] = useState<number | null>(
     null,
   );
 
-  const [duplicateWarning, setDuplicateWarning] = useState<{
+  const [ownDuplicateWarning, setDuplicateWarning] = useState<{
     originalName: string;
     versionedName: string;
   } | null>(null);
@@ -1368,7 +1380,19 @@ export default function DomainProfileTableModal({
   const [draftProfiles, setDraftProfiles] = useState<DomainProfile[] | null>(
     null,
   );
-  const shownProfiles = draftProfiles ?? profiles;
+  const duplicateWarning = showExample ? null : ownDuplicateWarning;
+  const ownProfiles = draftProfiles ?? profiles;
+  const shownProfiles =
+    showExample && ownProfiles.length === 0 ? [EXAMPLE_PROFILE] : ownProfiles;
+
+  const [profileSearch, setProfileSearch] = useState("");
+  const profileQuery = showExample ? "" : profileSearch.trim().toLowerCase();
+  // The rows keep their index in the whole list, all actions refer to it.
+  const foundProfiles = shownProfiles
+    .map((profile, index) => ({ profile, index }))
+    .filter(({ profile }) =>
+      (profile.name ?? "").toLowerCase().includes(profileQuery),
+    );
   const hasUnsavedProfileChanges = draftProfiles !== null;
   const unsavedChangesHint = hasUnsavedProfileChanges
     ? "Save or cancel your changes first"
@@ -1383,6 +1407,7 @@ export default function DomainProfileTableModal({
       setLocalEnums([]);
       setProfileName("");
       setDraggedProfileIndex(null);
+      setProfileSearch("");
       setDuplicateWarning(null);
       setActiveTab("create");
       return;
@@ -1488,7 +1513,7 @@ export default function DomainProfileTableModal({
 
   const validation: DomainProfileValidation = validateDomainProfile({
     profileName,
-    otherProfileNames: profiles
+    otherProfileNames: (showExample ? [] : profiles)
       .filter((_, index) => index !== editingProfileIndex)
       .map((profile) => profile.name),
     nodes: localNodes,
@@ -1852,23 +1877,34 @@ export default function DomainProfileTableModal({
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProfileName("");
-                    setLocalNodes([]);
-                    setLocalEnums([]);
-                    setRemovedEnumNames([]);
-                    setDuplicateWarning(null);
-                    setActiveTab("create");
-                  }}
-                  className="flex items-center gap-2 bg-blue-600 text-white px-3 py-2 rounded-md hover:bg-blue-700 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-                  disabled={hasUnsavedProfileChanges}
-                  title={unsavedChangesHint}
-                >
-                  <Plus size={16} />
-                  Create Profile
-                </button>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    placeholder="Search profiles..."
+                    aria-label="Search profiles"
+                    className="border rounded-md px-3 py-2 text-sm bg-white min-w-[220px] focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    value={profileSearch}
+                    onChange={(e) => setProfileSearch(e.target.value)}
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileName("");
+                      setLocalNodes([]);
+                      setLocalEnums([]);
+                      setRemovedEnumNames([]);
+                      setDuplicateWarning(null);
+                      setActiveTab("create");
+                    }}
+                    className="flex items-center gap-2 bg-blue-600 text-white px-3 py-2 rounded-md hover:bg-blue-700 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={hasUnsavedProfileChanges}
+                    title={unsavedChangesHint}
+                  >
+                    <Plus size={16} />
+                    Create Profile
+                  </button>
+                </div>
               </div>
 
               {shownProfiles.length === 0 ? (
@@ -1881,12 +1917,16 @@ export default function DomainProfileTableModal({
                     Create your first domain profile to see it here.
                   </p>
                 </div>
+              ) : foundProfiles.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-10 text-center text-sm text-gray-500">
+                  No profiles match your search.
+                </div>
               ) : (
                 <div className="space-y-2">
-                  {shownProfiles.map((profile, index) => (
+                  {foundProfiles.map(({ profile, index }) => (
                     <div
                       key={`${profile.name}-${index}`}
-                      draggable
+                      draggable={!profileQuery}
                       onDragStart={() => setDraggedProfileIndex(index)}
                       onDragOver={(event) => event.preventDefault()}
                       onDrop={() => handleDropProfile(index)}
@@ -1898,8 +1938,16 @@ export default function DomainProfileTableModal({
                       }`}
                     >
                       <span
-                        className="cursor-grab text-gray-400 hover:text-gray-600"
-                        title="Drag to reorder"
+                        className={
+                          profileQuery
+                            ? "cursor-not-allowed text-gray-200"
+                            : "cursor-grab text-gray-400 hover:text-gray-600"
+                        }
+                        title={
+                          profileQuery
+                            ? "Clear the search to reorder"
+                            : "Drag to reorder"
+                        }
                       >
                         <GripVertical size={18} />
                       </span>

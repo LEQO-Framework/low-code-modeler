@@ -1,18 +1,11 @@
 import { ChevronRight, CheckCircle2 } from "lucide-react";
-import { tours, TourDef, TourId } from "./registry";
+import { subToursByGroup, TourId } from "./registry";
 import { startTour } from "./tourstore";
 import { loadCompleted } from "./TourRunner";
  
 /** List of all sub-tours, grouped like the toolbar. Used as the last step of the main tour. */
 export function FeatureHub({ origin = "hub" }: { origin?: "hub" | "menu" }) {
   const completed = loadCompleted();
- 
-  // Every tour except the main one, grouped by toolbar section, in registry order.
-  const groups = new Map<string, TourDef[]>();
-  for (const t of Object.values(tours)) {
-    if (t.id === "main") continue;
-    groups.set(t.group, [...(groups.get(t.group) ?? []), t]);
-  }
  
   const open = (id: TourId) => startTour(id, origin);
  
@@ -22,8 +15,8 @@ export function FeatureHub({ origin = "hub" }: { origin?: "hub" | "menu" }) {
         Qonstruct has more features in the toolbar. Pick one for a short, hands-on tour:
       </p>
  
-      <div className="space-y-3">
-        {[...groups].map(([group, items]) => (
+      <div className="max-h-[50vh] space-y-3 overflow-y-auto pr-1">
+        {subToursByGroup().map(([group, items]) => (
           <div key={group}>
             <div className="mb-1 text-[10px] font-semibold text-gray-600 tracking-wide">
               {group}
@@ -58,7 +51,7 @@ export function FeatureHub({ origin = "hub" }: { origin?: "hub" | "menu" }) {
       </div>
  
       <p className="mt-3 text-xs text-gray-500">
-        You can start these anytime with the ? button in each dialog.
+        You can start these anytime from the ? menu in the toolbar or with the ? button in each dialog.
       </p>
     </div>
   );

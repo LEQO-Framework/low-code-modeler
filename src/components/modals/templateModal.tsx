@@ -2,12 +2,15 @@ import React, { useState, useEffect } from "react";
 import Modal from "./Modal";
 import { Download, Upload, Trash2, ImageIcon } from "lucide-react";
 import { templateIconSrc } from "@/lib/templatePreview";
+import { EXAMPLE_TEMPLATE } from "../tours/exampleData";
 
 interface ManageTemplateModalProps {
   open: boolean;
   onClose: () => void;
   templates: any[];
   onSave: (updatedTemplates: any[]) => void;
+  /** Shows an example while the library is empty (tutorial). It is only displayed, never saved. */
+  showExample?: boolean;
 }
 
 export const ManageTemplateModal = ({
@@ -15,6 +18,7 @@ export const ManageTemplateModal = ({
   onClose,
   templates,
   onSave,
+  showExample = false,
 }: ManageTemplateModalProps) => {
   const [localTemplates, setLocalTemplates] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -32,11 +36,14 @@ export const ManageTemplateModal = ({
     }
   }, [toast]);
 
-  const filteredTemplates = localTemplates.filter(
-    (t) =>
-      t.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.description?.toLowerCase().includes(searchQuery.toLowerCase()),
-  );
+  const isExampleShown = showExample && localTemplates.length === 0;
+  const filteredTemplates = isExampleShown
+    ? [EXAMPLE_TEMPLATE]
+    : localTemplates.filter(
+        (t) =>
+          t.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          t.description?.toLowerCase().includes(searchQuery.toLowerCase()),
+      );
 
   // Copy the templates when the dialog opens, so that Cancel discards all changes made in the dialog.
   useEffect(() => {
@@ -322,7 +329,7 @@ export const ManageTemplateModal = ({
               </div>
             </div>
 
-            {localTemplates.length === 0 ? (
+            {localTemplates.length === 0 && !isExampleShown ? (
               <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-10 text-center">
                 <div className="text-sm font-medium text-gray-700">
                   No saved templates
