@@ -12,12 +12,19 @@ import {
 import { shallow } from "zustand/shallow";
 import OutputPort from "../utils/outputPort";
 import { isPositiveIntegerSize } from "../utils/outputPort";
-import { classicalConstructColor } from "@/constants";
+import { classicalConstructColor, DataTypeNode } from "@/constants";
 import { AlertCircle } from "lucide-react";
 import { findDuplicateOutputIdentifiers } from "../utils/utils";
 import { awareness } from "@/yjs";
 import { expansionFor, isBasisEncoding } from "@/lib/statePreparationGroups";
 import { expandStatePreparation } from "@/lib/circuitLevel";
+import {
+  maxErrorField,
+  maxErrorHint,
+  maxErrorProblem,
+  maxErrorText,
+  numbersOf,
+} from "@/lib/encodingError";
 
 const selector = (state: {
   selectedNode: Node | null;
@@ -46,7 +53,6 @@ const selector = (state: {
 export const StatePreparationNode = memo((node: Node) => {
   console.log("StatePreparation Node Beginning to exist");
 
-  const [bound] = useState("");
   const [quantumStateName, setQuantumStateName] = useState("Bell State φ+");
   const [showingChildren] = useState(false);
   const [sizeError, setSizeError] = useState(false);
@@ -56,7 +62,6 @@ export const StatePreparationNode = memo((node: Node) => {
   const [encodingType, setEncodingType] = useState("Basis Encoding");
   const [mounted, setMounted] = useState(false);
   const [startsWithDigitError, setStartsWithDigitError] = useState(false);
-  const [boundError, setBoundError] = useState(false);
 
   const [mixedView, setMixedView] = useState(false);
 
@@ -114,6 +119,15 @@ export const StatePreparationNode = memo((node: Node) => {
 
   const updateNodeInternals = useUpdateNodeInternals();
   const reactFlow = useReactFlow();
+
+  const errorField = maxErrorField(node.data);
+  const maxErrorMessage = maxErrorProblem(node.data);
+  const inputNumbers = edges
+    .filter((e) => errorField && e.target === node.id)
+    .flatMap((e) => {
+      const source = nodes.find((n) => n.id === e.source);
+      return source?.type === DataTypeNode ? numbersOf(source.data.value) : [];
+    });
 
   // A prepared state (Bell, GHZ, uniform superposition, or one collapsed from a
   // recognized group) or a basis encoding can be shown as its circuit: a group with only
@@ -175,12 +189,6 @@ export const StatePreparationNode = memo((node: Node) => {
 
     if (field === "encodingType") {
       setEncodingType(value);
-    }
-
-    if (field === "bound") {
-      const num = parseFloat(value);
-      const isValid = value === "" || (!isNaN(num) && num >= 0 && num <= 1);
-      setBoundError(!isValid);
     }
 
     node.data[field] = value;
@@ -519,7 +527,7 @@ export const StatePreparationNode = memo((node: Node) => {
               </div>
             )}
 
-          {boundError && (
+          {maxErrorMessage && (
             <div className="absolute top-2 right-[-40px] group z-20">
               <AlertCircle className="text-red-600 w-5 h-5" />
               <div
@@ -534,7 +542,7 @@ export const StatePreparationNode = memo((node: Node) => {
                     : "110px",
                 }}
               >
-                Bound must be a number between 0 and 1.
+                {maxErrorMessage}
               </div>
             </div>
           )}
@@ -623,82 +631,42 @@ export const StatePreparationNode = memo((node: Node) => {
                     }}
                     onChange={(e) => handleStateChange(e, "encodingType")}
                   >
-                    <option value="basis">Basis Encoding</option>
-                    <option value="amplitude">Amplitude Encoding</option>
-                    <option value="angle">Angle Encoding</option>
-                    <option value="custom">Custom Encoding</option>
-                    <option value="matrix">Matrix Encoding</option>
+                    {/* same values as ENCODINGS in backend.ts */}
+                    <option value="Basis Encoding">Basis Encoding</option>
+                    <option value="Amplitude Encoding">
+                      Amplitude Encoding
+                    </option>
+                    <option value="Angle Encoding">Angle Encoding</option>
+                    <option value="Custom Encoding">Custom Encoding</option>
+                    <option value="Matrix Encoding">Matrix Encoding</option>
+                    <option value="Schmidt Decomposition">
+                      Schmidt Decomposition
+                    </option>
                   </select>
+                </>
+              )}
 
-                  {!node.data.encodingType.includes("Basis") &&
-                    !node.data.encodingType.includes("Angle") &&
-                    !node.data.encodingType.includes("Custom") && (
-                      <>
-                        <label className="text-sm text-black block mt-2">
-                          Error Bound:
-                        </label>
-                        <input
-                          className="w-full p-1 mt-1 text-sm text-center text-black border-2 border-blue-300 rounded-full"
-                          type="text"
-                          id="bound"
-                          value={node.data.bound || bound}
-                          onChange={(e) => handleStateChange(e, "bound")}
-                          placeholder="Enter bound"
-                        />
-                      </>
+              {errorField && (
+                <>
+                  <label className="text-sm text-black block mt-2">
+                    Max Error:
+                  </label>
+                  <input
+                    className={cn(
+                      "w-full p-1 mt-1 text-sm text-center text-black border-2 rounded-full",
+                      maxErrorMessage ? "border-red-500" : "border-blue-300",
                     )}
-
-                  {node.data.encodingType === "Basis Encoding" && (
-                    <>
-                      <label className="text-sm text-black block mt-2">
-                        Decimal Precision:
-                      </label>
-                      <input
-                        className="w-full p-1 mt-1 text-sm text-center text-black border-2 border-blue-300 rounded-full"
-                        type="number"
-                        min="0"
-                        value={node.data.decimalPrecision ?? ""}
-                        onChange={(e) =>
-                          handleStateChange(e, "decimalPrecision")
-                        }
-                        placeholder="e.g. 1"
-                      />
-                    </>
-                  )}
-                </>
-              )}
-
-              {(node.data.label === "Amplitude Encoding" ||
-                node.data.label === "Matrix Encoding" ||
-                node.data.label === "Schmidt Decomposition") && (
-                <>
-                  <label className="text-sm text-black block mt-2">
-                    Error Bound:
-                  </label>
-                  <input
-                    className="w-full p-1 mt-1 text-sm text-center text-black border-2 border-blue-300 rounded-full"
                     type="text"
-                    id="bound"
-                    value={node.data.bound || bound}
-                    onChange={(e) => handleStateChange(e, "bound")}
-                    placeholder="Enter bound"
+                    id="maxError"
+                    value={node.data[errorField] ?? maxErrorText(node.data)}
+                    onChange={(e) => handleStateChange(e, errorField)}
+                    placeholder={
+                      errorField === "maxError" ? "e.g. 0.005" : "e.g. 0.05"
+                    }
                   />
-                </>
-              )}
-
-              {node.data.label === "Basis Encoding" && (
-                <>
-                  <label className="text-sm text-black block mt-2">
-                    Decimal Precision:
-                  </label>
-                  <input
-                    className="w-full p-1 mt-1 text-sm text-center text-black border-2 border-blue-300 rounded-full"
-                    type="number"
-                    min="0"
-                    value={node.data.decimalPrecision ?? ""}
-                    onChange={(e) => handleStateChange(e, "decimalPrecision")}
-                    placeholder="e.g. 1"
-                  />
+                  <p className="text-xs text-gray-600 text-center mt-1 min-h-8">
+                    {!maxErrorMessage && maxErrorHint(node.data, inputNumbers)}
+                  </p>
                 </>
               )}
 

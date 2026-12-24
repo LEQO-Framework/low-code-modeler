@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import OutputPort from "../utils/outputPort";
 import { awareness } from "@/yjs";
 import { AlertCircle } from "lucide-react";
+import { balancedMaskError } from "@/lib/deutschJozsa";
 
 const selector = (state: any) => ({
   updateNodeValue: state.updateNodeValue,
@@ -36,15 +37,35 @@ export const DeutschJozsaNode = memo((node: Node) => {
   const [_hasPioneerUser, setHasPioneerUser] = useState(false);
   const [_hasExplorerUser, setHasExplorerUser] = useState(false);
   const [missingQubitsError, setMissingQubitsError] = useState(false);
-  const [missingMaskError, setMissingMaskError] = useState(false);
+  const [maskError, setMaskError] = useState<string | null>(null);
+
+  // the fields show these defaults, so validation and compilation have to see them too
+  useEffect(() => {
+    const defaults = {
+      numQubits: 3,
+      oracleType: "balanced",
+      balancedMask: 5,
+      constantValue: 0,
+    };
+    for (const [field, value] of Object.entries(defaults)) {
+      if (data[field] === undefined) updateNodeValue(id, field, value);
+    }
+  }, [id]);
 
   useEffect(() => {
     setMissingQubitsError(numQubitsStr.trim() === "");
 
-    if (oracleType === "balanced") {
-      setMissingMaskError(balancedMaskStr.trim() === "");
+    if (oracleType !== "balanced") {
+      setMaskError(null);
+    } else if (balancedMaskStr.trim() === "") {
+      setMaskError("Balanced mask is required.");
     } else {
-      setMissingMaskError(false);
+      setMaskError(
+        balancedMaskError(
+          parseInt(numQubitsStr, 10),
+          parseInt(balancedMaskStr, 10),
+        ),
+      );
     }
   }, [numQubitsStr, balancedMaskStr, oracleType]);
 
@@ -149,7 +170,7 @@ export const DeutschJozsaNode = memo((node: Node) => {
             </div>
           )}
 
-          {missingMaskError && (
+          {maskError && (
             <div className="absolute top-2 right-[-40px] group z-20">
               <AlertCircle className="text-red-600 w-5 h-5" />
               <div
@@ -158,7 +179,7 @@ export const DeutschJozsaNode = memo((node: Node) => {
                   top: missingQubitsError ? "50px" : "35px",
                 }}
               >
-                Balanced mask is required.
+                {maskError}
               </div>
             </div>
           )}

@@ -265,7 +265,11 @@ function encodingTypeFor(
   return spec.options
     .find((o) => o.key === "encodingType")
     ?.allowed?.map(String)
-    .find((v) => encodingKind(v) === kind && v.includes("Encoding"));
+    .find(
+      (v) =>
+        encodingKind(v) === kind &&
+        (v.includes("Encoding") || v.includes("Decomposition")),
+    );
 }
 
 /**
@@ -318,7 +322,7 @@ function fileContentMutator(
 function encodingValueMutator(
   id: string,
   name: string,
-  kind: "amplitude" | "matrix",
+  kind: "amplitude" | "matrix" | "schmidt",
   value: string,
   reason: string,
 ): ErrorMutator {
@@ -499,6 +503,20 @@ export const ERROR_MUTATORS: ErrorMutator[] = [
     "amplitude",
     "0.6,0.8,0",
     "amplitude encoding requires 2^n amplitudes (this vector has 3)",
+  ),
+  encodingValueMutator(
+    "schmidt-length",
+    "State vector length not a power of two",
+    "schmidt",
+    "1,0,1",
+    "Schmidt decomposition requires 2^n amplitudes (this vector has 3)",
+  ),
+  encodingValueMutator(
+    "schmidt-zero-vector",
+    "Zero state vector",
+    "schmidt",
+    "0,0,0,0",
+    "Schmidt decomposition requires a state vector that is not zero",
   ),
   {
     id: "invalid-count",

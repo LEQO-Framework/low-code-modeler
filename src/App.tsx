@@ -39,6 +39,8 @@ import { nodesConfig, tutorial } from "./config/site";
 import { appendHistory, useStore } from "./config/store";
 import { expandsWithoutQasm, openBlock } from "./lib/circuitLevel";
 import { analyzeComponents } from "./lib/componentAnalyzer";
+import { balancedMaskError } from "./lib/deutschJozsa";
+import { maxErrorProblem } from "./lib/encodingError";
 import { buildTemplateInsertion } from "./lib/templateInsert";
 import { useShallow } from "zustand/react/shallow";
 import { findNodeDefinition, handleDragOver } from "./lib/utils";
@@ -58,8 +60,11 @@ import "./index.css";
 import { Placement } from "react-joyride";
 import {
   BackendJobFailedError,
+  cuMatrixFormatError,
+  measurementBasisError,
   failedJobError,
   isPythonImplementation,
+  isZeroIterations,
   startCompile,
 } from "./backend";
 import {
@@ -84,6 +89,8 @@ import {
   SplitterNode,
   MergerNode,
   DataTypeNode,
+  parameterized_one_qubit,
+  parameterized_two_qubit,
 } from "./constants";
 import { TourRunner } from "./components/tours/TourRunner";
 import { TourEnv, TourStep } from "./components/tours/registry";
@@ -140,6 +147,10 @@ import { TestingModal } from "./components/modals/testingModal";
 import { validateModelStructure } from "./lib/modelValidation";
 import { validateFileContents } from "./lib/fileValidation";
 import { UNARY_OPERATORS } from "./lib/nodeSpecs";
+import {
+  loadPreferredAngleUnit,
+  savePreferredAngleUnit,
+} from "./lib/gateAngles";
 import { portTypeIndex, withPortTypes } from "./lib/portTypes";
 import {
   EdgeHighlightMarkers,
@@ -688,6 +699,9 @@ function App() {
   const [collaborationEndpoint, setCollaborationEndpoint] =
     usePersistedEndpoint("collaboration", DEFAULT_COLLABORATION_ENDPOINT);
   const [activeTab, setActiveTab] = useState("editor");
+  const [preferredAngleUnit, setPreferredAngleUnit] = useState(
+    loadPreferredAngleUnit,
+  );
   const [warningExecution, setWarningExecution] = useState(false);
   const [contextMenu, setContextMenu] = useState<{
     visible: boolean;
@@ -1067,6 +1081,8 @@ If none apply, return { "algorithms": [] }.
     setCompact(newValues.compactVisualization);
     setCompactVisualization(newValues.compactVisualization);
     setExperienceLevel(newValues.experienceLevel);
+    setPreferredAngleUnit(newValues.preferredAngleUnit);
+    savePreferredAngleUnit(newValues.preferredAngleUnit);
     setCompletionGuaranteed(newValues.completionGuaranteed);
     setAutoConnectOnEdgeDrop(newValues.autoConnectOnEdgeDrop);
     setAutoConnectOnSameLine(newValues.autoConnectOnSameLine);
@@ -1940,7 +1956,9 @@ If none apply, return { "algorithms": [] }.
       showToast(
         error instanceof BackendJobFailedError
           ? `Transformation of model ${id} failed: ${error.message}`
-          : "Error during result generation for model " + id + ".",
+          : error instanceof Error
+            ? `Error during result generation for model ${id}: ${error.message}`
+            : "Error during result generation for model " + id + ".",
         "error",
       );
       setLoading(false);
@@ -2225,6 +2243,8 @@ If none apply, return { "algorithms": [] }.
             "Basis Encoding",
             "Angle Encoding",
             "Amplitude Encoding",
+            "Matrix Encoding",
+            "Schmidt Decomposition",
           ].includes(node.data.label)
         ) {
           const hasClassical = flow.edges?.some(
@@ -2238,6 +2258,14 @@ If none apply, return { "algorithms": [] }.
               nodeId: node.id,
               nodeType: node.type,
               description: `Node "${node.id}" has no classical data input connected.`,
+            });
+          }
+          const maxErrorMessage = maxErrorProblem(node.data);
+          if (maxErrorMessage) {
+            errors.push({
+              nodeId: node.id,
+              nodeType: node.type,
+              description: `Node "${node.id}": ${maxErrorMessage}`,
             });
           }
           if (
@@ -2359,6 +2387,17 @@ If none apply, return { "algorithms": [] }.
             description: `Indices of measurement node "${node.id}" can only contain numbers separated by commas.`,
           });
         }
+        const basisError = measurementBasisError(
+          node.data?.basis,
+          node.data?.indices,
+        );
+        if (basisError) {
+          errors.push({
+            nodeId: node.id,
+            nodeType: node.type,
+            description: `Measurement node "${node.id}": ${basisError}.`,
+          });
+        }
       }
       const value = node.data?.value;
 
@@ -2409,6 +2448,15 @@ If none apply, return { "algorithms": [] }.
           nodeId: node.id,
           nodeType: node.type,
           description: `Node "${label}" requires a condition.`,
+        });
+      } else if (
+        node.type === "controlStructureNode" &&
+        isZeroIterations(condition)
+      ) {
+        errors.push({
+          nodeId: node.id,
+          nodeType: node.type,
+          description: `Node "${label}" must repeat at least once.`,
         });
       }
 
@@ -2556,6 +2604,17 @@ If none apply, return { "algorithms": [] }.
         }
       }
 
+      if (node.type === GateNode && node.data?.label === "CU") {
+        const matrixError = cuMatrixFormatError(node.data.matrix);
+        if (matrixError) {
+          errors.push({
+            nodeId: node.id,
+            nodeType: node.type,
+            description: `CU gate "${node.id}": ${matrixError}.`,
+          });
+        }
+      }
+
       // Deutsch-Jozsa Validation
       if (
         node.type === "deutsch-jozsa" ||
@@ -2590,12 +2649,15 @@ If none apply, return { "algorithms": [] }.
               nodeType: node.type,
               description: `Deutsch-Jozsa balanced oracle requires a mask value.`,
             });
-          } else if (numQubits && mask >= 1 << numQubits) {
-            errors.push({
-              nodeId: node.id,
-              nodeType: node.type,
-              description: `Deutsch-Jozsa balanced mask ${mask} exceeds ${numQubits}-qubit input range.`,
-            });
+          } else {
+            const maskError = balancedMaskError(numQubits, mask);
+            if (maskError) {
+              errors.push({
+                nodeId: node.id,
+                nodeType: node.type,
+                description: maskError,
+              });
+            }
           }
         }
 
@@ -3718,6 +3780,14 @@ If none apply, return { "algorithms": [] }.
 
           compactOptions,
 
+          ...(def.type === GateNode &&
+            [...parameterized_one_qubit, ...parameterized_two_qubit].includes(
+              def.data?.label ?? def.label,
+            ) && { parameterType: preferredAngleUnit }),
+
+          // e.g. the label and control value of a controlled-0 gate
+          ...(def.type === GateNode && def.data),
+
           // =====================================
           // PLUGIN NODE DATA
           // =====================================
@@ -3818,6 +3888,7 @@ If none apply, return { "algorithms": [] }.
       cursors,
       myClientId,
       userName,
+      preferredAngleUnit,
     ],
   );
 
@@ -3948,6 +4019,7 @@ If none apply, return { "algorithms": [] }.
       collaborationModeOn,
       cursors,
       setTypeError,
+      addNodeToCanvas,
     ],
   );
 
@@ -6165,6 +6237,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         autoConnectOnEdgeDrop={autoConnectOnEdgeDrop}
         autoConnectOnSameLine={autoConnectOnSameLine}
         experienceLevel={experienceLevel}
+        preferredAngleUnit={preferredAngleUnit}
         collaborationMode={collaborationModeOn}
         tempCamundaEndpoint={camundaEndpoint}
         tempHostIp={hostIp}

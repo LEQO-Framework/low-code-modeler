@@ -9,6 +9,7 @@ import {
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { awareness } from "@/yjs";
+import { PortCountField } from "./portCountField";
 
 const selector = (state: {
   selectedNode: Node | null;
@@ -33,7 +34,7 @@ export const SplitterNode = memo((node: Node) => {
   const [edgesGraph, setEdgesGraph] = useState(edges);
 
   const numberInputs = 1;
-  const numberOutputs = data.numberOutputs || 2;
+  const numberOutputs = Number(data.numberOutputs) || 2;
 
   const handleCount = Math.max(2, numberOutputs);
   console.log(handleCount);
@@ -158,7 +159,7 @@ export const SplitterNode = memo((node: Node) => {
     console.log("EDGES");
     console.log(edgesToRemove);
 
-    if (edgesToRemove.length > 0) {
+    if (edgesToRemove.length !== edges.length) {
       console.log("remove edges");
       setNewEdges(edgesToRemove);
     }
@@ -244,6 +245,14 @@ export const SplitterNode = memo((node: Node) => {
                 <div className="flex items-center mt-2">{inputHandles}</div>
               </div>
             </>
+
+            <PortCountField
+              nodeId={node.id}
+              label="Outputs"
+              field="numberOutputs"
+              handlePrefix="quantumHandleSplitterOutput"
+              count={numberOutputs}
+            />
 
             <div className="absolute right-0 top-0 bottom-0 flex flex-col justify-center">
               {outputHandles}

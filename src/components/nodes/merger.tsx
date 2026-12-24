@@ -9,6 +9,7 @@ import {
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { awareness } from "@/yjs";
+import { PortCountField } from "./portCountField";
 
 const selector = (state: {
   selectedNode: Node | null;
@@ -31,7 +32,7 @@ export const MergerNode = memo((node: Node) => {
   const { edges, setNewEdges, updateNodeValue } = useStore(selector, shallow);
   const [edgesGraph, setEdgesGraph] = useState(edges);
 
-  const numberInputs = data.numberInputs || 2;
+  const numberInputs = Number(data.numberInputs) || 2;
   const numberOutputs = data.numberOutputs || 1;
 
   const handleCount = Math.max(numberInputs, 2);
@@ -96,7 +97,7 @@ export const MergerNode = memo((node: Node) => {
         new RegExp(`quantumHandleMergerInput(\\d+)${node.id}`),
       );
 
-      if (match === null) {
+      if (!match) {
         return true;
       }
 
@@ -108,12 +109,10 @@ export const MergerNode = memo((node: Node) => {
       return false;
     });
 
-    if (edgesToRemove.length > 0) {
-      // Compare old vs new, only update if different to avoid infinite loop
-      if (edgesToRemove.length !== edges.length) {
-        setNewEdges(edgesToRemove);
-        setEdgesGraph(edgesToRemove);
-      }
+    // Compare old vs new, only update if different to avoid infinite loop
+    if (edgesToRemove.length !== edges.length) {
+      setNewEdges(edgesToRemove);
+      setEdgesGraph(edgesToRemove);
     }
   }, [handleCount, numberInputs, node.id, edgesGraph]);
 
@@ -146,7 +145,7 @@ export const MergerNode = memo((node: Node) => {
     console.log("EDGES");
     console.log(edgesToRemove);
 
-    if (edgesToRemove.length > 0) {
+    if (edgesToRemove.length !== edges.length) {
       console.log("remove edges");
       setNewEdges(edgesToRemove);
     }
@@ -234,6 +233,14 @@ export const MergerNode = memo((node: Node) => {
                 <div className="flex items-center mt-2">{inputHandles}</div>
               </div>
             </>
+
+            <PortCountField
+              nodeId={node.id}
+              label="Inputs"
+              field="numberInputs"
+              handlePrefix="quantumHandleMergerInput"
+              count={numberInputs}
+            />
 
             <div className="absolute right-0 top-0 bottom-0 flex flex-col justify-center">
               {outputHandles}

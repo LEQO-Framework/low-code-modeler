@@ -1795,7 +1795,6 @@ export const encode_value = {
         ],
         identifiers: ["q244595"],
         encodingType: "Basis Encoding",
-        bound: 0,
         size: "",
         outputIdentifier: "",
         inputTypes: ["number"],

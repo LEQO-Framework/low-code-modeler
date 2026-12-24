@@ -405,7 +405,6 @@ export const useStore = create<RFState>()(
           node.data.label === "Encode Value"
         ) {
           node.data.encodingType = "";
-          node.data.bound = 0;
           node.data.size = "";
           node.data.outputIdentifier = "";
         }

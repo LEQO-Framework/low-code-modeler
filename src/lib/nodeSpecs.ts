@@ -4,6 +4,8 @@
  * generator (components/modals/testingModal.tsx).
  */
 
+import { controlValues } from "./controlValue";
+
 export const QAOA_NODE_TYPE = "qaoa";
 export const STATE_PREPARATION_NODE_TYPE = "statePreparationNode";
 export const CLASSICAL_OPERATOR_NODE_TYPE = "classicalOperatorNode";
@@ -160,6 +162,7 @@ export const dataTypeValuePools: Record<string, ValuePool> = {
   "array:edgeArray": ["[0,1],[1,2]"], // QAOA graph: list of edges
   "array:normalized": ["0.6,0.8"], // amplitude encoding: L2 norm 1, length 2^n
   "array:unitary": ["0,1,1,0"], // matrix encoding: flattened Pauli-X
+  "array:stateVector": ["1,0,0,1"], // Schmidt decomposition: Bell state, length 2^n
   number: ["1"],
   bit: ["1"],
   boolean: ["true"],
@@ -184,12 +187,12 @@ export function resolvePool(key: string, ctx: ValuePoolContext): string[] {
 
 // --- Encoding constraints (mirror the backend's encode value handlers) ---
 
-/** "Amplitude Encoding" / "amplitude" -> "amplitude" */
+/** "Amplitude Encoding" / "amplitude" -> "amplitude", "Schmidt Decomposition" -> "schmidt" */
 export function encodingKind(encodingType: unknown): string {
   return String(encodingType ?? "")
     .trim()
     .toLowerCase()
-    .replace(/\s*encoding$/, "");
+    .replace(/\s*(encoding|decomposition)$/, "");
 }
 
 /** Parses an array value ("0,1", "[0,1],[1,0]") into a flat list of numbers. */
@@ -238,6 +241,19 @@ export function checkUnitaryMatrix(values: number[]): string | null {
     }
   }
   return null;
+}
+
+/**
+ * Schmidt decomposition prepares a state vector of length 2^n (n >= 1),
+ * the backend normalizes it, so only the zero vector is rejected.
+ */
+export function checkSchmidtStateVector(values: number[]): string | null {
+  if (!isPowerOfTwo(values.length)) {
+    return `Schmidt decomposition requires 2^n amplitudes (2, 4, 8, …), but got ${values.length}`;
+  }
+  return values.every((v) => v === 0)
+    ? "Schmidt decomposition requires a state vector that is not zero"
+    : null;
 }
 
 /**
@@ -306,7 +322,9 @@ function checkEncodedValue(node: any, ctx: SpecCheckContext): string[] {
       ? checkAmplitudeVector(values)
       : kind === "matrix"
         ? checkUnitaryMatrix(values)
-        : null;
+        : kind === "schmidt"
+          ? checkSchmidtStateVector(values)
+          : null;
   return problem ? [`Input value: ${problem}.`] : [];
 }
 
@@ -328,6 +346,8 @@ export interface TestableOption {
   max?: number;
   /** Numeric value or expression with π (gate parameters). */
   numericExpression?: boolean;
+  /** Number of comma-separated numeric expressions, 1 if not set. */
+  expressionCount?: number;
   /** Format a string value must match. */
   pattern?: RegExp;
   patternDescription?: string;
@@ -468,6 +488,21 @@ function gatePortLabel(label: string, arity: number, i: number): string {
   return arity === 2 ? "Control" : `Control ${i + 1}`;
 }
 
+/** One digit per control qubit, the first value is the default. */
+function controlValueOptions(label: string): TestableOption[] {
+  const count = controlValues({ label }).length;
+  if (count === 0) return [];
+  const values = count === 1 ? ["1", "0"] : ["11", "10", "01", "00"];
+  return [
+    {
+      key: "controlValue",
+      label: "Control Value",
+      values: label === "CU" ? ["0", "1"] : values,
+      allowed: values,
+    },
+  ];
+}
+
 function gateSpec(
   label: string,
   arity: number,
@@ -493,17 +528,20 @@ function gateSpec(
     width: 110,
     height: 110 * Math.max(1, arity),
     equalQuantumInputSizes: arity > 1,
-    options: parameterized
-      ? [
-          {
-            key: "parameter",
-            label: "Angle",
-            values: ["90", "0.5", "pi/2"],
-            numericExpression: true,
-            required: true,
-          },
-        ]
-      : [],
+    options: [
+      ...(parameterized
+        ? [
+            {
+              key: "parameter",
+              label: "Angle",
+              values: ["90", "0.5", "pi/2"],
+              numericExpression: true,
+              required: true,
+            },
+          ]
+        : []),
+      ...controlValueOptions(label),
+    ],
     inputs: Array.from({ length: arity }, (_, i) =>
       quantumPort(
         `q${i}`,
@@ -531,9 +569,8 @@ function uGateSpec(label: string, parameterCount: number): TestableNodeSpec {
           Array.from({ length: parameterCount }, () => "pi/2").join(","),
         ],
         required: true,
-        pattern: new RegExp(
-          `^[\\d\\s.+\\-*/()πpi]+(,[\\d\\s.+\\-*/()πpi]+){${parameterCount - 1}}$`,
-        ),
+        numericExpression: true,
+        expressionCount: parameterCount,
         patternDescription: `${parameterCount} comma-separated angle(s)`,
       },
     ],
@@ -659,6 +696,11 @@ const BITWISE_OPERATORS = ["|", "&", "~", "^"];
 const COMPARISON_OPERATORS = ["<", ">", "<=", ">=", "==", "!="];
 const MIN_MAX_OPERATORS = ["min", "max"];
 
+/** Older models can store "=" for the comparison operator "==". */
+export function normalizeOperator(operator: any) {
+  return operator === "=" ? "==" : operator;
+}
+
 /** Operators that take a single operand. */
 export const UNARY_OPERATORS = ["~", "INVERT", "min", "max", "Min", "Max"];
 
@@ -736,11 +778,13 @@ const ENCODE_VALUE_TYPES = [
   "Angle Encoding",
   "Custom Encoding",
   "Matrix Encoding",
+  "Schmidt Decomposition",
   "basis",
   "amplitude",
   "angle",
   "custom",
   "matrix",
+  "schmidt",
 ];
 
 const PREPARE_STATE_NAMES = [
@@ -797,13 +841,13 @@ function encodingSpec(
   };
 }
 
-const boundOption = (values: number[]): TestableOption => ({
-  key: "bound",
-  label: "Error Bound",
+const maxErrorOption = (
+  key: "maxError" | "maxProbabilityError",
+  values: number[],
+): TestableOption => ({
+  key,
+  label: "Max Error",
   values,
-  numeric: true,
-  min: 0,
-  max: 1,
 });
 
 // --- Data types ---
@@ -841,6 +885,7 @@ function dataTypeSpec(
 
 export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
   // ===== Boundary Elements: Classical To Quantum =====
+  // no Max Error here, validateFlow checks the one of the selected encoding type
   encodingSpec("Encode Value", "any", [], {
     options: [
       {
@@ -850,19 +895,20 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         allowed: ENCODE_VALUE_TYPES,
         required: true,
       },
-      boundOption([0.1, -0.5]),
     ],
   }),
   encodingSpec("Basis Encoding", "any", [
-    intOption("decimalPrecision", "Decimal Precision", [2, -1], 0, 15, false),
+    maxErrorOption("maxError", [0.005, -1]),
   ]),
   encodingSpec("Angle Encoding", "array"),
   encodingSpec("Amplitude Encoding", "array:normalized", [
-    boundOption([0.5, -0.5]),
+    maxErrorOption("maxProbabilityError", [0.05, -0.5]),
   ]),
-  encodingSpec("Custom Encoding", "any", [boundOption([0.8, 1.5])]),
-  encodingSpec("Matrix Encoding", "array:unitary", [boundOption([0.2, -1.0])]),
-  encodingSpec("Schmidt Decomposition", "array", [boundOption([0.1])]),
+  encodingSpec("Custom Encoding", "any"),
+  encodingSpec("Matrix Encoding", "array:unitary"),
+  encodingSpec("Schmidt Decomposition", "array:stateVector", [
+    maxErrorOption("maxProbabilityError", [0.05, -0.5]),
+  ]),
   {
     id: "prepareState",
     label: "Prepare State",

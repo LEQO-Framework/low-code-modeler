@@ -1,4 +1,5 @@
 import { useStore } from "@/config/store";
+import { normalizeOperator } from "@/lib/nodeSpecs";
 import React, { memo, useEffect, useState } from "react";
 import { Edge, Handle, Node, Position } from "reactflow";
 import { shallow } from "zustand/shallow";
@@ -230,7 +231,7 @@ export const OperationNode = memo((node: Node) => {
           <label className="text-sm text-black">Operator:</label>
           <select
             className="w-full p-1 mt-1 bg-white text-center text-lg text-black border-2 border-blue-300 rounded-full"
-            value={node.data.operator || operation}
+            value={normalizeOperator(node.data.operator) || operation}
             onChange={(e) => handleYChange(e, "operator")}
           >
             {node.data.label ===
