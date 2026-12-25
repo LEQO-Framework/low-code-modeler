@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "lint": "eslint src --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "lint-fix": "eslint --fix --ext .js . && prettier --write .",
+    "test": "vitest run",
     "preview": "vite preview",
     "exposed-port": "vite --host --port 4242"
   },
@@ -66,7 +67,8 @@
     "typescript": "^5.7.3",
     "vite": "^6.4.3",
     "vite-plugin-pwa": "^0.15.2",
-    "vite-tsconfig-paths": "^4.3.2"
+    "vite-tsconfig-paths": "^4.3.2",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@9.15.2+sha512.93e57b0126f0df74ce6bff29680394c0ba54ec47246b9cf321f0121d8d9bb03f750a705f24edc3c1180853afd7c2c3b94196d0a3d53d3e069d9e2793ef11f321"
 }
