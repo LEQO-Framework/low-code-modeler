@@ -39,6 +39,20 @@ test.each([
   expect(controlValues(data)).toEqual(values);
 });
 
+test.each([
+  "CNOT",
+  "CY",
+  "CZ",
+  "CH",
+  "CP(λ)",
+  "CRX(θ)",
+  "CRY(θ)",
+  "CRZ(θ)",
+  "CSWAP",
+])("%s can be controlled on 0", (label) => {
+  expect(controlValues({ label, controlValue: "0" })).toEqual(["0"]);
+});
+
 describe("expandZeroControls", () => {
   test("puts X gates around a control on 0", () => {
     const { nodes, edges } = expandZeroControls(
@@ -71,6 +85,30 @@ describe("expandZeroControls", () => {
       "gate",
       "gate-x-after-1",
     ]);
+  });
+
+  test("connects the X gates to the right control of a Toffoli gate", () => {
+    const { edges } = expandZeroControls(
+      [gate({ label: "Toffoli", controlValue: "00" })],
+      [input(0), input(1), input(2), output(0), output(1), output(2)],
+    );
+    expect(ports(edges).toSorted()).toEqual(
+      [
+        // first control
+        "quantumHandleDynamicOutput0q0 -> quantumHandleGateInput0gate-x-before-0",
+        "quantumHandleGateOutput0gate-x-before-0 -> quantumHandleGateInput0gate",
+        "quantumHandleGateOutput0gate -> quantumHandleGateInput0gate-x-after-0",
+        "quantumHandleGateOutput0gate-x-after-0 -> quantumHandleMeasurementInput0m0",
+        // second control
+        "quantumHandleDynamicOutput0q1 -> quantumHandleGateInput0gate-x-before-1",
+        "quantumHandleGateOutput0gate-x-before-1 -> quantumHandleGateInput1gate",
+        "quantumHandleGateOutput1gate -> quantumHandleGateInput0gate-x-after-1",
+        "quantumHandleGateOutput0gate-x-after-1 -> quantumHandleMeasurementInput0m1",
+        // target
+        "quantumHandleDynamicOutput0q2 -> quantumHandleGateInput2gate",
+        "quantumHandleGateOutput2gate -> quantumHandleMeasurementInput0m2",
+      ].toSorted(),
+    );
   });
 
   test("moves the names of the control to the last X gate", () => {

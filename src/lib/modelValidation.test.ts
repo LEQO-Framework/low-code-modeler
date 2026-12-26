@@ -27,6 +27,23 @@ describe("gate angles", () => {
   });
 });
 
+describe("comparison operator", () => {
+  const operatorErrors = (operator: string) =>
+    errorsOf("quantumOperatorNode", {
+      label: "Quantum Comparison Operator",
+      operator,
+    });
+  const invalid = '"Operator" has the invalid value';
+
+  test('accepts "=" from older models', () => {
+    expect(operatorErrors("=")).not.toContain(invalid);
+  });
+
+  test("rejects an unknown operator", () => {
+    expect(operatorErrors("abc")).toContain(`${invalid} "abc"`);
+  });
+});
+
 describe("control value", () => {
   test("accepts one digit per control", () => {
     expect(errorsOf("gateNode", { label: "Toffoli", controlValue: "01" })).toBe(

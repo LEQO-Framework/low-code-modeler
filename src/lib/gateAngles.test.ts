@@ -12,7 +12,7 @@ describe("evaluateAngle", () => {
     ["π/2", Math.PI / 2],
     ["-3*pi/4", (-3 * Math.PI) / 4],
   ])("evaluates %s", (text, expected) => {
-    expect(evaluateAngle(text)).toBeCloseTo(expected);
+    expect(evaluateAngle(text)).toBeCloseTo(expected, 10);
   });
 
   test.each(["", undefined, "abc", "pi/", "1/0"])("rejects %j", (text) => {
@@ -26,11 +26,14 @@ describe("gateAngleInRadians", () => {
       parameter: "180",
       parameterType: "degree",
     });
-    expect(angle).toBeCloseTo(Math.PI);
+    expect(angle).toBeCloseTo(Math.PI, 10);
   });
 
   test("treats a missing unit as radians", () => {
-    expect(gateAngleInRadians({ parameter: "pi/2" })).toBeCloseTo(Math.PI / 2);
+    expect(gateAngleInRadians({ parameter: "pi/2" })).toBeCloseTo(
+      Math.PI / 2,
+      10,
+    );
   });
 
   test("throws for an invalid parameter", () => {

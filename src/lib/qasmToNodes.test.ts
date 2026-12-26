@@ -8,5 +8,5 @@ test("imported gates keep their angle in radians", () => {
   );
   const gate = nodes.find((n) => n.data.label === "RX(θ)");
   expect(gate?.data.parameterType).toBe("radian");
-  expect(gateAngleInRadians(gate?.data)).toBeCloseTo(Math.PI / 2);
+  expect(gateAngleInRadians(gate?.data)).toBeCloseTo(Math.PI / 2, 10);
 });

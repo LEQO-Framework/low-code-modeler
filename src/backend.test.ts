@@ -83,7 +83,7 @@ describe("startCompile", () => {
       parameterType: "degree",
     });
     expect(gate).toMatchObject({ type: "gate-with-param", gate: "rx" });
-    expect(gate.parameter).toBeCloseTo(Math.PI);
+    expect(gate.parameter).toBeCloseTo(Math.PI, 10);
   });
 
   test("sends all angles of a U gate", async () => {
@@ -125,6 +125,15 @@ describe("startCompile", () => {
 
   test.each([
     [{ label: "Basis Encoding", decimalPrecision: 2 }, "basis", 0.005],
+    [
+      {
+        label: "Encode Value",
+        encodingType: "Basis Encoding",
+        maxError: "0.01",
+      },
+      "basis",
+      0.01,
+    ],
     [
       { label: "Amplitude Encoding", maxProbabilityError: "0.1" },
       "amplitude",
@@ -219,6 +228,26 @@ describe("startCompile", () => {
         ["cnot", 0],
         ["cnot-x-after-0", 0],
       ],
+    ]);
+  });
+
+  test("keeps the X gates in the branch of their gate", async () => {
+    const ifElse = {
+      ...node(consts.IfElseNode, {}, "if"),
+      width: 1000,
+      height: 1000,
+    };
+    const cnot = {
+      ...node(consts.GateNode, { label: "CNOT", controlValue: "0" }, "cnot"),
+      position: { x: 100, y: 700 }, // lower half: else
+    };
+    const request = await requestFor([ifElse, cnot]);
+    expect(request.nodes).toHaveLength(1);
+    expect(request.nodes[0].thenBlock.nodes).toEqual([]);
+    expect(request.nodes[0].elseBlock.nodes.map((n: any) => n.id)).toEqual([
+      "cnot-x-before-0",
+      "cnot",
+      "cnot-x-after-0",
     ]);
   });
 
