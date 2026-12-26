@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { VitePWA } from "vite-plugin-pwa";
@@ -23,4 +23,12 @@ export default defineConfig({
       },
     }),
   ],
+  test: {
+    coverage: {
+      reporter: ["text", "lcov"],
+      // .tsx files are left out: changes to markup alone would count as untested
+      include: ["src/**/*.ts"],
+      exclude: ["src/backend.types.ts", "src/constants/**"],
+    },
+  },
 });
