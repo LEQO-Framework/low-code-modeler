@@ -154,13 +154,22 @@ html.dark .context-menu button:hover {
   background: var(--dm-hover);
 }
 
-html.dark .modal-divider {
+html.dark .modal-divider,
+html.dark .btn-container {
   border-top-color: var(--dm-border);
+}
+
+html.dark .qwm-close svg {
+  fill: currentColor;
 }
 
 html.dark .btn-secondary {
   background-color: var(--dm-hover);
   color: var(--dm-text);
+}
+
+html.dark button.bg-gray-400:disabled {
+  opacity: 0.5;
 }
 
 /* the context menus use inline styles, which read these variables (contextMenu.tsx) */
