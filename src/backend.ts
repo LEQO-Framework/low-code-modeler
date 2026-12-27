@@ -85,17 +85,16 @@ export function isPythonImplementation(node: Node): boolean {
 }
 
 /**
- * Sends the model to the low-code backend.
+ * Translates the model into the request for the low-code backend, without sending it.
  *
- * @throws BackendJobFailedError if the backend rejects the request
+ * @throws Error if a block or connection cannot be translated
  */
-export const startCompile = async (
-  baseUrl: string,
+export const buildCompileRequest = (
   metadata: any,
   rawNodes: Node[],
   rawEdges: Edge[],
   compilation_target: string,
-): Promise<Response> => {
+): CompileRequest => {
   // 1. Deep clone nodes to safely inject missing parentNodes based on visual geometry
   let nodes = rawNodes.map((n) => ({ ...n, data: { ...n.data } }));
 
@@ -180,7 +179,7 @@ export const startCompile = async (
     return resolveRegisterSize(sourceNode.id, visited);
   }
 
-  const request = {
+  return {
     metadata: {
       id: `flow-${Date.now()}`,
       ...metadata,
@@ -198,23 +197,6 @@ export const startCompile = async (
       .map(mapEdge),
     compilation_target: compilation_target,
   } satisfies CompileRequest;
-
-  const response = await fetch(new URL("/compile", baseUrl), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-  }).catch(() => {
-    throw new Error(`No answer from the backend at ${baseUrl}. Is it running?`);
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    console.error("Backend rejected the request:", response.status, body);
-    throw new BackendJobFailedError(
-      rejectedRequestIssues(response.status, body, request),
-      response.status,
-    );
-  }
-  return response;
 
   function mapNode(node: Node): BackendNode {
     // custom operators implemented by an API become a service task in the workflow
@@ -1016,6 +998,43 @@ export const startCompile = async (
       size: Number.isNaN(parsedSize) ? null : parsedSize,
     };
   }
+};
+
+/**
+ * Sends the model to the low-code backend.
+ *
+ * @throws BackendJobFailedError if the backend rejects the request
+ */
+export const startCompile = async (
+  baseUrl: string,
+  metadata: any,
+  rawNodes: Node[],
+  rawEdges: Edge[],
+  compilation_target: string,
+): Promise<Response> => {
+  const request = buildCompileRequest(
+    metadata,
+    rawNodes,
+    rawEdges,
+    compilation_target,
+  );
+
+  const response = await fetch(new URL("/compile", baseUrl), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  }).catch(() => {
+    throw new Error(`No answer from the backend at ${baseUrl}. Is it running?`);
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    console.error("Backend rejected the request:", response.status, body);
+    throw new BackendJobFailedError(
+      rejectedRequestIssues(response.status, body, request),
+      response.status,
+    );
+  }
+  return response;
 };
 
 /**
