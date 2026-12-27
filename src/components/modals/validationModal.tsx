@@ -67,7 +67,9 @@ function IssueTable({
                 )}
               </td>
               <td className="px-4 py-2 border">{item.nodeType}</td>
-              <td className="px-4 py-2 border">{item.description}</td>
+              <td className="px-4 py-2 border whitespace-pre-line">
+                {item.description}
+              </td>
             </tr>
           );
         })}

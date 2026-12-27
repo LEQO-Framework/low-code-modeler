@@ -4,7 +4,7 @@
  */
 
 import { Node, Edge } from "reactflow";
-import { startCompile } from "../backend";
+import { failedJobError, startCompile } from "../backend";
 
 export interface DiracComponent {
   /** Unique index of the component. */
@@ -540,8 +540,6 @@ export async function analyzeComponents(
           compilationTarget,
         );
 
-        if (!response.ok) throw new Error(`Backend error: ${response.status}`);
-
         const data = await response.json();
         const uuid = data.uuid;
         if (!uuid) throw new Error("No UUID from backend");
@@ -656,7 +654,10 @@ async function pollForResult(
       status === "ERROR" ||
       status === "error"
     ) {
-      throw new Error(`Backend job failed: ${status}`);
+      throw (
+        failedJobError(statusData) ??
+        new Error(`Backend job failed: ${status}`)
+      );
     }
   }
 

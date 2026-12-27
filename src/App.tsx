@@ -1779,7 +1779,8 @@ If none apply, return { "algorithms": [] }.
     return false; // No node with multiple mappings found
   }
   // Returns the compiled OpenQASM, or null when the compilation failed.
-  const sendToBackend = async (): Promise<string | null> => {
+  // With `showErrors`, errors of the backend are listed in the validation dialog.
+  const sendToBackend = async (showErrors = false): Promise<string | null> => {
     //setLoading(true);
     setModalOpen(false);
     setProcessingModalOpen(true);
@@ -2014,9 +2015,14 @@ If none apply, return { "algorithms": [] }.
       return openqasmCode;
     } catch (error) {
       console.error("Error sending data:", error);
+      const showInDialog = showErrors && error instanceof BackendJobFailedError;
+      if (showInDialog) {
+        setValidationResult({ errors: error.issues, warnings: [] });
+        setIsValidationOpen(true);
+      }
       showToast(
         error instanceof BackendJobFailedError
-          ? `Transformation of model ${id} failed: ${error.message}`
+          ? `Transformation of model ${id} failed${showInDialog ? "." : `: ${error.message}`}`
           : error instanceof Error
             ? `Error during result generation for model ${id}: ${error.message}`
             : "Error during result generation for model " + id + ".",
@@ -6266,7 +6272,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         containsWorkflowNodes={containsWorkflowNodes}
         containsPythonNodes={containsPythonNodes}
         setCompilationTarget={setCompilationTarget}
-        sendToBackend={sendToBackend}
+        sendToBackend={() => sendToBackend(true)}
       />
 
       <ConfigModal
@@ -7127,7 +7133,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                 compilationTarget={compilationTarget}
                 qasmCode={openqasmCode}
                 onGetCircuitSvg={getCircuitSvg}
-                onSendToBackend={sendToBackend}
+                onSendToBackend={() => sendToBackend()}
                 onGetModel={getModel}
                 qasmEditorMode={qasmEditorMode}
               />

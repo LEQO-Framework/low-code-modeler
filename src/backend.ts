@@ -7,9 +7,11 @@ import {
   normalizeApiConnector,
   toBackendApiConnector,
 } from "./lib/apiConnector";
+import { failedJobIssues, rejectedRequestIssues } from "./lib/backendErrors";
 import { expandZeroControls } from "./lib/controlValue";
 import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
+import type { ModelValidationItem } from "./lib/modelValidation";
 import { normalizeOperator } from "./lib/nodeSpecs";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
@@ -18,7 +20,16 @@ type BackendEdge = CompileRequest["edges"][0];
 export type StatusResult = components["schemas"]["StatusBody"];
 
 /** Raised when the low-code backend reports a job with status "failed". */
-export class BackendJobFailedError extends Error {}
+export class BackendJobFailedError extends Error {
+  constructor(
+    readonly issues: ModelValidationItem[],
+    /** HTTP status code if the request was rejected. */
+    readonly httpStatus?: number,
+  ) {
+    const more = issues.length > 1 ? ` (and ${issues.length - 1} more)` : "";
+    super(`${issues[0]?.description ?? "Unknown error"}${more}`);
+  }
+}
 
 /**
  * Returns a BackendJobFailedError if the status response of the low-code backend
@@ -27,12 +38,7 @@ export class BackendJobFailedError extends Error {}
  */
 export function failedJobError(statusData: any): BackendJobFailedError | null {
   if (statusData?.status !== "failed") return null;
-  const problem = statusData.result;
-  const message =
-    (typeof problem === "object" && (problem?.detail || problem?.title)) ||
-    (typeof problem === "string" && problem) ||
-    "The backend reported that the job failed.";
-  return new BackendJobFailedError(message);
+  return new BackendJobFailedError(failedJobIssues(statusData.result));
 }
 
 /**
@@ -78,6 +84,11 @@ export function isPythonImplementation(node: Node): boolean {
   );
 }
 
+/**
+ * Sends the model to the low-code backend.
+ *
+ * @throws BackendJobFailedError if the backend rejects the request
+ */
 export const startCompile = async (
   baseUrl: string,
   metadata: any,
@@ -169,28 +180,41 @@ export const startCompile = async (
     return resolveRegisterSize(sourceNode.id, visited);
   }
 
-  return await fetch(new URL("/compile", baseUrl), {
+  const request = {
+    metadata: {
+      id: `flow-${Date.now()}`,
+      ...metadata,
+    },
+    nodes: nodes.filter((x) => !x.parentNode).map(mapNode),
+    edges: edges
+      .filter((e) => !isNestedEdge(e))
+      .filter((e) => {
+        const targetNode = nodes.find((n) => n.id === e.target);
+        if (targetNode && targetNode.type === consts.QAOANode) {
+          return false;
+        }
+        return true;
+      })
+      .map(mapEdge),
+    compilation_target: compilation_target,
+  } satisfies CompileRequest;
+
+  const response = await fetch(new URL("/compile", baseUrl), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      metadata: {
-        id: `flow-${Date.now()}`,
-        ...metadata,
-      },
-      nodes: nodes.filter((x) => !x.parentNode).map(mapNode),
-      edges: edges
-        .filter((e) => !isNestedEdge(e))
-        .filter((e) => {
-          const targetNode = nodes.find((n) => n.id === e.target);
-          if (targetNode && targetNode.type === consts.QAOANode) {
-            return false;
-          }
-          return true;
-        })
-        .map(mapEdge),
-      compilation_target: compilation_target,
-    } satisfies CompileRequest),
+    body: JSON.stringify(request),
+  }).catch(() => {
+    throw new Error(`No answer from the backend at ${baseUrl}. Is it running?`);
   });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    console.error("Backend rejected the request:", response.status, body);
+    throw new BackendJobFailedError(
+      rejectedRequestIssues(response.status, body, request),
+      response.status,
+    );
+  }
+  return response;
 
   function mapNode(node: Node): BackendNode {
     // custom operators implemented by an API become a service task in the workflow
