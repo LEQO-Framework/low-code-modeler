@@ -262,6 +262,105 @@ describe("startCompile", () => {
     });
   });
 
+  describe("VQE", () => {
+    const array = (id: string, value: string) =>
+      node(consts.DataTypeNode, { dataType: "Array", value }, id);
+    const toVqe = (source: string, input: number): Edge => ({
+      id: `e-${source}`,
+      source,
+      sourceHandle: `classicalHandleDataTypeOutput0${source}`,
+      target: "vqe",
+      targetHandle: `classicalHandleVQEInput${input}vqe`,
+    });
+
+    test("sends the default settings if nothing is connected", async () => {
+      expect(await backendNode(consts.VQENode, {})).toEqual({
+        id: "node",
+        type: "vqe",
+        problem: "Hamiltonian",
+        observable: "Z0Z1",
+        numQubits: 2,
+        ansatz: "HardwareEfficient",
+        layers: 1,
+        parameters: "",
+        optimizer: "NELDER_MEAD",
+        outputIdentifier: "vqe_reg",
+      });
+    });
+
+    test("sends the settings of the block", async () => {
+      const data = {
+        problem: "Hamiltonian",
+        observable: "0.5*X0 - Z2",
+        numQubits: 3,
+        ansatz: "RyRz",
+        layers: 2,
+        optimizer: "SPSA",
+        outputIdentifier: "q",
+      };
+      expect(await backendNode(consts.VQENode, data)).toMatchObject(data);
+    });
+
+    test("does not replace an emptied Hamiltonian by the default", async () => {
+      expect(
+        await backendNode(consts.VQENode, { observable: "" }),
+      ).toMatchObject({ observable: "" });
+    });
+
+    test("sends the connected edges and angles inside the block", async () => {
+      const request = await requestFor(
+        [
+          array("angles", "[0.1, 0.2, 0.3, 0.4]"),
+          array("graph", "[[0,1]]"),
+          node(consts.VQENode, { problem: "MaxCut", observable: "Z0" }, "vqe"),
+        ],
+        [toVqe("angles", 0), toVqe("graph", 1)],
+      );
+      expect(request.nodes[2]).toMatchObject({
+        problem: "MaxCut",
+        parameters: "0.1, 0.2, 0.3, 0.4",
+        edges: "[[0,1]]",
+      });
+      expect(request.nodes[2]).not.toHaveProperty("observable");
+      expect(request.edges).toEqual([]);
+    });
+
+    test.each([
+      [{ numQubits: 3 }, "", 3],
+      [{ problem: "MaxCut" }, "[[0,1],[1,2]]", 3],
+      [{ problem: "MaxCut" }, "[0,1],[1,3]", 4],
+      [{ problem: "Max2SAT" }, "[[1,-2]]", 2],
+      [{ problem: "MaxCut" }, "", null],
+      [{ problem: "MaxCut" }, "[[0,1", null],
+    ])("computes the qubits of %j on %j", async (data, edges, size) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const request = await requestFor(
+        [
+          array("graph", edges),
+          node(
+            consts.VQENode,
+            { ...data, outputs: [{ identifier: "q", size: "" }] },
+            "vqe",
+          ),
+          node(consts.MeasurementNode, {}, "m"),
+        ],
+        [
+          toVqe("graph", 1),
+          {
+            id: "e1",
+            source: "vqe",
+            sourceHandle: "quantumHandleVQEOutput0vqe",
+            target: "m",
+            targetHandle: "quantumHandleMeasurementInput0m",
+          },
+        ],
+      );
+      expect(request.edges).toEqual([
+        { source: ["vqe", 0], target: ["m", 0], size, identifier: "q" },
+      ]);
+    });
+  });
+
   test("puts X gates around a control on 0", async () => {
     const edges: Edge[] = [
       {

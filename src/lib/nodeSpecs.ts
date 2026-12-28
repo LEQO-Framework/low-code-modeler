@@ -322,6 +322,10 @@ export function graphQubits(edges: string, problem: string): number | null {
 
 export const GRAPH_PROBLEMS = ["MaxCut", "GraphColoring"];
 
+/** Whether a VQE block solves a Hamiltonian and not a graph problem. */
+export const isHamiltonian = (data: any): boolean =>
+  (data?.problem || "Hamiltonian") === "Hamiltonian";
+
 /** Optimizers of the backend for variational algorithms. */
 export const OPTIMIZERS = [
   { value: "COBYLA", label: "COBYLA" },

@@ -10,7 +10,7 @@ import {
 import { expandZeroControls } from "./lib/controlValue";
 import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
-import { graphQubits, normalizeOperator } from "./lib/nodeSpecs";
+import { graphQubits, isHamiltonian, normalizeOperator } from "./lib/nodeSpecs";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
 type BackendNode = CompileRequest["nodes"][0];
@@ -182,7 +182,11 @@ export const startCompile = async (
         .filter((e) => !isNestedEdge(e))
         .filter((e) => {
           const targetNode = nodes.find((n) => n.id === e.target);
-          if (targetNode && targetNode.type === consts.QAOANode) {
+          if (
+            targetNode &&
+            (targetNode.type === consts.QAOANode ||
+              targetNode.type === consts.VQENode)
+          ) {
             return false;
           }
           return true;
@@ -604,6 +608,34 @@ export const startCompile = async (
         };
       }
 
+      case consts.VQENode: {
+        const parameters =
+          connectedValue(node.id, `classicalHandleVQEInput0${node.id}`) ?? "";
+        return {
+          id: node.id,
+          type: "vqe",
+          ...(isHamiltonian(node.data)
+            ? {
+                problem: "Hamiltonian",
+                observable: node.data.observable ?? "Z0Z1",
+                numQubits: Number(node.data.numQubits) || 2,
+              }
+            : {
+                problem: node.data.problem,
+                edges:
+                  connectedValue(
+                    node.id,
+                    `classicalHandleVQEInput1${node.id}`,
+                  ) ?? "",
+              }),
+          ansatz: node.data.ansatz || "HardwareEfficient",
+          layers: Number(node.data.layers) || 1,
+          parameters: parameters.replace(/[[\]]/g, ""),
+          optimizer: node.data.optimizer || "NELDER_MEAD",
+          outputIdentifier: node.data.outputIdentifier || "vqe_reg",
+        };
+      }
+
       case consts.ControlStructureNode: {
         // a number is the count of iterations, anything else (e.g. "a>=1") a loop
         // condition, which the backend supports in workflows
@@ -903,6 +935,22 @@ export const startCompile = async (
         }
       } catch (e) {
         console.warn("Failed to compute QAOA edge size", e);
+      }
+    }
+
+    if (sourceNode.type === consts.VQENode) {
+      try {
+        const { data } = sourceNode;
+        const edgesString = connectedValue(
+          sourceNode.id,
+          `classicalHandleVQEInput1${sourceNode.id}`,
+        );
+        const size = isHamiltonian(data)
+          ? Number(data.numQubits) || 2
+          : graphQubits(`[${edgesString ?? ""}]`, data.problem);
+        output = { identifier: data.outputIdentifier, ...output, size };
+      } catch (e) {
+        console.warn("Failed to compute VQE edge size", e);
       }
     }
 
