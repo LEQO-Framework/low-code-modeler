@@ -218,6 +218,7 @@ export const PORT_COUNT_FIELDS = [
   "numberQuantumOutputs",
   "implementationMode",
   "apiConnector",
+  "problem",
 ];
 
 /**
