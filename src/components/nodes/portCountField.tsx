@@ -13,19 +13,14 @@ const resumeHistoryAfter = (frames: number) => {
   else requestAnimationFrame(() => resumeHistoryAfter(frames - 1));
 };
 
-/** Sets the port count and removes the edges of removed ports in one undo step. */
-const changePortCount = (
+/** Sets a value of a block and removes the edges of removed ports in one undo step. */
+export const changeValueAndPorts = (
   nodeId: string,
   field: string,
-  handlePrefix: string,
-  oldCount: number,
-  newCount: number,
+  value: any,
+  removedHandles: string[],
 ) => {
   const { edges, onEdgesChange, updateNodeValue } = useStore.getState();
-  const removedHandles = Array.from(
-    { length: Math.max(0, oldCount - newCount) },
-    (_, i) => `${handlePrefix}${newCount + i}${nodeId}`,
-  );
   const removedEdges = edges.filter(
     (edge) =>
       removedHandles.includes(edge.sourceHandle) ||
@@ -39,7 +34,21 @@ const changePortCount = (
     });
     resumeHistoryAfter(4);
   }
-  updateNodeValue(nodeId, field, newCount);
+  updateNodeValue(nodeId, field, value);
+};
+
+const changePortCount = (
+  nodeId: string,
+  field: string,
+  handlePrefix: string,
+  oldCount: number,
+  newCount: number,
+) => {
+  const removedHandles = Array.from(
+    { length: Math.max(0, oldCount - newCount) },
+    (_, i) => `${handlePrefix}${newCount + i}${nodeId}`,
+  );
+  changeValueAndPorts(nodeId, field, newCount, removedHandles);
 };
 
 /** Field for the number of ports of a Splitter or Merger. */
