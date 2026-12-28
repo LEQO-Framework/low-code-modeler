@@ -13,6 +13,7 @@ import OutputPort from "../utils/outputPort";
 import { AlertCircle } from "lucide-react";
 import { findDuplicateOutputIdentifiers } from "../utils/utils";
 import { classicalConstructColor } from "@/constants";
+import { OPTIMIZERS } from "@/lib/nodeSpecs";
 import { awareness } from "@/yjs";
 
 const selector = (state: any) => ({
@@ -240,9 +241,11 @@ export const QAOANode = memo((node: Node) => {
                   handleChange("optimizer", e.target.value);
                 }}
               >
-                <option value="COBYLA">COBYLA</option>
-                <option value="SPSA">SPSA</option>
-                <option value="NELDER_MEAD">Nelder-Mead</option>
+                {OPTIMIZERS.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </div>
 
