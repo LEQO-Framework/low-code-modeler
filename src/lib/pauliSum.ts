@@ -1,15 +1,23 @@
 const TERM =
   /([+-]?)[ \t]*((?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)?([ \t]*\*)?[ \t]*((?:[XYZ][0-9]+(?:[ \t]*\*?[ \t]*(?=[XYZ]))?)*)[ \t]*/y;
 
+const COEFFICIENT_LAST =
+  /(^|(?<![eE])[+-])([ \t]*)([XYZ][0-9]+(?:[ \t]*\*?[ \t]*[XYZ][0-9]+)*)[ \t]*\*[ \t]*((?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(?=[ \t]*(?:[+-]|$))/g;
+
+/** Writes "Y1*0.4" as "0.4*Y1", the backend only accepts coefficients at the front. */
+export const coefficientsFirst = (text: string): string =>
+  text.replace(COEFFICIENT_LAST, "$1$2$4*$3");
+
 /**
  * Parses a Hamiltonian like "0.5*X0X1 - 1.0*Z0 + 0.3" into its terms and their
- * coefficients. Same rules and messages as app/pauli_sum.py in the backend.
+ * coefficients. Same rules and messages as app/pauli_sum.py in the backend, but
+ * coefficients may also be at the end of a term.
  */
 export function parsePauliSum(
   text: string,
   numQubits: number,
 ): Map<string, number> {
-  const sum = text.replace(/^[ \t]+|[ \t]+$/g, "");
+  const sum = coefficientsFirst(text).replace(/^[ \t]+|[ \t]+$/g, "");
   if (!sum) throw new Error("The Hamiltonian is empty.");
 
   const terms = new Map<string, number>();

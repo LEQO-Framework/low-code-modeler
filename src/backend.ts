@@ -11,6 +11,7 @@ import { expandZeroControls } from "./lib/controlValue";
 import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
 import { graphQubits, isHamiltonian, normalizeOperator } from "./lib/nodeSpecs";
+import { coefficientsFirst } from "./lib/pauliSum";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
 type BackendNode = CompileRequest["nodes"][0];
@@ -617,7 +618,7 @@ export const startCompile = async (
           ...(isHamiltonian(node.data)
             ? {
                 problem: "Hamiltonian",
-                observable: node.data.observable ?? "Z0Z1",
+                observable: coefficientsFirst(node.data.observable ?? "Z0Z1"),
                 numQubits: Number(node.data.numQubits) || 2,
               }
             : {
