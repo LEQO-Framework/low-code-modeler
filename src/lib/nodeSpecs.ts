@@ -301,6 +301,13 @@ export function checkEdgeList(value: unknown): string | null {
 
 export const GRAPH_PROBLEMS = ["MaxCut", "GraphColoring"];
 
+/** Optimizers of the backend for variational algorithms. */
+export const OPTIMIZERS = [
+  { value: "COBYLA", label: "COBYLA" },
+  { value: "SPSA", label: "SPSA" },
+  { value: "NELDER_MEAD", label: "Nelder-Mead" },
+];
+
 /** Checks the array connected to an encoding node against its encoding. */
 function checkEncodedValue(node: any, ctx: SpecCheckContext): string[] {
   const edge = ctx.incoming.find(
@@ -1322,8 +1329,8 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
       {
         key: "optimizer",
         label: "Optimizer",
-        values: ["COBYLA", "SPSA", "NELDER_MEAD"],
-        allowed: ["COBYLA", "SPSA", "NELDER_MEAD"],
+        values: OPTIMIZERS.map(({ value }) => value),
+        allowed: OPTIMIZERS.map(({ value }) => value),
       },
       intOption("p", "Layers (p)", [1, 3], 1, 100, false),
     ],
