@@ -326,6 +326,12 @@ export const GRAPH_PROBLEMS = ["MaxCut", "GraphColoring"];
 export const isHamiltonian = (data: any): boolean =>
   (data?.problem || "Hamiltonian") === "Hamiltonian";
 
+/** Ansatz types of the backend for VQE. */
+export const ANSATZE = [
+  { value: "HardwareEfficient", label: "Hardware-Efficient (Ry)" },
+  { value: "RyRz", label: "Ry and Rz" },
+];
+
 /** Optimizers of the backend for variational algorithms. */
 export const OPTIMIZERS = [
   { value: "COBYLA", label: "COBYLA" },
