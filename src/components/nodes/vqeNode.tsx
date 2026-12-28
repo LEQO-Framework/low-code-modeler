@@ -12,6 +12,7 @@ import {
   OPTIMIZERS,
   VQE_PROBLEMS,
 } from "@/lib/nodeSpecs";
+import { oddYHint, pauliSumError } from "@/lib/pauliSum";
 import { awareness } from "@/yjs";
 import { changeValueAndPorts } from "./portCountField";
 
@@ -129,6 +130,17 @@ export const VQENode = memo((node: Node) => {
   const startsWithDigitError = /^\d/.test(data.outputIdentifier || "");
   const hamiltonian = isHamiltonian(data);
   const edgesHandle = `classicalHandleVQEInput1${id}`;
+  const numQubits = Number(data.numQubits) || 2;
+  const ansatz = data.ansatz || "HardwareEfficient";
+  const observableError = hamiltonian
+    ? pauliSumError(observable, numQubits)
+    : null;
+  const observableHint =
+    hamiltonian && !observableError && ansatz === "HardwareEfficient"
+      ? oddYHint(observable, numQubits)
+      : null;
+  const hasError =
+    outputIdentifierError || startsWithDigitError || !!observableError;
 
   useEffect(() => {
     setObservable(data.observable ?? "Z0Z1");
@@ -175,14 +187,21 @@ export const VQENode = memo((node: Node) => {
             : undefined,
         }}
       >
-        {(outputIdentifierError || startsWithDigitError) && (
-          <div className="absolute top-2 right-[-40px] group z-20">
-            <AlertCircle className="text-red-600 w-5 h-5" />
-            <div className="absolute top-5 left-[30px] z-10 bg-white text-xs text-red-600 border border-red-400 px-3 py-2 rounded shadow min-w-[200px] flex flex-col gap-1">
+        {(hasError || observableHint) && (
+          <div
+            className={cn(
+              "absolute top-2 right-[-40px] group z-20",
+              hasError ? "text-red-600" : "text-amber-600",
+            )}
+          >
+            <AlertCircle className="w-5 h-5" />
+            <div className="absolute top-5 left-[30px] z-10 bg-white text-xs border border-current px-3 py-2 rounded shadow w-[240px] break-words flex flex-col gap-1">
               {startsWithDigitError && (
                 <div>• Identifier starts with a number.</div>
               )}
               {outputIdentifierError && <div>• Identifier is not unique.</div>}
+              {observableError && <div>• {observableError}</div>}
+              {observableHint && <div>• {observableHint}</div>}
             </div>
           </div>
         )}
@@ -222,7 +241,10 @@ export const VQENode = memo((node: Node) => {
               <input
                 type="text"
                 placeholder="e.g. 0.5*X0X1 - 1.0*Z0"
-                className={FIELD_CLASS}
+                className={cn(
+                  FIELD_CLASS,
+                  observableError && "border-red-500 focus:border-red-500",
+                )}
                 value={observable}
                 onChange={(e) => {
                   setObservable(e.target.value);
@@ -236,7 +258,7 @@ export const VQENode = memo((node: Node) => {
             {hamiltonian && (
               <CountField
                 label="Qubits:"
-                value={Number(data.numQubits) || 2}
+                value={numQubits}
                 onChange={(value) => handleChange("numQubits", value)}
               />
             )}
@@ -249,7 +271,7 @@ export const VQENode = memo((node: Node) => {
 
           <SelectField
             label="Ansatz:"
-            value={data.ansatz || "HardwareEfficient"}
+            value={ansatz}
             options={ANSATZE}
             onChange={(value) => handleChange("ansatz", value)}
           />
