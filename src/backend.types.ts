@@ -215,6 +215,7 @@ export interface components {
         | components["schemas"]["MCMTGateNode"]
         | components["schemas"]["ArrayLiteralNode"]
         | components["schemas"]["QAOANode"]
+        | components["schemas"]["VQENode"]
         | components["schemas"]["QFTNode"]
         | components["schemas"]["EditableNode"]
         | components["schemas"]["QubitNode"]
@@ -611,6 +612,7 @@ export interface components {
         | components["schemas"]["QubitNode"]
         | components["schemas"]["ControlledUGateNode"]
         | components["schemas"]["QAOANode"]
+        | components["schemas"]["VQENode"]
         | components["schemas"]["MCMTGateNode"]
         | components["schemas"]["ArrayLiteralNode"]
         | components["schemas"]["EncodeValueNode"]
@@ -805,6 +807,36 @@ export interface components {
       gamma: string;
       /** Beta string */
       beta: string;
+      /** Output Identifier */
+      outputIdentifier: string;
+    };
+    /** VQENode */
+    VQENode: {
+      /** Id */
+      id: string;
+      /** Label */
+      label?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "vqe";
+      /** Problem */
+      problem: string;
+      /** Number of qubits, only for Hamiltonians */
+      numQubits?: number | null;
+      /** Ansatz */
+      ansatz: string;
+      /** Layers */
+      layers: number;
+      /** Start angles string */
+      parameters: string;
+      /** Hamiltonian string */
+      observable?: string;
+      /** Edges string, only for graph problems */
+      edges?: string;
+      /** Optimizer */
+      optimizer: string;
       /** Output Identifier */
       outputIdentifier: string;
     };
