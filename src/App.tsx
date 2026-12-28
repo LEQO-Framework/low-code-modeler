@@ -59,6 +59,8 @@ import Modal, { NewDiagramModal } from "./Modal";
 import "./index.css";
 import {
   BackendJobFailedError,
+  ModelTranslationError,
+  buildCompileRequest,
   cuMatrixFormatError,
   measurementBasisError,
   failedJobError,
@@ -2817,11 +2819,36 @@ If none apply, return { "algorithms": [] }.
     setQuantumAlgorithmModalStep(1);
   };
 
+  /** Blocks and connections that cannot be translated into a request for the backend. */
+  const translationIssues = (): ValidationItem[] => {
+    const model = expandGroups(
+      reactFlowInstance.getNodes(),
+      reactFlowInstance.getEdges(),
+    );
+    try {
+      buildCompileRequest(
+        metadata,
+        model.nodes,
+        model.edges,
+        compilationTarget,
+      );
+      return [];
+    } catch (error) {
+      if (error instanceof ModelTranslationError) return error.issues;
+      const description = error instanceof Error ? error.message : String(error);
+      return [{ nodeId: null, nodeType: "flow", description }];
+    }
+  };
+
   const handleOpenValidation = () => {
     if (!reactFlowInstance) return;
 
     const flow = reactFlowInstance.toObject();
     const result = validateFlow(flow);
+    const reported = new Set(result.errors.map((e) => e.nodeId));
+    result.errors.push(
+      ...translationIssues().filter((e) => !e.nodeId || !reported.has(e.nodeId)),
+    );
     console.log(flow);
     setContainsWorkflowNodes(checkContainsWorkflowNodes(flow));
     setContainsPythonNodes(flow.nodes?.some(isPythonImplementation) ?? false);
