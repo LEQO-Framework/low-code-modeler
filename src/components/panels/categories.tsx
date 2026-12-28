@@ -755,7 +755,7 @@ export const categories: Record<string, CategoryEntry> = {
             type: consts.VQENode,
             icon: "PaletteIcon_VQE.png",
             description:
-              "Generates a parameterized circuit for the Variational Quantum Eigensolver (VQE) to find the lowest energy of a Hamiltonian.",
+              "Generates a parameterized circuit for the Variational Quantum Eigensolver (VQE) to find the lowest energy of a Hamiltonian or solve a graph problem.",
             completionGuaranteed: true,
             compactOptions: [false, true],
           },

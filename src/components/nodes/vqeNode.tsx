@@ -1,12 +1,19 @@
 import { memo, useEffect, useState } from "react";
-import { Handle, Position, Node } from "reactflow";
+import { Handle, Position, Node, useUpdateNodeInternals } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
+import { cn } from "@/lib/utils";
 import OutputPort from "../utils/outputPort";
 import { AlertCircle } from "lucide-react";
 import { classicalConstructColor } from "@/constants";
-import { ANSATZE, OPTIMIZERS } from "@/lib/nodeSpecs";
+import {
+  ANSATZE,
+  isHamiltonian,
+  OPTIMIZERS,
+  VQE_PROBLEMS,
+} from "@/lib/nodeSpecs";
 import { awareness } from "@/yjs";
+import { changeValueAndPorts } from "./portCountField";
 
 const selector = (state: any) => ({
   updateNodeValue: state.updateNodeValue,
@@ -77,8 +84,39 @@ const CountField = ({
   );
 };
 
+const InputPort = ({
+  handleId,
+  label,
+  optional,
+}: {
+  handleId: string;
+  label: string;
+  optional?: boolean;
+}) => (
+  <div
+    className={cn(
+      "relative p-2 w-[130px] -ml-4 rounded-r-[20px]",
+      optional && "border border-dashed border-gray-400 border-l-0",
+    )}
+    style={{ backgroundColor: classicalConstructColor }}
+  >
+    <Handle
+      type="target"
+      id={handleId}
+      position={Position.Left}
+      className="z-10 classical-circle-port-operation !bg-orange-300 !border-black -left-[6px]"
+      style={{ width: 12, height: 12, top: "50%" }}
+    />
+    <div className="flex flex-col items-start leading-tight pl-2">
+      <span className="text-black text-sm">{label}</span>
+      <span className="text-[10px] text-gray-600">type: array</span>
+    </div>
+  </div>
+);
+
 export const VQENode = memo((node: Node) => {
   const { id, data, selected } = node;
+  const updateNodeInternals = useUpdateNodeInternals();
   const { updateNodeValue, setSelectedNode, nodes, edges } = useStore(
     selector,
     shallow,
@@ -89,10 +127,16 @@ export const VQENode = memo((node: Node) => {
   const [outputIdentifierError, setOutputIdentifierError] = useState(false);
   const [sizeError, setSizeError] = useState(false);
   const startsWithDigitError = /^\d/.test(data.outputIdentifier || "");
+  const hamiltonian = isHamiltonian(data);
+  const edgesHandle = `classicalHandleVQEInput1${id}`;
 
   useEffect(() => {
     setObservable(data.observable ?? "Z0Z1");
   }, [data.observable]);
+
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [id, hamiltonian, updateNodeInternals]);
 
   const handleChange = (field: string, value: any) =>
     updateNodeValue(id, field, value);
@@ -122,7 +166,7 @@ export const VQENode = memo((node: Node) => {
   return (
     <div className="grand-parent">
       <div
-        className="w-[320px] h-[460px] bg-white border border-solid shadow-md relative flex flex-col"
+        className="w-[320px] h-[525px] bg-white border border-solid shadow-md relative flex flex-col"
         style={{
           borderColor:
             remoteHighlightColor ?? (selected ? "#3B82F6" : "#374151"),
@@ -158,26 +202,44 @@ export const VQENode = memo((node: Node) => {
 
         {/* CONFIGURATION BODY */}
         <div className="px-4 py-2 mt-1 flex flex-col gap-3">
-          <label className="flex flex-col items-center w-full">
-            <span className={LABEL_CLASS}>Hamiltonian:</span>
-            <input
-              type="text"
-              placeholder="e.g. 0.5*X0X1 - 1.0*Z0"
-              className={FIELD_CLASS}
-              value={observable}
-              onChange={(e) => {
-                setObservable(e.target.value);
-                handleChange("observable", e.target.value);
-              }}
-            />
-          </label>
+          <SelectField
+            label="Problem:"
+            value={data.problem || "Hamiltonian"}
+            options={VQE_PROBLEMS}
+            onChange={(value) =>
+              changeValueAndPorts(
+                id,
+                "problem",
+                value,
+                value === "Hamiltonian" ? [edgesHandle] : [],
+              )
+            }
+          />
+
+          {hamiltonian && (
+            <label className="flex flex-col items-center w-full">
+              <span className={LABEL_CLASS}>Hamiltonian:</span>
+              <input
+                type="text"
+                placeholder="e.g. 0.5*X0X1 - 1.0*Z0"
+                className={FIELD_CLASS}
+                value={observable}
+                onChange={(e) => {
+                  setObservable(e.target.value);
+                  handleChange("observable", e.target.value);
+                }}
+              />
+            </label>
+          )}
 
           <div className="flex gap-2">
-            <CountField
-              label="Qubits:"
-              value={Number(data.numQubits) || 2}
-              onChange={(value) => handleChange("numQubits", value)}
-            />
+            {hamiltonian && (
+              <CountField
+                label="Qubits:"
+                value={Number(data.numQubits) || 2}
+                onChange={(value) => handleChange("numQubits", value)}
+              />
+            )}
             <CountField
               label="Layers:"
               value={Number(data.layers) || 1}
@@ -199,23 +261,18 @@ export const VQENode = memo((node: Node) => {
             onChange={(value) => handleChange("optimizer", value)}
           />
 
-          {/* INPUT PORT */}
-          <div
-            className="relative p-2 w-[130px] -ml-4 rounded-r-[20px] border border-dashed border-gray-400 border-l-0"
-            style={{ backgroundColor: classicalConstructColor }}
-          >
-            <Handle
-              type="target"
-              id={`classicalHandleVQEInput0${id}`}
-              position={Position.Left}
-              className="z-10 classical-circle-port-operation !bg-orange-300 !border-black -left-[6px]"
-              style={{ width: 12, height: 12, top: "50%" }}
+          {/* INPUT PORTS */}
+          {!hamiltonian && (
+            <InputPort
+              handleId={edgesHandle}
+              label={data.problem === "Max2SAT" ? "Clauses" : "Edges"}
             />
-            <div className="flex flex-col items-start leading-tight pl-2">
-              <span className="text-black text-sm">Parameters (θ)</span>
-              <span className="text-[10px] text-gray-600">type: array</span>
-            </div>
-          </div>
+          )}
+          <InputPort
+            handleId={`classicalHandleVQEInput0${id}`}
+            label="Parameters (θ)"
+            optional
+          />
         </div>
 
         {/* OUTPUT PORT */}
