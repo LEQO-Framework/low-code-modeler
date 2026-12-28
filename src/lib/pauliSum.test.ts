@@ -8,6 +8,7 @@ test.each([
   [" 2*Z1*X0 ", { X0Z1: 2 }],
   ["1e-3*Z0+.5Z1", { Z0: 0.001, Z1: 0.5 }],
   ["Z0 + 2*Z0 + 1 - 1", { Z0: 3 }],
+  ["Z0Z1 - Y1*0.4 + X0 X1 * 1e-3", { Z0Z1: 1, Y1: -0.4, X0X1: 0.001 }],
 ])("parses %s", (text, terms) => {
   expect(Object.fromEntries(parsePauliSum(text, 2))).toEqual(terms);
 });
@@ -22,6 +23,10 @@ test.each([
   ["Z0 +", "Invalid Hamiltonian at '+'"],
   ["0.5*", "Invalid Hamiltonian at '0.5*'"],
   ["*Z0", "Invalid Hamiltonian at '*Z0'"],
+  ["Y1 0.4", "Invalid Hamiltonian at '0.4'"],
+  ["0.5*Z0*2", "Invalid Hamiltonian at '*2'"],
+  ["Z0*0.4*Z1", "Invalid Hamiltonian at '*0.4*Z1'"],
+  ["1e-Y1*2", "Invalid Hamiltonian at 'e-Y1*2'"],
   ["1e999*Z0", "The coefficient in '1e999*Z0' is too large."],
   [
     "Z7",

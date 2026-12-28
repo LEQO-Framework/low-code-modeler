@@ -307,6 +307,12 @@ describe("startCompile", () => {
       ).toMatchObject({ observable: "" });
     });
 
+    test("sends coefficients at the front of their term", async () => {
+      expect(
+        await backendNode(consts.VQENode, { observable: "Z0Z1 - Y1*0.4" }),
+      ).toMatchObject({ observable: "Z0Z1 - 0.4*Y1" });
+    });
+
     test("sends the connected edges and angles inside the block", async () => {
       const request = await requestFor(
         [
