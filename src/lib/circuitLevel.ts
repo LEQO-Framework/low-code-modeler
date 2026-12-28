@@ -37,6 +37,7 @@ import {
   SplitterNode,
   StatePreparationNode,
   UniversalOracleNode,
+  VQENode,
 } from "@/constants";
 import { parseQasm } from "@/components/utils/qasmToDirac";
 import { detectGroverSegments } from "@/components/utils/groverSegments";
@@ -54,6 +55,7 @@ const CIRCUIT_LEVEL_TYPES = new Set([
   GroverDiffuserNode,
   GroverNode,
   QAOANode,
+  VQENode,
   OperatorNode,
   AlgorithmNode,
 ]);
