@@ -299,6 +299,27 @@ export function checkEdgeList(value: unknown): string | null {
   return null;
 }
 
+/**
+ * Number of qubits of a graph problem, null if there are no edges.
+ * Throws if the edges are not valid JSON.
+ */
+export function graphQubits(edges: string, problem: string): number | null {
+  const flattenArray = (arr: any[]): any[] =>
+    arr.reduce(
+      (acc, v) => acc.concat(Array.isArray(v) ? flattenArray(v) : v),
+      [],
+    );
+
+  const flatArr = flattenArray(JSON.parse(edges));
+  if (flatArr.length === 0) return null;
+  const isDimacs =
+    flatArr.some((x) => x < 0) ||
+    (problem === "Max2SAT" && !flatArr.includes(0));
+  return isDimacs
+    ? Math.max(...flatArr.map(Math.abs))
+    : Math.max(...flatArr) + 1;
+}
+
 export const GRAPH_PROBLEMS = ["MaxCut", "GraphColoring"];
 
 /** Optimizers of the backend for variational algorithms. */
