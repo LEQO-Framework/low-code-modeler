@@ -2,7 +2,6 @@ import { memo, useEffect, useState } from "react";
 import { Handle, Position, Node } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
-import { cn } from "@/lib/utils";
 import OutputPort from "../utils/outputPort";
 import { AlertCircle } from "lucide-react";
 import { classicalConstructColor } from "@/constants";
