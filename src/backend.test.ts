@@ -179,6 +179,89 @@ describe("startCompile", () => {
     ).toMatchObject({ numQubits: 3, balancedMask: 0 });
   });
 
+  describe("QAOA", () => {
+    const qaoa = (data: Record<string, unknown>) =>
+      node(consts.QAOANode, data, "qaoa");
+    const graph = (value: unknown) =>
+      node(consts.DataTypeNode, { dataType: "Array", value }, "g");
+    const graphToQaoa: Edge = {
+      id: "e0",
+      source: "g",
+      sourceHandle: "classicalHandleDataTypeOutput0g",
+      target: "qaoa",
+      targetHandle: "classicalHandleQAOAInput0qaoa",
+    };
+
+    test("sends the default settings if nothing is connected", async () => {
+      expect(await backendNode(consts.QAOANode, {})).toEqual({
+        id: "node",
+        type: "qaoa",
+        p: 1,
+        problem: "MaxCut",
+        optimizer: "COBYLA",
+        edges: "[]",
+        gamma: "",
+        beta: "",
+        outputIdentifier: "qaoa_reg",
+      });
+    });
+
+    test("sends the settings of the block", async () => {
+      const data = {
+        p: 2,
+        problem: "GraphColoring",
+        optimizer: "SPSA",
+        gamma: "0.1,0.2",
+        beta: "0.3,0.4",
+        outputIdentifier: "q",
+      };
+      expect(await backendNode(consts.QAOANode, data)).toMatchObject(data);
+    });
+
+    test.each([
+      ["[[0,1],[1,2]]"],
+      [
+        [
+          [0, 1],
+          [1, 2],
+        ],
+      ],
+    ])("sends the connected edges %j inside the block", async (value) => {
+      const request = await requestFor([graph(value), qaoa({})], [graphToQaoa]);
+      expect(request.nodes[1].edges).toBe("[[0,1],[1,2]]");
+      expect(request.edges).toEqual([]);
+    });
+
+    test.each([
+      ["MaxCut", "[[0,1],[1,2]]", 3],
+      ["GraphColoring", "[[0,1],[1,3]]", 4],
+      ["Max2SAT", "[[0,1],[1,2]]", 3],
+      ["Max2SAT", "[[1,2],[2,3]]", 3],
+      ["Max2SAT", "[[1,-2]]", 2],
+    ])("computes the qubits of %s on %s", async (problem, value, size) => {
+      const request = await requestFor(
+        [
+          graph(value),
+          qaoa({ problem, outputs: [{ identifier: "q", size: "" }] }),
+          node(consts.MeasurementNode, {}, "m"),
+        ],
+        [
+          graphToQaoa,
+          {
+            id: "e1",
+            source: "qaoa",
+            sourceHandle: "quantumHandleQAOAOutput0qaoa",
+            target: "m",
+            targetHandle: "quantumHandleMeasurementInput0m",
+          },
+        ],
+      );
+      expect(request.edges).toEqual([
+        { source: ["qaoa", 0], target: ["m", 0], size, identifier: "q" },
+      ]);
+    });
+  });
+
   test("puts X gates around a control on 0", async () => {
     const edges: Edge[] = [
       {
