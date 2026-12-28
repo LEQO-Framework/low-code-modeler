@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { VQENode } from "@/constants";
+import { vqe } from "@/constants/exampleModels";
 import { validateModelStructure } from "./modelValidation";
 
 const errorsOf = (type: string, data: Record<string, unknown>) =>
@@ -122,6 +123,10 @@ describe("VQE", () => {
     [{}, [undefined, "[[0,1]]"], "non-existent port"],
   ])("rejects %j with the inputs %j", (data, inputs, message) => {
     expect(errorsFor(data, inputs)).toContain(message);
+  });
+
+  test("accepts the example model", () => {
+    expect(validateModelStructure(vqe).errors).toEqual([]);
   });
 
   test("only takes its inputs from an array block", () => {
