@@ -93,6 +93,7 @@ describe("QAOA", () => {
     [{}, ["[[0,1],[1,2]]"]],
     [{}, ["[0,1],[1,2]", "0.5", "0.2"]],
     [{ problem: "GraphColoring", p: 2 }, ["[[0,1]]", undefined, "[0.1,0.2]"]],
+    [{ problem: "Max2SAT" }, ["[[1,-2],[1,1]]"]],
   ])("accepts %j with the inputs %j", (data, inputs) => {
     expect(errorsFor(data, inputs)).toBe("");
   });
@@ -103,6 +104,8 @@ describe("QAOA", () => {
     [{}, ["[[0,1]]", "0.1,0.2"], "Gamma (γ) has 2 value(s) but p = 1"],
     [{ p: 2 }, ["[[0,1]]", undefined, "0.1"], "Beta (β) has 1 value(s)"],
     [{ problem: "TSP" }, ["[[0,1]]"], '"Problem" has the invalid value'],
+    [{ problem: "Max2SAT" }, ["[[1]]"], "Clauses (Max2SAT): clause [1] is not"],
+    [{ problem: "Max2SAT" }, ["[[0,-1]]"], "0 is not allowed"],
   ])("rejects %j with the inputs %j", (data, inputs, message) => {
     expect(errorsFor(data, inputs)).toContain(message);
   });
