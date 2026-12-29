@@ -1,3 +1,12 @@
+/** Wrong values of older models -> the names QHAna expects. */
+const RENAMED_VALUES = new Map<unknown, string>([
+  ["state_prepartion", "state_preparation"],
+  ["k-medoids++", "k_medoids_pp"],
+]);
+
+export const normalizeClusteringValue = (value: any) =>
+  RENAMED_VALUES.get(value) ?? value;
+
 /** Values of the "algorithm" setting, which k-medoids and OPTICS share. */
 const ALGORITHMS: Record<string, string[]> = {
   "k-medoids": ["pam", "alternate"],
@@ -5,8 +14,8 @@ const ALGORITHMS: Record<string, string[]> = {
 };
 
 /**
- * The settings of a clustering block that are not stored yet or do not fit the selected
- * clustering algorithm, with the default values the block displays for them.
+ * The settings of a clustering block that are not stored yet, do not fit the selected
+ * clustering algorithm or have an outdated name, with the values the block displays.
  */
 export function missingClusteringSettings(data: any): Record<string, unknown> {
   const isQuantum = data.pluginName === "Quantum Clustering";
@@ -30,6 +39,10 @@ export function missingClusteringSettings(data: any): Record<string, unknown> {
   const algorithms = ALGORITHMS[clusteringAlgorithm];
   if (algorithms && !algorithms.includes(data.algorithm)) {
     missing.algorithm = algorithms[0];
+  }
+  for (const key of ["variant", "initializationMethod"]) {
+    const value = normalizeClusteringValue(data[key]);
+    if (value !== data[key]) missing[key] = value;
   }
   return missing;
 }

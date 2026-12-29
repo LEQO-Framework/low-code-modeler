@@ -13,6 +13,7 @@ import {
   getPayloadEntries,
   normalizeApiConnector,
 } from "./apiConnector";
+import { normalizeClusteringValue } from "./clustering";
 import { evaluateAngle } from "./gateAngles";
 import { propertyErrors } from "./propertyConstraints";
 import {
@@ -102,7 +103,10 @@ function checkOptions(spec: TestableNodeSpec, node: any): string[] {
     if (spec.nodeType === DATA_TYPE_NODE_TYPE && opt.key === "value") return;
 
     const stored = node.data?.[opt.key];
-    const value = opt.key === "operator" ? normalizeOperator(stored) : stored;
+    const value =
+      opt.key === "operator"
+        ? normalizeOperator(stored)
+        : normalizeClusteringValue(stored);
     if (isEmpty(value)) {
       if (opt.required)
         errors.push(`Required setting "${opt.label}" is missing.`);

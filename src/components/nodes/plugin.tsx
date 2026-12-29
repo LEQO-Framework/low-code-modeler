@@ -771,7 +771,7 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
                 <option value="build">Build</option>
                 <option value="heuristic">Heuristic</option>
                 <option value="random">Random</option>
-                <option value="k-medoids++">K-Medoids++</option>
+                <option value="k_medoids_pp">K-Medoids++</option>
               </select>
             </div>
 
@@ -822,7 +822,7 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
                     Positive Correlation
                   </option>
                   <option value="negative_rotation">Negative Rotation</option>
-                  <option value="state_prepartion">State Preparation</option>
+                  <option value="state_preparation">State Preparation</option>
                 </select>
               </div>
             </div>

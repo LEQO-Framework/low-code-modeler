@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   checkSchmidtStateVector,
   encodingKind,
+  findNodeSpec,
   normalizeOperator,
 } from "./nodeSpecs";
 
@@ -23,6 +24,19 @@ test.each([
   [[0, 0, 0, 0], "not zero"],
 ])("checkSchmidtStateVector rejects %j", (values, problem) => {
   expect(checkSchmidtStateVector(values)).toContain(problem);
+});
+
+test("the quantum clustering variants have the names QHAna expects", () => {
+  const spec = findNodeSpec({
+    type: "pluginNode",
+    data: { label: "Quantum Clustering" },
+  });
+  expect(spec?.options.find((o) => o.key === "variant")?.values).toEqual([
+    "negative_rotation",
+    "destructive_interference",
+    "positive_correlation",
+    "state_preparation",
+  ]);
 });
 
 test("normalizeOperator replaces the old comparison operator", () => {

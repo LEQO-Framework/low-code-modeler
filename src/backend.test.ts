@@ -429,6 +429,27 @@ describe("startCompile", () => {
       },
     );
 
+    test.each([
+      [
+        "Quantum",
+        { variant: "state_prepartion" },
+        { variant: "state_preparation" },
+      ],
+      [
+        "Classical",
+        {
+          clusteringAlgorithm: "k-medoids",
+          initializationMethod: "k-medoids++",
+        },
+        { initEnum: "k_medoids_pp" },
+      ],
+    ])(
+      "%s Clustering replaces old values of saved models: %j",
+      async (kind, data, expected) => {
+        expect(await clustering(kind, data)).toMatchObject(expected);
+      },
+    );
+
     test("the Minkowski metric sends the displayed p-value", async () => {
       expect(
         await clustering("Classical", {

@@ -1873,7 +1873,7 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
           "negative_rotation",
           "destructive_interference",
           "positive_correlation",
-          "state_prepartion",
+          "state_preparation",
         ],
       },
     ],
@@ -2012,8 +2012,8 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
       {
         key: "initializationMethod",
         label: "Initialization Method",
-        values: ["random", "k-medoids++"],
-        allowed: ["build", "heuristic", "random", "k-medoids++"],
+        values: ["random", "k_medoids_pp"],
+        allowed: ["build", "heuristic", "random", "k_medoids_pp"],
       },
       {
         key: "metric",

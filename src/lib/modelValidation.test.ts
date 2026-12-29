@@ -29,6 +29,28 @@ describe("gate angles", () => {
   });
 });
 
+describe("clustering", () => {
+  const kMedoids = (initializationMethod: string) =>
+    errorsOf("pluginNode", {
+      label: "Classical Clustering",
+      pluginName: "Classical Clustering",
+      clusteringAlgorithm: "k-medoids",
+      initializationMethod,
+    });
+
+  // "k-medoids++" is the value of older models
+  test.each(["build", "heuristic", "random", "k_medoids_pp", "k-medoids++"])(
+    "accepts the initialization method %s",
+    (method) => {
+      expect(kMedoids(method)).toBe("");
+    },
+  );
+
+  test("rejects an unknown initialization method", () => {
+    expect(kMedoids("pam")).toContain('invalid value "pam"');
+  });
+});
+
 describe("comparison operator", () => {
   const operatorErrors = (operator: string) =>
     errorsOf("quantumOperatorNode", {
