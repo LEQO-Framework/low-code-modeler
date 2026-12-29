@@ -1445,6 +1445,10 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         const problem = checkEdgeList(edgesSource.data?.value);
         if (problem) errors.push(`Edges (${selected}): ${problem}.`);
       }
+      if (selected === "Max2SAT" && edgesSource) {
+        const problem = checkClauses(edgesSource.data?.value);
+        if (problem) errors.push(`Clauses (${selected}): ${problem}.`);
+      }
 
       // γ and β need exactly p values each.
       const p = Number(node.data?.p ?? 1);
