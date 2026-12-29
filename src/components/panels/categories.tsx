@@ -759,6 +759,15 @@ export const categories: Record<string, CategoryEntry> = {
             completionGuaranteed: true,
             compactOptions: [false, true],
           },
+          {
+            label: "QUBO Solver",
+            type: consts.QUBONode,
+            icon: "PaletteIcon_QUBO.png",
+            description:
+              "Solves a quadratic unconstrained binary optimization (QUBO) problem. LEQO selects the algorithm (QAOA or VQE) and its number of layers.",
+            completionGuaranteed: true,
+            compactOptions: [false, true],
+          },
         ],
         "Arithmetic & Logic": [
           {

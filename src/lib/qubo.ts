@@ -22,7 +22,9 @@ function parseRow(row: string, index: number): number[] {
     .split(/\s*,\s*|\s+/)
     .map((entry) => {
       if (!entry) {
-        throw new Error(`Row ${index + 1} of the QUBO matrix has an empty entry.`);
+        throw new Error(
+          `Row ${index + 1} of the QUBO matrix has an empty entry.`,
+        );
       }
       const value = Number(entry);
       if (!Number.isFinite(value)) {
@@ -71,6 +73,70 @@ export function parseQubo(text: string): number[][] {
 export function quboError(text: string): string | null {
   try {
     parseQubo(text);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
+export const DEFAULT_LAYERS = "1, 2";
+
+export const quboHandle = (nodeId: string) =>
+  `classicalHandleQUBOInput0${nodeId}`;
+
+/** Matrix connected to a QUBO block, null if nothing is connected. */
+export function quboText(
+  nodeId: string,
+  nodes: { id: string; data: any }[],
+  edges: { target: string; targetHandle?: string | null; source: string }[],
+): string | null {
+  const edge = edges.find(
+    (e) => e.target === nodeId && e.targetHandle === quboHandle(nodeId),
+  );
+  if (!edge) return null;
+  const value = nodes.find((n) => n.id === edge.source)?.data.value ?? "";
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+/** An algorithm with its number of layers. */
+export interface Candidate {
+  algorithm: "QAOA" | "VQE";
+  layers: number;
+}
+
+function parseLayers(text: string, algorithm: string): number[] {
+  const layers = text.split(",").map((entry) => entry.trim());
+  if (!layers.every((entry) => /^0*[1-9]\d*$/.test(entry))) {
+    throw new Error(
+      `The layers of ${algorithm} must be whole numbers of at least 1, like '1, 2'.`,
+    );
+  }
+  return [...new Set(layers.map(Number))].sort((a, b) => a - b);
+}
+
+/** Algorithms and layers of a QUBO block from which one is selected. */
+export function quboCandidates(data: any): Candidate[] {
+  const candidates: Candidate[] = [];
+  if (data?.useQaoa ?? true) {
+    parseLayers(data?.qaoaLayers ?? DEFAULT_LAYERS, "QAOA").forEach((layers) =>
+      candidates.push({ algorithm: "QAOA", layers }),
+    );
+  }
+  if (data?.useVqe ?? true) {
+    parseLayers(data?.vqeLayers ?? DEFAULT_LAYERS, "VQE").forEach((layers) =>
+      candidates.push({ algorithm: "VQE", layers }),
+    );
+  }
+  if (candidates.length === 0) {
+    throw new Error("Choose at least one algorithm.");
+  }
+  return candidates;
+}
+
+/** Error message for invalid algorithms or layers, null if they are valid. */
+export function candidatesError(data: any): string | null {
+  try {
+    quboCandidates(data);
     return null;
   } catch (e) {
     return (e as Error).message;
