@@ -5208,6 +5208,10 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           loadFlow(exampleModels.vqe);
           break;
 
+        case "model_qubo":
+          loadFlow(exampleModels.qubo);
+          break;
+
         // Quantum Machine Learning
         case "model_t":
           loadFlow(exampleModels.quantum_clustering);

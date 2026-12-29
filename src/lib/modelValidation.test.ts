@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { QAOANode, QUBONode, VQENode } from "@/constants";
-import { qaoa, vqe } from "@/constants/exampleModels";
+import { qaoa, qubo, vqe } from "@/constants/exampleModels";
 import { validateModelStructure } from "./modelValidation";
 
 const errorsOf = (type: string, data: Record<string, unknown>) =>
@@ -215,6 +215,10 @@ describe("QUBO", () => {
       .join("\n");
   const array = (value: string) => ({ data: { dataType: "Array", value } });
   const matrix = array("[-1,2],[0,-1]");
+
+  test("accepts the example model", () => {
+    expect(validateModelStructure(qubo).errors).toEqual([]);
+  });
 
   test("needs a connected matrix", () => {
     expect(errorsFor({}, matrix)).toBe("");
