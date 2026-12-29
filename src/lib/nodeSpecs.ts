@@ -6,7 +6,7 @@
 
 import { controlValues } from "./controlValue";
 import { pauliSumError } from "./pauliSum";
-import { quboError, quboHandle, quboText } from "./qubo";
+import { ALGORITHMS, quboError, quboHandle, quboText } from "./qubo";
 
 export const QAOA_NODE_TYPE = "qaoa";
 export const VQE_NODE_TYPE = "vqe";
@@ -391,8 +391,7 @@ export const GOALS = [
 /** Algorithm of a QUBO block, the backend selects it for "automatic". */
 export const QUBO_ALGORITHMS = [
   { value: "automatic", label: "Automatic" },
-  { value: "QAOA", label: "QAOA" },
-  { value: "VQE", label: "VQE" },
+  ...ALGORITHMS,
 ];
 
 /** Where the circuit of a QUBO block will run, values of the backend. */

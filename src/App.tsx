@@ -41,6 +41,7 @@ import { expandsWithoutQasm, openBlock } from "./lib/circuitLevel";
 import { analyzeComponents } from "./lib/componentAnalyzer";
 import { balancedMaskError } from "./lib/deutschJozsa";
 import { maxErrorProblem } from "./lib/encodingError";
+import { profileAlgorithms } from "./lib/qubo";
 import { buildTemplateInsertion } from "./lib/templateInsert";
 import { useShallow } from "zustand/react/shallow";
 import { findNodeDefinition, handleDragOver } from "./lib/utils";
@@ -831,6 +832,7 @@ function App() {
           lowcodeBackendEndpoint,
           metadata,
           compilationTarget,
+          profileAlgorithms(useStore.getState()),
         );
         qasm =
           components.find((c) => c.qasm?.includes(`Start node ${nodeId}`))
@@ -1917,6 +1919,7 @@ If none apply, return { "algorithms": [] }.
           return expandedEdges;
         })(),
         compilationTarget,
+        profileAlgorithms(useStore.getState()),
       );
       console.log(response);
 

@@ -381,6 +381,7 @@ export async function analyzeComponents(
   backendUrl: string,
   metadata: any,
   compilationTarget: string,
+  profileAlgorithms?: string[],
 ): Promise<DiracComponent[]> {
   // activeNodes is captured below as a closure variable by expandEdges/findChild
   const activeNodes = nodes.filter((n) => n.type !== "groupNode");
@@ -538,6 +539,7 @@ export async function analyzeComponents(
           job.jobNodes,
           job.jobEdges,
           compilationTarget,
+          profileAlgorithms,
         );
 
         if (!response.ok) throw new Error(`Backend error: ${response.status}`);

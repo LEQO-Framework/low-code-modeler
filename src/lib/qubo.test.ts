@@ -1,10 +1,12 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   countCouplings,
   parseQubo,
+  profileAlgorithms,
   quboError,
   quboHandle,
   quboText,
+  selectableAlgorithms,
 } from "./qubo";
 
 const MATRIX = [
@@ -68,4 +70,46 @@ test("reads the matrix from the connected array", () => {
   expect(quboText("q", array("[-1,2],[0,-1]"), [edge])).toBe("[-1,2],[0,-1]");
   expect(quboText("q", array(MATRIX), [edge])).toBe("[[-1,2],[0,-1]]");
   expect(quboText("q", array(), [edge])).toBe("");
+});
+
+describe("algorithms of the domain profile", () => {
+  const algorithmsOf = (mapping?: string[][], domainProfile = "Logistics") =>
+    profileAlgorithms({
+      domainProfile,
+      allDomainProfiles: [
+        {
+          name: "Logistics",
+          domainBlocks: {
+            dataTypes: { content: [{ label: "Vehicle" }] },
+            "Quantum Operators": { content: [{ label: "Route", mapping }] },
+          },
+        },
+      ],
+    });
+
+  test.each([
+    [
+      [
+        ["QUBO", "QAOA"],
+        ["QUBO", "VQE"],
+      ],
+      ["QAOA", "VQE"],
+    ],
+    [[["QUBO", "VQE"]], ["VQE"]],
+    [[["VQE Ansatz"]], ["VQE"]],
+    [[["QAE"]], []],
+    [[[]], []],
+    [undefined, []],
+  ])("finds in the mapping %j the algorithms %j", (mapping, algorithms) => {
+    expect(algorithmsOf(mapping)).toEqual(algorithms);
+  });
+
+  test("allows all algorithms without a profile", () => {
+    expect(algorithmsOf([["VQE"]], "standard")).toEqual(["QAOA", "VQE"]);
+  });
+
+  test("selects from all algorithms if the profile has none", () => {
+    expect(selectableAlgorithms([])).toEqual(["QAOA", "VQE"]);
+    expect(selectableAlgorithms(["VQE"])).toEqual(["VQE"]);
+  });
 });

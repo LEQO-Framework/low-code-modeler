@@ -869,6 +869,8 @@ export interface components {
       qubo: string;
       /** minimize or maximize */
       goal: string;
+      /** Algorithms the backend selects from, e.g. QAOA and VQE */
+      algorithms: string[];
       /** simulator or quantum_computer, used to select the algorithm */
       runOn: string;
       /** Optimizer */

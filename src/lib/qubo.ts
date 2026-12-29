@@ -95,3 +95,36 @@ export function quboText(
   const value = nodes.find((n) => n.id === edge.source)?.data.value ?? "";
   return typeof value === "string" ? value : JSON.stringify(value);
 }
+
+/** Algorithms of a QUBO block, with the label of their own block in the palette. */
+export const ALGORITHMS = [
+  { value: "QAOA", label: "QAOA", blockLabel: "QAOA Ansatz" },
+  { value: "VQE", label: "VQE", blockLabel: "VQE Ansatz" },
+];
+
+const ALL_ALGORITHMS = ALGORITHMS.map(({ value }) => value);
+
+/**
+ * Algorithms in the mappings of the active domain profile, all algorithms if no
+ * profile is active.
+ */
+export function profileAlgorithms(state: {
+  domainProfile: string;
+  allDomainProfiles: { name: string; domainBlocks: Record<string, any> }[];
+}): string[] {
+  const profile = state.allDomainProfiles.find(
+    ({ name }) => name === state.domainProfile,
+  );
+  if (!profile) return ALL_ALGORITHMS;
+  const mappings = Object.values(profile.domainBlocks ?? {})
+    .flatMap((category) => category?.content ?? [])
+    .flatMap((block) => (block.mapping ?? []).flat());
+  return ALGORITHMS.filter(
+    ({ value, blockLabel }) =>
+      mappings.includes(value) || mappings.includes(blockLabel),
+  ).map(({ value }) => value);
+}
+
+/** Algorithms the backend selects from, all if the domain profile has none. */
+export const selectableAlgorithms = (fromProfile: string[] = []) =>
+  fromProfile.length ? fromProfile : ALL_ALGORITHMS;

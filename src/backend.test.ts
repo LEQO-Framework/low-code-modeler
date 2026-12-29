@@ -66,8 +66,12 @@ describe("startCompile", () => {
   });
 
   /** Returns the request the backend would receive. */
-  async function requestFor(nodes: Node[], edges: Edge[] = []) {
-    await startCompile("http://backend", {}, nodes, edges, "qasm");
+  async function requestFor(
+    nodes: Node[],
+    edges: Edge[] = [],
+    algorithms?: string[],
+  ) {
+    await startCompile("http://backend", {}, nodes, edges, "qasm", algorithms);
     const [url, options] = fetchMock.mock.calls[0];
     expect(String(url)).toBe("http://backend/compile");
     return JSON.parse(options.body);
@@ -391,7 +395,10 @@ describe("startCompile", () => {
       targetHandle: "classicalHandleQUBOInput0qubo",
     };
 
-    const quboRequest = (data: Record<string, unknown>) =>
+    const quboRequest = (
+      data: Record<string, unknown>,
+      algorithms?: string[],
+    ) =>
       requestFor(
         [
           array("matrix", MATRIX),
@@ -412,6 +419,7 @@ describe("startCompile", () => {
             targetHandle: "quantumHandleMeasurementInput0m",
           },
         ],
+        algorithms,
       );
 
     const defaults = {
@@ -428,6 +436,7 @@ describe("startCompile", () => {
       expect(request.nodes[1]).toEqual({
         ...defaults,
         type: "qubo",
+        algorithms: ["QAOA", "VQE"],
         runOn: "simulator",
       });
       expect(request.edges).toEqual([
@@ -448,8 +457,13 @@ describe("startCompile", () => {
         maxIterations: 200,
         outputIdentifier: "q",
       };
-      const request = await quboRequest({ ...data, layers: 3 });
-      expect(request.nodes[1]).toEqual({ ...defaults, ...data, type: "qubo" });
+      const request = await quboRequest({ ...data, layers: 3 }, ["VQE"]);
+      expect(request.nodes[1]).toEqual({
+        ...defaults,
+        ...data,
+        type: "qubo",
+        algorithms: ["VQE"],
+      });
     });
 
     test("is sent as QAOA or VQE if the user chose one", async () => {

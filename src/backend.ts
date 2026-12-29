@@ -12,7 +12,7 @@ import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
 import { graphQubits, isHamiltonian, normalizeOperator } from "./lib/nodeSpecs";
 import { coefficientsFirst } from "./lib/pauliSum";
-import { parseQubo, quboHandle } from "./lib/qubo";
+import { parseQubo, quboHandle, selectableAlgorithms } from "./lib/qubo";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
 type BackendNode = CompileRequest["nodes"][0];
@@ -86,6 +86,8 @@ export const startCompile = async (
   rawNodes: Node[],
   rawEdges: Edge[],
   compilation_target: string,
+  /** Algorithms of the domain profile for QUBO blocks, all if empty. */
+  profileAlgorithms?: string[],
 ): Promise<Response> => {
   // 1. Deep clone nodes to safely inject missing parentNodes based on visual geometry
   let nodes = rawNodes.map((n) => ({ ...n, data: { ...n.data } }));
@@ -678,6 +680,7 @@ export const startCompile = async (
             return {
               ...settings,
               type: "qubo",
+              algorithms: selectableAlgorithms(profileAlgorithms),
               runOn: node.data.runOn || "simulator",
             };
         }

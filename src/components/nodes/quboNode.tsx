@@ -2,12 +2,15 @@ import { memo, useEffect, useState } from "react";
 import { Node } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
+import { cn } from "@/lib/utils";
 import OutputPort from "../utils/outputPort";
 import { AlertCircle } from "lucide-react";
 import { GOALS, OPTIMIZERS, QUBO_ALGORITHMS, RUN_ON } from "@/lib/nodeSpecs";
 import {
+  ALGORITHMS,
   countCouplings,
   parseQubo,
+  profileAlgorithms,
   quboError,
   quboHandle,
   quboText,
@@ -42,6 +45,13 @@ export const QUBONode = memo((node: Node) => {
   const algorithm = data.algorithm || "automatic";
   const hasError =
     outputIdentifierError || startsWithDigitError || !!matrixError;
+  const profileHasAlgorithm = useStore(
+    (state) => profileAlgorithms(state).length > 0,
+  );
+  const algorithmWarning =
+    algorithm === "automatic" && !profileHasAlgorithm
+      ? `The domain profile contains none of the algorithms ${ALGORITHMS.map(({ label }) => label).join(", ")}. LEQO selects from all of them.`
+      : null;
   const qubo = matrix === null || matrixError ? null : parseQubo(matrix);
 
   const handleChange = (field: string, value: any) =>
@@ -81,8 +91,13 @@ export const QUBONode = memo((node: Node) => {
             : undefined,
         }}
       >
-        {hasError && (
-          <div className="absolute top-2 right-[-40px] group z-20 text-red-600">
+        {(hasError || algorithmWarning) && (
+          <div
+            className={cn(
+              "absolute top-2 right-[-40px] group z-20",
+              hasError ? "text-red-600" : "text-amber-600",
+            )}
+          >
             <AlertCircle className="w-5 h-5" />
             <div className="absolute top-5 left-[30px] z-10 bg-white text-xs border border-current px-3 py-2 rounded shadow w-[240px] break-words flex flex-col gap-1">
               {startsWithDigitError && (
@@ -90,6 +105,7 @@ export const QUBONode = memo((node: Node) => {
               )}
               {outputIdentifierError && <div>• Identifier is not unique.</div>}
               {matrixError && <div>• {matrixError}</div>}
+              {algorithmWarning && <div>• {algorithmWarning}</div>}
             </div>
           </div>
         )}

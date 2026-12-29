@@ -966,7 +966,7 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
       },
       algorithm: {
         description:
-          "Specifies the algorithm that solves the QUBO. Automatic lets LEQO select QAOA or VQE and the number of layers when the model is transformed.",
+          "Specifies the algorithm that solves the QUBO. Automatic lets LEQO select QAOA or VQE and the number of layers when the model is transformed. If a domain profile is active, only algorithms in the mappings of its blocks are selected.",
       },
       layers: {
         description:
