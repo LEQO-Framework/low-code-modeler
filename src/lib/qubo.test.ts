@@ -7,6 +7,7 @@ import {
   quboHandle,
   quboText,
   selectableAlgorithms,
+  selectsQpu,
 } from "./qubo";
 
 const MATRIX = [
@@ -112,4 +113,19 @@ describe("algorithms of the domain profile", () => {
     expect(selectableAlgorithms([])).toEqual(["QAOA", "VQE"]);
     expect(selectableAlgorithms(["VQE"])).toEqual(["VQE"]);
   });
+});
+
+test.each([
+  ["qubo", { runOn: "quantum_computer" }, true],
+  ["qubo", { runOn: "quantum_computer", algorithm: "automatic" }, true],
+  ["qubo", { runOn: "quantum_computer", algorithm: "VQE" }, false],
+  ["qubo", {}, false],
+  ["vqe", { runOn: "quantum_computer" }, false],
+])("selectsQpu of %s with %j is %j", (type, data, expected) => {
+  expect(
+    selectsQpu([
+      { type: "dataTypeNode", data: {} },
+      { type, data },
+    ]),
+  ).toBe(expected);
 });

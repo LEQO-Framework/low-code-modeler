@@ -5,6 +5,7 @@
 
 import { Node, Edge } from "reactflow";
 import { startCompile } from "../backend";
+import { QPU_SELECTION_TIMEOUT_MS, selectsQpu } from "./qubo";
 
 export interface DiracComponent {
   /** Unique index of the component. */
@@ -550,7 +551,11 @@ export async function analyzeComponents(
 
         const statusUrl = `${backendUrl}/status/${uuid}`;
         const resultUrl = `${backendUrl}/results/${uuid}`;
-        const qasm = await pollForResult(statusUrl, resultUrl);
+        const qasm = await pollForResult(
+          statusUrl,
+          resultUrl,
+          selectsQpu(job.jobNodes) ? QPU_SELECTION_TIMEOUT_MS : undefined,
+        );
 
         return {
           index,

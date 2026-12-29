@@ -1,3 +1,5 @@
+import { QUBONode } from "../constants";
+
 const ROWS_IN_BRACKETS = /^\[[^[\]]*\](?:\s*(?:,\s*)?\[[^[\]]*\])*$/;
 
 /** Texts of the matrix rows, without brackets. */
@@ -128,3 +130,15 @@ export function profileAlgorithms(state: {
 /** Algorithms the backend selects from, all if the domain profile has none. */
 export const selectableAlgorithms = (fromProfile: string[] = []) =>
   fromProfile.length ? fromProfile : ALL_ALGORITHMS;
+
+/** Maximum time to wait for a model that selects a quantum computer. */
+export const QPU_SELECTION_TIMEOUT_MS = 25 * 60 * 1000;
+
+/** Whether the backend asks the NISQ Analyzer for a model, which can take minutes. */
+export const selectsQpu = (nodes: { type?: string; data: any }[]) =>
+  nodes.some(
+    ({ type, data }) =>
+      type === QUBONode &&
+      (data.algorithm || "automatic") === "automatic" &&
+      data.runOn === "quantum_computer",
+  );
