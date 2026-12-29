@@ -2,26 +2,18 @@ import { memo, useEffect, useState } from "react";
 import { Node } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
-import { cn } from "@/lib/utils";
 import OutputPort from "../utils/outputPort";
 import { AlertCircle } from "lucide-react";
-import { GOALS, OPTIMIZERS, RUN_ON } from "@/lib/nodeSpecs";
+import { GOALS, OPTIMIZERS, QUBO_ALGORITHMS, RUN_ON } from "@/lib/nodeSpecs";
 import {
-  candidatesError,
   countCouplings,
-  DEFAULT_LAYERS,
   parseQubo,
   quboError,
   quboHandle,
   quboText,
 } from "@/lib/qubo";
 import { awareness } from "@/yjs";
-import {
-  FIELD_CLASS,
-  InputPort,
-  LABEL_CLASS,
-  SelectField,
-} from "./blockFields";
+import { CountField, InputPort, SelectField } from "./blockFields";
 import { MaxIterationsField } from "./maxIterationsField";
 
 const selector = (state: any) => ({
@@ -33,55 +25,6 @@ const selector = (state: any) => ({
 
 const plural = (count: number, word: string) =>
   `${count} ${word}${count === 1 ? "" : "s"}`;
-
-/** Checkbox of an algorithm with the numbers of layers to choose from. */
-const AlgorithmField = ({
-  name,
-  checked,
-  layers,
-  onCheckedChange,
-  onLayersChange,
-}: {
-  name: string;
-  checked: boolean;
-  layers: string;
-  onCheckedChange: (checked: boolean) => void;
-  onLayersChange: (layers: string) => void;
-}) => {
-  const [text, setText] = useState(layers);
-
-  useEffect(() => {
-    setText(layers);
-  }, [layers]);
-
-  return (
-    <div className="flex items-center gap-2 text-sm text-black">
-      <label className="nodrag flex items-center gap-2 w-[76px]">
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(e) => onCheckedChange(e.target.checked)}
-        />
-        {name}
-      </label>
-      <label className="flex items-center gap-2 flex-1">
-        <span className="text-xs text-gray-700">Layers:</span>
-        <input
-          type="text"
-          aria-label={`Layers of ${name}`}
-          placeholder="e.g. 1, 2"
-          className={cn(FIELD_CLASS, "min-w-0", !checked && "opacity-40")}
-          disabled={!checked}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            onLayersChange(e.target.value);
-          }}
-        />
-      </label>
-    </div>
-  );
-};
 
 export const QUBONode = memo((node: Node) => {
   const { id, data, selected } = node;
@@ -96,12 +39,9 @@ export const QUBONode = memo((node: Node) => {
   const startsWithDigitError = /^\d/.test(data.outputIdentifier || "");
   const matrix = quboText(id, nodes, edges);
   const matrixError = matrix === null ? null : quboError(matrix);
-  const algorithmError = candidatesError(data);
+  const algorithm = data.algorithm || "automatic";
   const hasError =
-    outputIdentifierError ||
-    startsWithDigitError ||
-    !!matrixError ||
-    !!algorithmError;
+    outputIdentifierError || startsWithDigitError || !!matrixError;
   const qubo = matrix === null || matrixError ? null : parseQubo(matrix);
 
   const handleChange = (field: string, value: any) =>
@@ -132,7 +72,7 @@ export const QUBONode = memo((node: Node) => {
   return (
     <div className="grand-parent">
       <div
-        className="w-[320px] h-[560px] bg-white border border-solid shadow-md relative flex flex-col"
+        className="w-[320px] h-[510px] bg-white border border-solid shadow-md relative flex flex-col"
         style={{
           borderColor:
             remoteHighlightColor ?? (selected ? "#3B82F6" : "#374151"),
@@ -150,7 +90,6 @@ export const QUBONode = memo((node: Node) => {
               )}
               {outputIdentifierError && <div>• Identifier is not unique.</div>}
               {matrixError && <div>• {matrixError}</div>}
-              {algorithmError && <div>• {algorithmError}</div>}
             </div>
           </div>
         )}
@@ -190,23 +129,20 @@ export const QUBONode = memo((node: Node) => {
             </span>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <span className={LABEL_CLASS}>Algorithms to choose from:</span>
-            <AlgorithmField
-              name="QAOA"
-              checked={data.useQaoa ?? true}
-              layers={data.qaoaLayers ?? DEFAULT_LAYERS}
-              onCheckedChange={(value) => handleChange("useQaoa", value)}
-              onLayersChange={(value) => handleChange("qaoaLayers", value)}
+          <SelectField
+            label="Algorithm:"
+            value={algorithm}
+            options={QUBO_ALGORITHMS}
+            onChange={(value) => handleChange("algorithm", value)}
+          />
+
+          {algorithm !== "automatic" && (
+            <CountField
+              label="Layers:"
+              value={Number(data.layers) || 1}
+              onChange={(value) => handleChange("layers", value)}
             />
-            <AlgorithmField
-              name="VQE"
-              checked={data.useVqe ?? true}
-              layers={data.vqeLayers ?? DEFAULT_LAYERS}
-              onCheckedChange={(value) => handleChange("useVqe", value)}
-              onLayersChange={(value) => handleChange("vqeLayers", value)}
-            />
-          </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2">
             <SelectField
@@ -221,12 +157,14 @@ export const QUBONode = memo((node: Node) => {
             />
           </div>
 
-          <SelectField
-            label="Run on:"
-            value={data.runOn || "simulator"}
-            options={RUN_ON}
-            onChange={(value) => handleChange("runOn", value)}
-          />
+          {algorithm === "automatic" && (
+            <SelectField
+              label="Run on:"
+              value={data.runOn || "simulator"}
+              options={RUN_ON}
+              onChange={(value) => handleChange("runOn", value)}
+            />
+          )}
         </div>
 
         {/* OUTPUT PORT */}

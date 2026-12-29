@@ -6,7 +6,7 @@
 
 import { controlValues } from "./controlValue";
 import { pauliSumError } from "./pauliSum";
-import { candidatesError, quboError, quboHandle, quboText } from "./qubo";
+import { quboError, quboHandle, quboText } from "./qubo";
 
 export const QAOA_NODE_TYPE = "qaoa";
 export const VQE_NODE_TYPE = "vqe";
@@ -386,6 +386,13 @@ export const OPTIMIZERS = [
 export const GOALS = [
   { value: "minimize", label: "Minimize" },
   { value: "maximize", label: "Maximize" },
+];
+
+/** Algorithm of a QUBO block, the backend selects it for "automatic". */
+export const QUBO_ALGORITHMS = [
+  { value: "automatic", label: "Automatic" },
+  { value: "QAOA", label: "QAOA" },
+  { value: "VQE", label: "VQE" },
 ];
 
 /** Where the circuit of a QUBO block will run, values of the backend. */
@@ -1591,7 +1598,7 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
     aliases: ["QUBO"],
     defaultData: { label: "QUBO Solver", outputIdentifier: "", outputs: [] },
     width: 320,
-    height: 560,
+    height: 510,
     options: [
       {
         key: "goal",
@@ -1599,6 +1606,13 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         values: GOALS.map(({ value }) => value),
         allowed: GOALS.map(({ value }) => value),
       },
+      {
+        key: "algorithm",
+        label: "Algorithm",
+        values: QUBO_ALGORITHMS.map(({ value }) => value),
+        allowed: QUBO_ALGORITHMS.map(({ value }) => value),
+      },
+      intOption("layers", "Layers", [1, 2], 1, undefined, false),
       {
         key: "optimizer",
         label: "Optimizer",
@@ -1632,9 +1646,7 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         source && source.type !== DATA_TYPE_NODE_TYPE
           ? '"QUBO matrix" must be connected to an Array block.'
           : matrix && quboError(matrix);
-      return [matrixProblem, candidatesError(node.data)].filter(
-        (problem): problem is string => !!problem,
-      );
+      return matrixProblem ? [matrixProblem] : [];
     },
   },
 

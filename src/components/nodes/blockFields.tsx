@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Handle, Position } from "reactflow";
 import { cn } from "@/lib/utils";
 import { classicalConstructColor } from "@/constants";
@@ -33,6 +34,37 @@ export const SelectField = ({
     </select>
   </label>
 );
+
+/** Field for a number of at least 1, keeps the last valid number if it is left empty. */
+export const CountField = ({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) => {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  return (
+    <label className="flex flex-col items-center w-full">
+      <span className={LABEL_CLASS}>{label}</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        className={FIELD_CLASS}
+        value={draft ?? String(value)}
+        onChange={(e) => {
+          const text = e.target.value.replace(/\D/g, "");
+          setDraft(text);
+          if (Number(text) >= 1) onChange(Number(text));
+        }}
+        onBlur={() => setDraft(null)}
+      />
+    </label>
+  );
+};
 
 export const InputPort = ({
   handleId,

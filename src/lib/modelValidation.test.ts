@@ -222,7 +222,8 @@ describe("QUBO", () => {
   });
 
   test.each([
-    [{ useQaoa: false, useVqe: false }, "Choose at least one algorithm."],
+    [{ algorithm: "Grover" }, '"Algorithm" has the invalid value'],
+    [{ layers: 0 }, '"Layers" is 0'],
     [{ maxIterations: 0 }, '"Max. iterations" is 0'],
     [{ goal: "both" }, '"Goal" has the invalid value'],
     [{ runOn: "laptop" }, '"Run on" has the invalid value'],

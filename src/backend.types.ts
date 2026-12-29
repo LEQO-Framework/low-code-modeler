@@ -216,6 +216,7 @@ export interface components {
         | components["schemas"]["ArrayLiteralNode"]
         | components["schemas"]["QAOANode"]
         | components["schemas"]["VQENode"]
+        | components["schemas"]["QUBONode"]
         | components["schemas"]["QFTNode"]
         | components["schemas"]["EditableNode"]
         | components["schemas"]["QubitNode"]
@@ -613,6 +614,7 @@ export interface components {
         | components["schemas"]["ControlledUGateNode"]
         | components["schemas"]["QAOANode"]
         | components["schemas"]["VQENode"]
+        | components["schemas"]["QUBONode"]
         | components["schemas"]["MCMTGateNode"]
         | components["schemas"]["ArrayLiteralNode"]
         | components["schemas"]["EncodeValueNode"]
@@ -803,6 +805,12 @@ export interface components {
       optimizer: string;
       /** Edges string */
       edges: string;
+      /** QUBO matrix string, only for the problem QUBO */
+      qubo?: string;
+      /** minimize or maximize, only for the problem QUBO */
+      goal?: string;
+      /** Maximum iterations of the optimizer, null for automatic */
+      maxIterations?: number | null;
       /** Gamma string */
       gamma: string;
       /** Beta string */
@@ -835,8 +843,38 @@ export interface components {
       observable?: string;
       /** Edges string, only for graph problems */
       edges?: string;
+      /** QUBO matrix string, only for the problem QUBO */
+      qubo?: string;
+      /** minimize or maximize, only for the problem QUBO */
+      goal?: string;
+      /** Maximum iterations of the optimizer, null for automatic */
+      maxIterations?: number | null;
       /** Optimizer */
       optimizer: string;
+      /** Output Identifier */
+      outputIdentifier: string;
+    };
+    /** QUBONode */
+    QUBONode: {
+      /** Id */
+      id: string;
+      /** Label */
+      label?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "qubo";
+      /** QUBO matrix string */
+      qubo: string;
+      /** minimize or maximize */
+      goal: string;
+      /** simulator or quantum_computer, used to select the algorithm */
+      runOn: string;
+      /** Optimizer */
+      optimizer: string;
+      /** Maximum iterations of the optimizer, null for automatic */
+      maxIterations?: number | null;
       /** Output Identifier */
       outputIdentifier: string;
     };

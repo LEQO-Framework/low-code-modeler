@@ -12,6 +12,7 @@ import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
 import { graphQubits, isHamiltonian, normalizeOperator } from "./lib/nodeSpecs";
 import { coefficientsFirst } from "./lib/pauliSum";
+import { parseQubo, quboHandle } from "./lib/qubo";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
 type BackendNode = CompileRequest["nodes"][0];
@@ -186,7 +187,8 @@ export const startCompile = async (
           if (
             targetNode &&
             (targetNode.type === consts.QAOANode ||
-              targetNode.type === consts.VQENode)
+              targetNode.type === consts.VQENode ||
+              targetNode.type === consts.QUBONode)
           ) {
             return false;
           }
@@ -208,6 +210,11 @@ export const startCompile = async (
     const value = nodes.find((n) => n.id === inputEdge?.source)?.data.value;
     if (!value) return undefined;
     return typeof value === "string" ? value : JSON.stringify(value);
+  }
+
+  /** Matrix connected to a QUBO block, throws if it is not valid. */
+  function connectedQubo(nodeId: string): number[][] {
+    return parseQubo(connectedValue(nodeId, quboHandle(nodeId)) ?? "");
   }
 
   function mapNode(node: Node): BackendNode {
@@ -637,6 +644,45 @@ export const startCompile = async (
         };
       }
 
+      case consts.QUBONode: {
+        const settings = {
+          id: node.id,
+          qubo: JSON.stringify(connectedQubo(node.id)),
+          goal: node.data.goal || "minimize",
+          optimizer: node.data.optimizer || "COBYLA",
+          maxIterations: node.data.maxIterations ?? null,
+          outputIdentifier: node.data.outputIdentifier || "qubo_reg",
+        };
+        const layers = Number(node.data.layers) || 1;
+        switch (node.data.algorithm) {
+          case "QAOA":
+            return {
+              ...settings,
+              type: "qaoa",
+              problem: "QUBO",
+              p: layers,
+              edges: "",
+              gamma: "",
+              beta: "",
+            };
+          case "VQE":
+            return {
+              ...settings,
+              type: "vqe",
+              problem: "QUBO",
+              ansatz: "HardwareEfficient",
+              layers,
+              parameters: "",
+            };
+          default:
+            return {
+              ...settings,
+              type: "qubo",
+              runOn: node.data.runOn || "simulator",
+            };
+        }
+      }
+
       case consts.ControlStructureNode: {
         // a number is the count of iterations, anything else (e.g. "a>=1") a loop
         // condition, which the backend supports in workflows
@@ -956,6 +1002,14 @@ export const startCompile = async (
       } catch (e) {
         console.warn("Failed to compute VQE edge size", e);
       }
+    }
+
+    if (sourceNode.type === consts.QUBONode) {
+      output = {
+        ...output,
+        identifier: output.identifier || "qubo_reg",
+        size: connectedQubo(sourceNode.id).length,
+      };
     }
 
     const parsedSize = parseInt(output?.size, 10);

@@ -77,7 +77,7 @@ const NODE_EXPLANATIONS: Record<string, string> = {
     "Implements the Variational Quantum Eigensolver (VQE), which finds the lowest energy of a Hamiltonian. Enter a Hamiltonian or select a graph problem and provide its edges, choose an ansatz and an optimizer, and set the number of layers.",
 
   [QUBONode]:
-    "Solves a quadratic unconstrained binary optimization (QUBO) problem: it searches for the values 0 or 1 of the variables that minimize or maximize x^T Q x. Connect the matrix Q and choose the algorithms and numbers of layers from which LEQO selects.",
+    "Solves a quadratic unconstrained binary optimization (QUBO) problem: it searches for the values 0 or 1 of the variables that minimize or maximize x^T Q x. Connect the matrix Q. LEQO selects the algorithm (QAOA or VQE) and its number of layers when the model is transformed, or you choose them.",
 
   [MeasurementNode]:
     "Measures a quantum register, converting its quantum state into classical measurement results. Select the measurement basis if required.",
@@ -964,9 +964,13 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
         description:
           "Specifies whether to search for the smallest or the largest value of x^T Q x.",
       },
-      algorithms: {
+      algorithm: {
         description:
-          "Specifies the algorithms to choose from, each with its possible numbers of layers, such as 1, 2. If only one option is left, it is always used.",
+          "Specifies the algorithm that solves the QUBO. Automatic lets LEQO select QAOA or VQE and the number of layers when the model is transformed.",
+      },
+      layers: {
+        description:
+          "Specifies the number of layers of QAOA or VQE, if you choose the algorithm yourself.",
       },
       optimizer: {
         description:
@@ -978,7 +982,7 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
       },
       "run on": {
         description:
-          "Specifies where the circuit will run. For a quantum computer, algorithms with too many errors on the current devices are not selected.",
+          "Specifies where the circuit will run, for the automatic selection. For a quantum computer, algorithms with too many errors on the current devices are not selected.",
       },
     },
 

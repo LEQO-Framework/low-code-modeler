@@ -1,9 +1,7 @@
 import { expect, test } from "vitest";
 import {
-  candidatesError,
   countCouplings,
   parseQubo,
-  quboCandidates,
   quboError,
   quboHandle,
   quboText,
@@ -70,28 +68,4 @@ test("reads the matrix from the connected array", () => {
   expect(quboText("q", array("[-1,2],[0,-1]"), [edge])).toBe("[-1,2],[0,-1]");
   expect(quboText("q", array(MATRIX), [edge])).toBe("[[-1,2],[0,-1]]");
   expect(quboText("q", array(), [edge])).toBe("");
-});
-
-test("lists the algorithms with their layers", () => {
-  const labels = (data: any) =>
-    quboCandidates(data).map((c) => `${c.algorithm} ${c.layers}`);
-  expect(labels({})).toEqual(["QAOA 1", "QAOA 2", "VQE 1", "VQE 2"]);
-  expect(labels({ useQaoa: false, vqeLayers: "3" })).toEqual(["VQE 3"]);
-  expect(labels({ useVqe: false, qaoaLayers: " 2,1, 2" })).toEqual([
-    "QAOA 1",
-    "QAOA 2",
-  ]);
-});
-
-test.each([
-  [{}, null],
-  [{ useQaoa: false, qaoaLayers: "" }, null],
-  [{ useQaoa: false, useVqe: false }, "Choose at least one algorithm."],
-  [{ qaoaLayers: "" }, "The layers of QAOA must be whole numbers"],
-  [{ vqeLayers: "1, 0" }, "The layers of VQE must be whole numbers"],
-  [{ vqeLayers: "1.5" }, "The layers of VQE must be whole numbers"],
-  [{ vqeLayers: "1," }, "The layers of VQE must be whole numbers"],
-])("checks the algorithms of %j", (data, message) => {
-  if (message === null) expect(candidatesError(data)).toBeNull();
-  else expect(candidatesError(data)).toContain(message);
 });
