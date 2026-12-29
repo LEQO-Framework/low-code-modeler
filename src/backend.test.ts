@@ -161,6 +161,17 @@ describe("startCompile", () => {
     });
   });
 
+  test.each([
+    ["0,1", [0, 1]],
+    ["[[0,1],[1,2]]", [0, 1, 1, 2]],
+    ["[0,1],[1,2]", [0, 1, 1, 2]],
+    ["[.5, -.5]", [0.5, -0.5]],
+  ])("sends the array %j as a flat list", async (value, values) => {
+    expect(
+      await backendNode(consts.DataTypeNode, { dataType: "Array", value }),
+    ).toMatchObject({ type: "array", values });
+  });
+
   test("takes the inverse of a QFT from the node type", async () => {
     expect(await backendNode(consts.InverseQFTNode, {})).toMatchObject({
       inverse: true,
@@ -234,6 +245,7 @@ describe("startCompile", () => {
 
     test.each([
       ["MaxCut", "[[0,1],[1,2]]", 3],
+      ["MaxCut", "[0,1],[1,2]", 3],
       ["GraphColoring", "[[0,1],[1,3]]", 4],
       ["Max2SAT", "[[0,1],[1,2]]", 3],
       ["Max2SAT", "[[1,2],[2,3]]", 3],
