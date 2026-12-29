@@ -7,6 +7,7 @@ import {
   normalizeApiConnector,
   toBackendApiConnector,
 } from "./lib/apiConnector";
+import { missingClusteringSettings } from "./lib/clustering";
 import { expandZeroControls } from "./lib/controlValue";
 import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
@@ -786,6 +787,7 @@ export const startCompile = async (
         } as any;
 
       case consts.PluginNode: {
+        Object.assign(node.data, missingClusteringSettings(node.data));
         const basePluginName = node.data.pluginName;
         const algo = node.data.clusteringAlgorithm;
         const variant = node.data.variant;

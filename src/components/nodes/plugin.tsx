@@ -3,6 +3,7 @@ import { Handle, Position, Node, useUpdateNodeInternals } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
+import { missingClusteringSettings } from "@/lib/clustering";
 import { classicalConstructColor, quantumConstructColor } from "@/constants";
 import OutputPort from "../utils/outputPort";
 import { awareness } from "@/yjs";
@@ -27,6 +28,7 @@ const selector = (state: {
   nodes: Node[];
   edges: any[];
   updateNodeValue: (nodeId: string, field: string, nodeVal: any) => void;
+  updateNodeValues: (nodeId: string, values: Record<string, any>) => void;
   setSelectedNode: (node: Node | null) => void;
   setNewEdges: (newEdges: any[]) => void;
 }) => ({
@@ -34,6 +36,7 @@ const selector = (state: {
   nodes: state.nodes,
   edges: state.edges,
   updateNodeValue: state.updateNodeValue,
+  updateNodeValues: state.updateNodeValues,
   setSelectedNode: state.setSelectedNode,
   setNewEdges: state.setNewEdges,
 });
@@ -60,8 +63,14 @@ interface PluginNodeData {
 
 export const PluginNode = memo((node: Node<PluginNodeData>) => {
   const { data, selected } = node;
-  const { nodes, edges, updateNodeValue, setSelectedNode, setNewEdges } =
-    useStore(selector, shallow);
+  const {
+    nodes,
+    edges,
+    updateNodeValue,
+    updateNodeValues,
+    setSelectedNode,
+    setNewEdges,
+  } = useStore(selector, shallow);
   const updateNodeInternals = useUpdateNodeInternals();
 
   const [_isEditingLabel, setIsEditingLabel] = useState(false);
@@ -79,31 +88,17 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
   useEffect(() => {
     updateNodeInternals(node.id);
 
-    if (
-      node.data.clusteringAlgorithm === "k-medoids" &&
-      (!node.data.initializationMethod || !node.data.algorithm)
-    ) {
-      if (!node.data.initializationMethod) {
-        updateNodeValue(node.id, "initializationMethod", "random");
-      }
-
-      if (!node.data.algorithm) {
-        updateNodeValue(node.id, "algorithm", "pam");
-      }
-    }
-
-    if (
-      (node.data.label === "Quantum Clustering" ||
-        node.data.label === "Classical Clustering") &&
-      !node.data.clusteringAlgorithm
-    ) {
-      updateNodeValue(node.id, "clusteringAlgorithm", "k-means");
-    }
+    // Store the displayed defaults, otherwise they would not be sent.
+    const missing = missingClusteringSettings(node.data);
+    if (Object.keys(missing).length > 0) updateNodeValues(node.id, missing);
   }, [
     node.id,
     node.data.clusteringAlgorithm,
     node.data.initializationMethod,
     node.data.algorithm,
+    node.data.variant,
+    node.data.method,
+    node.data.metric,
   ]);
   // Check if this is a clustering node (k-means)
   const isClusteringNode =
@@ -671,7 +666,7 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
                     ? "border-blue-300 rounded-none"
                     : "border-orange-300 rounded-full",
                 )}
-                value={node.data.metric || "dice"}
+                value={node.data.metric || "euclidean"}
                 onChange={(e) => {
                   updateNodeValue(node.id, "metric", e.target.value);
                 }}
