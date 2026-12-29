@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { VQENode } from "@/constants";
-import { vqe } from "@/constants/exampleModels";
+import { QAOANode, VQENode } from "@/constants";
+import { qaoa, vqe } from "@/constants/exampleModels";
 import { validateModelStructure } from "./modelValidation";
 
 const errorsOf = (type: string, data: Record<string, unknown>) =>
@@ -57,6 +57,58 @@ describe("control value", () => {
     expect(
       errorsOf("gateNode", { label: "Toffoli", controlValue: "0" }),
     ).toContain('"Control Value" has the invalid value "0"');
+  });
+});
+
+describe("QAOA", () => {
+  const errorsFor = (
+    data: Record<string, unknown>,
+    inputs: (string | undefined)[] = [],
+  ) => {
+    const connected = inputs.flatMap((value, i) =>
+      value === undefined ? [] : [{ value, i }],
+    );
+    return validateModelStructure({
+      nodes: [
+        { id: "qaoa", type: QAOANode, data: { label: "QAOA Ansatz", ...data } },
+        ...connected.map(({ value, i }) => ({
+          id: `in${i}`,
+          type: "dataTypeNode",
+          data: { dataType: "Array", value },
+        })),
+      ],
+      edges: connected.map(({ i }) => ({
+        id: `e${i}`,
+        source: `in${i}`,
+        sourceHandle: `classicalHandleDataTypeOutput0in${i}`,
+        target: "qaoa",
+        targetHandle: `classicalHandleQAOAInput${i}qaoa`,
+      })),
+    })
+      .errors.map((e) => e.description)
+      .join("\n");
+  };
+
+  test.each([
+    [{}, ["[[0,1],[1,2]]"]],
+    [{}, ["[0,1],[1,2]", "0.5", "0.2"]],
+    [{ problem: "GraphColoring", p: 2 }, ["[[0,1]]", undefined, "[0.1,0.2]"]],
+  ])("accepts %j with the inputs %j", (data, inputs) => {
+    expect(errorsFor(data, inputs)).toBe("");
+  });
+
+  test.each([
+    [{}, [], 'Required input "Edges"'],
+    [{}, ["[[0,0]]"], "Edges (MaxCut): edge [0,0] connects vertex 0 with"],
+    [{}, ["[[0,1]]", "0.1,0.2"], "Gamma (γ) has 2 value(s) but p = 1"],
+    [{ p: 2 }, ["[[0,1]]", undefined, "0.1"], "Beta (β) has 1 value(s)"],
+    [{ problem: "TSP" }, ["[[0,1]]"], '"Problem" has the invalid value'],
+  ])("rejects %j with the inputs %j", (data, inputs, message) => {
+    expect(errorsFor(data, inputs)).toContain(message);
+  });
+
+  test("accepts the example model", () => {
+    expect(validateModelStructure(qaoa).errors).toEqual([]);
   });
 });
 
