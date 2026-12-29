@@ -511,7 +511,7 @@ export const startCompile = async (
               try {
                 parsedValue = JSON.parse(val);
               } catch {
-                parsedValue = val.split(",").map(Number);
+                parsedValue = val.replace(/[[\]]/g, "").split(",").map(Number);
               }
             }
 
@@ -925,7 +925,10 @@ export const startCompile = async (
             `classicalHandleQAOAInput0${sourceNode.id}`,
           ) ??
           (sourceNode.data.edges || "[]");
-        const numQubits = graphQubits(edgesString, sourceNode.data.problem);
+        const numQubits = graphQubits(
+          `[${edgesString}]`,
+          sourceNode.data.problem,
+        );
         if (numQubits !== null) {
           output = output
             ? { ...output, size: numQubits }
