@@ -217,6 +217,7 @@ describe("startCompile", () => {
         edges: "[]",
         gamma: "",
         beta: "",
+        maxIterations: null,
         outputIdentifier: "qaoa_reg",
       });
     });
@@ -301,6 +302,7 @@ describe("startCompile", () => {
         layers: 1,
         parameters: "",
         optimizer: "NELDER_MEAD",
+        maxIterations: null,
         outputIdentifier: "vqe_reg",
       });
     });
@@ -494,6 +496,19 @@ describe("startCompile", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
   });
+
+  test.each([consts.QAOANode, consts.VQENode])(
+    "sends the maximum number of iterations of %s",
+    async (type) => {
+      expect(await backendNode(type, {})).toMatchObject({
+        maxIterations: null,
+      });
+      fetchMock.mockClear();
+      expect(await backendNode(type, { maxIterations: 50 })).toMatchObject({
+        maxIterations: 50,
+      });
+    },
+  );
 
   test("puts X gates around a control on 0", async () => {
     const edges: Edge[] = [

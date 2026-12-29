@@ -909,6 +909,10 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
         description:
           "Specifies the classical optimizer used to optimize the QAOA parameters.",
       },
+      "max. iterations": {
+        description:
+          "Specifies how often the optimizer runs the circuit at most. Automatic uses more iterations for larger problems.",
+      },
       layers: {
         description:
           "Specifies the number of QAOA layers (p) used in the circuit.",
@@ -947,6 +951,10 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
       optimizer: {
         description:
           "Specifies the classical optimizer used to optimize the angles.",
+      },
+      "max. iterations": {
+        description:
+          "Specifies how often the optimizer runs the circuit at most. Automatic uses more iterations for larger problems.",
       },
     },
 

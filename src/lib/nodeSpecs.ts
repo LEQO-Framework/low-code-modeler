@@ -1423,6 +1423,7 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         values: OPTIMIZERS.map(({ value }) => value),
         allowed: OPTIMIZERS.map(({ value }) => value),
       },
+      intOption("maxIterations", "Max. iterations", [100], 1, undefined, false),
       intOption("p", "Layers (p)", [1, 3], 1, 100, false),
     ],
     inputs: [
@@ -1520,6 +1521,7 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         values: OPTIMIZERS.map(({ value }) => value),
         allowed: OPTIMIZERS.map(({ value }) => value),
       },
+      intOption("maxIterations", "Max. iterations", [100], 1, undefined, false),
     ],
     inputs: [
       {

@@ -20,6 +20,7 @@ import {
   LABEL_CLASS,
   SelectField,
 } from "./blockFields";
+import { MaxIterationsField } from "./maxIterationsField";
 import { changeValueAndPorts } from "./portCountField";
 
 const selector = (state: any) => ({
@@ -190,12 +191,18 @@ export const VQENode = memo((node: Node) => {
             onChange={(value) => handleChange("ansatz", value)}
           />
 
-          <SelectField
-            label="Optimizer:"
-            value={data.optimizer || "NELDER_MEAD"}
-            options={OPTIMIZERS}
-            onChange={(value) => handleChange("optimizer", value)}
-          />
+          <div className="grid grid-cols-2 gap-2">
+            <SelectField
+              label="Optimizer:"
+              value={data.optimizer || "NELDER_MEAD"}
+              options={OPTIMIZERS}
+              onChange={(value) => handleChange("optimizer", value)}
+            />
+            <MaxIterationsField
+              value={data.maxIterations ?? null}
+              onChange={(value) => handleChange("maxIterations", value)}
+            />
+          </div>
 
           {/* INPUT PORTS */}
           {!hamiltonian && (

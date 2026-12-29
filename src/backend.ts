@@ -614,6 +614,7 @@ export const startCompile = async (
             "[]",
           gamma: String(node.data.gamma || ""),
           beta: String(node.data.beta || ""),
+          maxIterations: node.data.maxIterations ?? null,
           outputIdentifier: node.data.outputIdentifier || "qaoa_reg",
         };
       }
@@ -642,6 +643,7 @@ export const startCompile = async (
           layers: Number(node.data.layers) || 1,
           parameters: parameters.replace(/[[\]]/g, ""),
           optimizer: node.data.optimizer || "NELDER_MEAD",
+          maxIterations: node.data.maxIterations ?? null,
           outputIdentifier: node.data.outputIdentifier || "vqe_reg",
         };
       }
