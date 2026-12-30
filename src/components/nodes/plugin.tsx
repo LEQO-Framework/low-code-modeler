@@ -488,7 +488,7 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
 
                     {
                       parameter: "minSteepness",
-                      data_type: "int",
+                      data_type: "float",
                       content_type: ["text/plain"],
                       required: true,
                     },
@@ -656,9 +656,9 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
                 <option value="dbscan">dbscan</option>
               </select>
             </div>
-            {/* Method dropdown */}
+            {/* Metric dropdown */}
             <div>
-              <label className="text-sm text-black">Method:</label>
+              <label className="text-sm text-black">Metric:</label>
               <select
                 className={cn(
                   "w-full p-1 mt-1 bg-white text-center text-lg text-black border-2",

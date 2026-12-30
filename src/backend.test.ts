@@ -450,6 +450,23 @@ describe("startCompile", () => {
       },
     );
 
+    test("OPTICS blocks of saved models send minSteepness as float", async () => {
+      const input = (parameter: string, data_type: string) => ({
+        parameter,
+        data_type,
+        content_type: ["text/plain"],
+        required: true,
+      });
+      const { inputs } = await clustering("Classical", {
+        clusteringAlgorithm: "optics",
+        dataInputs: [input("leafSize", "int"), input("minSteepness", "int")],
+      });
+      expect(inputs).toMatchObject([
+        { parameter: "leafSize", dataType: "int" },
+        { parameter: "minSteepness", dataType: "float" },
+      ]);
+    });
+
     test("the Minkowski metric sends the displayed p-value", async () => {
       expect(
         await clustering("Classical", {

@@ -373,7 +373,7 @@ export const AddNodePanel = ({
             },
             {
               parameter: "minSteepness",
-              data_type: "int",
+              data_type: "float",
               content_type: ["text/plain"],
               required: true,
             },

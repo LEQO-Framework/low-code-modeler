@@ -44,5 +44,13 @@ export function missingClusteringSettings(data: any): Record<string, unknown> {
     const value = normalizeClusteringValue(data[key]);
     if (value !== data[key]) missing[key] = value;
   }
+  // Older models declare minSteepness as int, QHAna expects a float.
+  const isOutdated = (input: any) =>
+    input.parameter === "minSteepness" && input.data_type === "int";
+  if (data.dataInputs?.some(isOutdated)) {
+    missing.dataInputs = data.dataInputs.map((input: any) =>
+      isOutdated(input) ? { ...input, data_type: "float" } : input,
+    );
+  }
   return missing;
 }
