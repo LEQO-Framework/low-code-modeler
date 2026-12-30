@@ -627,10 +627,10 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
               <option value="k-means">K-Means</option>
 
               {data.pluginName === "Classical Clustering" && (
-                <div>
+                <>
                   <option value="k-medoids">K-Medoids</option>
                   <option value="optics">OPTICS</option>
-                </div>
+                </>
               )}
             </select>
           </div>
