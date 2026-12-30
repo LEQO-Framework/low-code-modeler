@@ -1395,7 +1395,6 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         label: "Problem",
         values: ["MaxCut", "Max2SAT", "GraphColoring"],
         allowed: ["MaxCut", "Max2SAT", "GraphColoring"],
-        required: true,
       },
       {
         key: "optimizer",
@@ -1418,12 +1417,14 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         label: "Gamma (γ)",
         dataTypeKey: "array:length=p",
         targetHandle: (id) => `classicalHandleQAOAInput1${id}`,
+        required: false,
       },
       {
         key: "beta",
         label: "Beta (β)",
         dataTypeKey: "array:length=p",
         targetHandle: (id) => `classicalHandleQAOAInput2${id}`,
+        required: false,
       },
     ],
     outputHandle: (id) => `quantumHandleqaoaOutput0${id}`,
@@ -1438,14 +1439,19 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
       };
 
       // Graph problems take a list of distinct edges [[i,j], ...].
+      const selected = node.data?.problem || "MaxCut";
       const edgesSource = sourceAt(0);
-      if (GRAPH_PROBLEMS.includes(node.data?.problem) && edgesSource) {
+      if (GRAPH_PROBLEMS.includes(selected) && edgesSource) {
         const problem = checkEdgeList(edgesSource.data?.value);
-        if (problem) errors.push(`Edges (${node.data.problem}): ${problem}.`);
+        if (problem) errors.push(`Edges (${selected}): ${problem}.`);
+      }
+      if (selected === "Max2SAT" && edgesSource) {
+        const problem = checkClauses(edgesSource.data?.value);
+        if (problem) errors.push(`Clauses (${selected}): ${problem}.`);
       }
 
       // γ and β need exactly p values each.
-      const p = Number(node.data?.p);
+      const p = Number(node.data?.p ?? 1);
       if (!Number.isInteger(p) || p < 1) return errors;
       [1, 2].forEach((i, n) => {
         const source = sourceAt(i);
