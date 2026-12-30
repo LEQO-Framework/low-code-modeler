@@ -1,0 +1,283 @@
+import type { Edge, Node } from "reactflow";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  cuMatrixFormatError,
+  isZeroIterations,
+  measurementBasisError,
+  startCompile,
+} from "./backend";
+import * as consts from "./constants";
+
+test.each(["[[0, 1], [1, 0]]", "[[1]]"])(
+  "cuMatrixFormatError accepts %s",
+  (matrix) => {
+    expect(cuMatrixFormatError(matrix)).toBeNull();
+  },
+);
+
+test.each([
+  [undefined, "enter a matrix"],
+  [" ", "enter a matrix"],
+  ["[[0, 1", "must be a list of rows"],
+  ["5", "must be a list of rows"],
+  ["[]", "must be square"],
+  ["[[0, 1]]", "must be square"],
+  ['[["i", 0], [0, 1]]', "only contain real numbers"],
+])("cuMatrixFormatError rejects %j", (matrix, problem) => {
+  expect(cuMatrixFormatError(matrix)).toContain(problem);
+});
+
+test.each([
+  ["", "0,1"],
+  ["x", "0,1"],
+  ["XZ", "0,1"],
+  ["XZ", ""],
+])("measurementBasisError accepts %j for the indices %j", (basis, indices) => {
+  expect(measurementBasisError(basis, indices)).toBeNull();
+});
+
+test.each([
+  ["A", "0", "may only contain X, Y and Z"],
+  ["XZ", "0,1,2", "one per index"],
+])("measurementBasisError rejects %j for %j", (basis, indices, problem) => {
+  expect(measurementBasisError(basis, indices)).toContain(problem);
+});
+
+test("isZeroIterations only matches the number 0", () => {
+  expect(["0", " 00 ", 0].every(isZeroIterations)).toBe(true);
+  expect(["1", "a>=0", "", undefined].some(isZeroIterations)).toBe(false);
+});
+
+const node = (type: string, data: Record<string, unknown>, id = "node") =>
+  ({ id, type, position: { x: 0, y: 0 }, data }) as Node;
+
+describe("startCompile", () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    fetchMock.mockReset();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** Returns the request the backend would receive. */
+  async function requestFor(nodes: Node[], edges: Edge[] = []) {
+    await startCompile("http://backend", {}, nodes, edges, "qasm");
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("http://backend/compile");
+    return JSON.parse(options.body);
+  }
+
+  const backendNode = async (type: string, data: Record<string, unknown>) =>
+    (await requestFor([node(type, data)])).nodes[0];
+
+  test("sends gate angles in radians", async () => {
+    const gate = await backendNode(consts.GateNode, {
+      label: "RX(θ)",
+      parameter: "180",
+      parameterType: "degree",
+    });
+    expect(gate).toMatchObject({ type: "gate-with-param", gate: "rx" });
+    expect(gate.parameter).toBeCloseTo(Math.PI, 10);
+  });
+
+  test("sends all angles of a U gate", async () => {
+    const gate = await backendNode(consts.GateNode, {
+      label: "U2(φ,λ)",
+      parameter: "0,pi",
+    });
+    expect(gate).toMatchObject({ gate: "u2", parameters: [0, Math.PI] });
+  });
+
+  test("sends the matrix of a CU gate", async () => {
+    expect(
+      await backendNode(consts.GateNode, {
+        label: "CU",
+        controlValue: "0",
+        matrix: "[[0, 1], [1, 0]]",
+      }),
+    ).toMatchObject({
+      type: "controlled-u",
+      controlValue: 0,
+      matrix: [
+        [0, 1],
+        [1, 0],
+      ],
+    });
+  });
+
+  test.each([
+    [{ label: "Encode Value", encodingType: "Matrix Encoding" }, "matrix"],
+    [{ label: "Encode Value", encodingType: "matrix" }, "matrix"],
+    [{ label: "Angle Encoding" }, "angle"],
+    [{ label: "Matrix Encoding" }, "matrix"],
+  ])("maps the encoding of %j", async (data, encoding) => {
+    expect(await backendNode(consts.StatePreparationNode, data)).toMatchObject({
+      type: "encode",
+      encoding,
+    });
+  });
+
+  test.each([
+    [{ label: "Basis Encoding", decimalPrecision: 2 }, "basis", 0.005],
+    [
+      {
+        label: "Encode Value",
+        encodingType: "Basis Encoding",
+        maxError: "0.01",
+      },
+      "basis",
+      0.01,
+    ],
+    [
+      { label: "Amplitude Encoding", maxProbabilityError: "0.1" },
+      "amplitude",
+      0.1,
+    ],
+    [
+      { label: "Schmidt Decomposition", maxProbabilityError: "0" },
+      "schmidt",
+      0,
+    ],
+  ])("sends the max error of %j", async (data, encoding, maxError) => {
+    expect(await backendNode(consts.StatePreparationNode, data)).toMatchObject({
+      encoding,
+      maxError,
+    });
+  });
+
+  test.each([
+    [undefined, "Z"],
+    [" ", "Z"],
+    [" XZ ", "XZ"],
+  ])("sends for the basis %j the basis %s", async (basis, expected) => {
+    expect(await backendNode(consts.MeasurementNode, { basis })).toMatchObject({
+      basis: expected,
+    });
+  });
+
+  test("takes the inverse of a QFT from the node type", async () => {
+    expect(await backendNode(consts.InverseQFTNode, {})).toMatchObject({
+      inverse: true,
+    });
+  });
+
+  test("replaces the old comparison operator", async () => {
+    expect(
+      await backendNode(consts.OperatorNode, { operator: "=" }),
+    ).toMatchObject({ type: "operator", operator: "==" });
+  });
+
+  test("does not replace a Deutsch-Jozsa mask of 0 by the default", async () => {
+    expect(
+      await backendNode(consts.DeutschJozsaNode, { balancedMask: 0 }),
+    ).toMatchObject({ numQubits: 3, balancedMask: 0 });
+  });
+
+  test("puts X gates around a control on 0", async () => {
+    const edges: Edge[] = [
+      {
+        id: "e0",
+        source: "q0",
+        sourceHandle: "quantumHandleDynamicOutput0q0",
+        target: "cnot",
+        targetHandle: "quantumHandleGateInput0cnot",
+      },
+      {
+        id: "e1",
+        source: "q1",
+        sourceHandle: "quantumHandleDynamicOutput0q1",
+        target: "cnot",
+        targetHandle: "quantumHandleGateInput1cnot",
+      },
+    ];
+    const request = await requestFor(
+      [
+        node(consts.QubitNode, { size: 1 }, "q0"),
+        node(consts.QubitNode, { size: 1 }, "q1"),
+        node(consts.GateNode, { label: "CNOT", controlValue: "0" }, "cnot"),
+      ],
+      edges,
+    );
+    expect(request.nodes.map((n: any) => n.gate ?? n.type)).toEqual([
+      "qubit",
+      "qubit",
+      "x",
+      "cnot",
+      "x",
+    ]);
+    expect(request.edges.map((e: any) => [e.source, e.target])).toEqual([
+      [
+        ["q0", 0],
+        ["cnot-x-before-0", 0],
+      ],
+      [
+        ["q1", 0],
+        ["cnot", 1],
+      ],
+      [
+        ["cnot-x-before-0", 0],
+        ["cnot", 0],
+      ],
+      [
+        ["cnot", 0],
+        ["cnot-x-after-0", 0],
+      ],
+    ]);
+  });
+
+  test("keeps the X gates in the branch of their gate", async () => {
+    const ifElse = {
+      ...node(consts.IfElseNode, {}, "if"),
+      width: 1000,
+      height: 1000,
+    };
+    const cnot = {
+      ...node(consts.GateNode, { label: "CNOT", controlValue: "0" }, "cnot"),
+      position: { x: 100, y: 700 }, // lower half: else
+    };
+    const request = await requestFor([ifElse, cnot]);
+    expect(request.nodes).toHaveLength(1);
+    expect(request.nodes[0].thenBlock.nodes).toEqual([]);
+    expect(request.nodes[0].elseBlock.nodes.map((n: any) => n.id)).toEqual([
+      "cnot-x-before-0",
+      "cnot",
+      "cnot-x-after-0",
+    ]);
+  });
+
+  test.each([
+    [
+      "an invalid angle",
+      consts.GateNode,
+      { label: "RX(θ)", parameter: "abc" },
+      'Invalid gate parameter "abc"',
+    ],
+    [
+      "an invalid U gate angle",
+      consts.GateNode,
+      { label: "U2(φ,λ)", parameter: "0,abc" },
+      'Invalid gate parameter "abc"',
+    ],
+    [
+      "an invalid CU matrix",
+      consts.GateNode,
+      { label: "CU", matrix: "[[0, 1]]" },
+      "CU gate: the matrix must be square",
+    ],
+    [
+      "a Repeat with 0 iterations",
+      consts.ControlStructureNode,
+      { condition: "0" },
+      "Repeat must run at least once",
+    ],
+  ])("sends no request for %s", async (_, type, data, message) => {
+    await expect(requestFor([node(type, data)])).rejects.toThrow(message);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

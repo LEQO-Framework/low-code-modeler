@@ -28,5 +28,8 @@ dist-ssr
 # Oxlint reports
 oxlint-report.json
 
+# Test coverage reports
+coverage
+
 # Local docker compose settings (see docker-compose.override.example.yml)
 docker-compose.override.yml
