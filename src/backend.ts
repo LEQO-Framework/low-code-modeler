@@ -10,7 +10,8 @@ import {
 import { expandZeroControls } from "./lib/controlValue";
 import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
-import { normalizeOperator } from "./lib/nodeSpecs";
+import { graphQubits, isHamiltonian, normalizeOperator } from "./lib/nodeSpecs";
+import { coefficientsFirst } from "./lib/pauliSum";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
 type BackendNode = CompileRequest["nodes"][0];
@@ -182,7 +183,11 @@ export const startCompile = async (
         .filter((e) => !isNestedEdge(e))
         .filter((e) => {
           const targetNode = nodes.find((n) => n.id === e.target);
-          if (targetNode && targetNode.type === consts.QAOANode) {
+          if (
+            targetNode &&
+            (targetNode.type === consts.QAOANode ||
+              targetNode.type === consts.VQENode)
+          ) {
             return false;
           }
           return true;
@@ -191,6 +196,19 @@ export const startCompile = async (
       compilation_target: compilation_target,
     } satisfies CompileRequest),
   });
+
+  /** Value of the data block connected to an input, undefined if there is none. */
+  function connectedValue(
+    nodeId: string,
+    targetHandle: string,
+  ): string | undefined {
+    const inputEdge = edges.find(
+      (e) => e.target === nodeId && e.targetHandle === targetHandle,
+    );
+    const value = nodes.find((n) => n.id === inputEdge?.source)?.data.value;
+    if (!value) return undefined;
+    return typeof value === "string" ? value : JSON.stringify(value);
+  }
 
   function mapNode(node: Node): BackendNode {
     // custom operators implemented by an API become a service task in the workflow
@@ -576,35 +594,46 @@ export const startCompile = async (
         };
 
       case consts.QAOANode: {
-        const classicalInputEdge = edges.find(
-          (e) =>
-            e.target === node.id &&
-            e.targetHandle === `classicalHandleQAOAInput0${node.id}`,
-        );
-
-        let edgesString = "[]";
-        if (classicalInputEdge) {
-          const sourceNode = nodes.find(
-            (n) => n.id === classicalInputEdge.source,
-          );
-          if (sourceNode && sourceNode.data.value) {
-            edgesString =
-              typeof sourceNode.data.value === "string"
-                ? sourceNode.data.value
-                : JSON.stringify(sourceNode.data.value);
-          }
-        }
-
         return {
           id: node.id,
           type: "qaoa",
           p: Number(node.data.p) || 1,
           problem: node.data.problem || "MaxCut",
           optimizer: node.data.optimizer || "COBYLA",
-          edges: edgesString,
+          edges:
+            connectedValue(node.id, `classicalHandleQAOAInput0${node.id}`) ??
+            "[]",
           gamma: String(node.data.gamma || ""),
           beta: String(node.data.beta || ""),
           outputIdentifier: node.data.outputIdentifier || "qaoa_reg",
+        };
+      }
+
+      case consts.VQENode: {
+        const parameters =
+          connectedValue(node.id, `classicalHandleVQEInput0${node.id}`) ?? "";
+        return {
+          id: node.id,
+          type: "vqe",
+          ...(isHamiltonian(node.data)
+            ? {
+                problem: "Hamiltonian",
+                observable: coefficientsFirst(node.data.observable ?? "Z0Z1"),
+                numQubits: Number(node.data.numQubits) || 2,
+              }
+            : {
+                problem: node.data.problem,
+                edges:
+                  connectedValue(
+                    node.id,
+                    `classicalHandleVQEInput1${node.id}`,
+                  ) ?? "",
+              }),
+          ansatz: node.data.ansatz || "HardwareEfficient",
+          layers: Number(node.data.layers) || 1,
+          parameters: parameters.replace(/[[\]]/g, ""),
+          optimizer: node.data.optimizer || "NELDER_MEAD",
+          outputIdentifier: node.data.outputIdentifier || "vqe_reg",
         };
       }
 
@@ -890,40 +919,14 @@ export const startCompile = async (
 
     if (sourceNode.type === consts.QAOANode) {
       try {
-        const classicalInputEdge = edges.find(
-          (e) =>
-            e.target === sourceNode.id &&
-            e.targetHandle === `classicalHandleQAOAInput0${sourceNode.id}`,
-        );
-
-        let edgesString = sourceNode.data.edges || "[]";
-        if (classicalInputEdge) {
-          const arrayNode = nodes.find(
-            (n) => n.id === classicalInputEdge.source,
-          );
-          if (arrayNode && arrayNode.data.value) {
-            edgesString =
-              typeof arrayNode.data.value === "string"
-                ? arrayNode.data.value
-                : JSON.stringify(arrayNode.data.value);
-          }
-        }
-
-        const edgesArr = JSON.parse(edgesString);
-        const flattenArray = (arr: any[]): any[] =>
-          arr.reduce(
-            (acc, v) => acc.concat(Array.isArray(v) ? flattenArray(v) : v),
-            [],
-          );
-
-        const flatArr = flattenArray(edgesArr);
-        if (flatArr.length > 0) {
-          const isDimacs =
-            flatArr.some((x) => x < 0) ||
-            (sourceNode.data.problem === "Max2SAT" && !flatArr.includes(0));
-          const numQubits = isDimacs
-            ? Math.max(...flatArr.map(Math.abs))
-            : Math.max(...flatArr) + 1;
+        const edgesString =
+          connectedValue(
+            sourceNode.id,
+            `classicalHandleQAOAInput0${sourceNode.id}`,
+          ) ??
+          (sourceNode.data.edges || "[]");
+        const numQubits = graphQubits(edgesString, sourceNode.data.problem);
+        if (numQubits !== null) {
           output = output
             ? { ...output, size: numQubits }
             : {
@@ -933,6 +936,22 @@ export const startCompile = async (
         }
       } catch (e) {
         console.warn("Failed to compute QAOA edge size", e);
+      }
+    }
+
+    if (sourceNode.type === consts.VQENode) {
+      try {
+        const { data } = sourceNode;
+        const edgesString = connectedValue(
+          sourceNode.id,
+          `classicalHandleVQEInput1${sourceNode.id}`,
+        );
+        const size = isHamiltonian(data)
+          ? Number(data.numQubits) || 2
+          : graphQubits(`[${edgesString ?? ""}]`, data.problem);
+        output = { identifier: data.outputIdentifier, ...output, size };
+      } catch (e) {
+        console.warn("Failed to compute VQE edge size", e);
       }
     }
 

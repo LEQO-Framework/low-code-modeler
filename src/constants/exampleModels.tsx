@@ -5048,6 +5048,69 @@ export const qaoa = {
   },
 };
 
+export const vqe = {
+  metadata: {
+    version: "1.0.0",
+    name: "VQE",
+    description:
+      "Ready-to-use VQE model that finds the lowest energy (about -1.414) of a small Ising model.",
+    author: "",
+    containsPlaceholder: false,
+    id: "flow-1798498800000",
+    timestamp: "2026-12-28T23:00:00.000Z",
+  },
+  nodes: [
+    {
+      id: "3f0c6b52-8d1e-4a77-9b36-5e2f7c1a9d04",
+      type: "vqe",
+      position: {
+        x: 0,
+        y: 0,
+      },
+      data: {
+        label: "VQE Ansatz",
+        inputs: [],
+        children: [],
+        implementation: "",
+        implementationType: "",
+        uncomputeImplementationType: "",
+        uncomputeImplementation: "",
+        completionGuaranteed: true,
+        compactOptions: [false, true],
+        identifiers: ["vqe0"],
+        inputTypes: ["array"],
+        outputTypes: ["quantum register"],
+        problem: "Hamiltonian",
+        observable: "-1.0*Z0Z1 - 0.5*X0 - 0.5*X1",
+        numQubits: 2,
+        layers: 1,
+        ansatz: "HardwareEfficient",
+        optimizer: "NELDER_MEAD",
+        outputIdentifier: "",
+        outputs: [
+          {
+            identifier: "",
+            size: "",
+            type: "quantum",
+          },
+        ],
+      },
+      width: 320,
+      height: 525,
+      positionAbsolute: {
+        x: 0,
+        y: 0,
+      },
+    },
+  ],
+  edges: [],
+  viewport: {
+    x: 400,
+    y: 150,
+    zoom: 1,
+  },
+};
+
 export const quantum_fourier_transform = {
   metadata: {
     version: "1.0.0",

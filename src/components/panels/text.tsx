@@ -20,6 +20,7 @@ import {
   OperatorNode,
   PluginNode,
   QAOANode,
+  VQENode,
   QFTNode,
   QubitNode,
   SplitterNode,
@@ -70,6 +71,9 @@ const NODE_EXPLANATIONS: Record<string, string> = {
 
   [QAOANode]:
     "Implements the Quantum Approximate Optimization Algorithm (QAOA), which finds approximate solutions to optimization problems. Select the problem, provide the input data, choose an optimizer, and set the number of layers.",
+
+  [VQENode]:
+    "Implements the Variational Quantum Eigensolver (VQE), which finds the lowest energy of a Hamiltonian. Enter a Hamiltonian or select a graph problem and provide its edges, choose an ansatz and an optimizer, and set the number of layers.",
 
   [MeasurementNode]:
     "Measures a quantum register, converting its quantum state into classical measurement results. Select the measurement basis if required.",
@@ -321,6 +325,13 @@ const INPUT_OUTPUT_EXPLANATIONS: Record<string, NodeInputOutputExplanation> = {
       "The graph edges defining the optimization problem, along with the beta and gamma parameters for each QAOA layer.",
     output:
       "A quantum state encoding an approximate solution to the optimization problem.",
+  },
+
+  ["VQE Ansatz"]: {
+    input:
+      "The edges (or clauses for Max-2-SAT) of a graph problem, and the start angles of the rotation gates (optional). Without start angles, all angles start at 0.5.",
+    output:
+      "A quantum state approximating the state with the lowest energy.",
   },
 
   ["Grover Oracle"]: {
@@ -897,6 +908,41 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
       implementation: {
         description:
           "Provides an optional custom implementation of the QAOA algorithm.",
+        minExperienceLevel: "explorer",
+      },
+    },
+  },
+  ["VQE Ansatz"]: {
+    required: {
+      problem: {
+        description:
+          "Specifies whether to solve a Hamiltonian entered in the block, or MaxCut, Max-2-SAT or graph coloring on the connected edges.",
+      },
+      hamiltonian: {
+        description:
+          "Specifies the Hamiltonian as a sum of weighted Pauli terms, such as 0.5*X0X1 - 1.0*Z0. The numbers after X, Y and Z are the qubits, starting at 0.",
+      },
+      qubits: {
+        description: "Specifies the number of qubits of the Hamiltonian.",
+      },
+      layers: {
+        description:
+          "Specifies the number of layers. Each layer consists of a chain of CNOT gates followed by rotation gates.",
+      },
+      ansatz: {
+        description:
+          "Specifies the rotation gates of the circuit. Use Ry and Rz if a term contains an odd number of Y.",
+      },
+      optimizer: {
+        description:
+          "Specifies the classical optimizer used to optimize the angles.",
+      },
+    },
+
+    optional: {
+      implementation: {
+        description:
+          "Provides an optional custom implementation of the VQE algorithm.",
         minExperienceLevel: "explorer",
       },
     },

@@ -1,4 +1,5 @@
 import * as consts from "@/constants";
+import { isHamiltonian } from "./nodeSpecs";
 
 export const QUANTUM_REGISTER = "quantum register";
 
@@ -86,6 +87,11 @@ export const getFixedPortTypes = (
     case consts.QAOANode:
       return {
         inputTypes: ["array", "array", "array"],
+        outputTypes: [QUANTUM_REGISTER],
+      };
+    case consts.VQENode:
+      return {
+        inputTypes: isHamiltonian(data) ? ["array"] : ["array", "array"],
         outputTypes: [QUANTUM_REGISTER],
       };
     case consts.QubitNode:
@@ -212,6 +218,7 @@ export const PORT_COUNT_FIELDS = [
   "numberQuantumOutputs",
   "implementationMode",
   "apiConnector",
+  "problem",
 ];
 
 /**

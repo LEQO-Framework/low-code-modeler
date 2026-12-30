@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { VQENode } from "@/constants";
+import { vqe } from "@/constants/exampleModels";
 import { validateModelStructure } from "./modelValidation";
 
 const errorsOf = (type: string, data: Record<string, unknown>) =>
@@ -55,5 +57,82 @@ describe("control value", () => {
     expect(
       errorsOf("gateNode", { label: "Toffoli", controlValue: "0" }),
     ).toContain('"Control Value" has the invalid value "0"');
+  });
+});
+
+describe("VQE", () => {
+  const errorsFor = (
+    data: Record<string, unknown>,
+    inputs: (string | undefined)[] = [],
+    source: Record<string, unknown> = {},
+  ) => {
+    const connected = inputs.flatMap((value, i) =>
+      value === undefined ? [] : [{ value, i }],
+    );
+    return validateModelStructure({
+      nodes: [
+        { id: "vqe", type: VQENode, data: { label: "VQE Ansatz", ...data } },
+        ...connected.map(({ value, i }) => ({
+          id: `in${i}`,
+          type: "dataTypeNode",
+          data: { dataType: "Array", value },
+          ...source,
+        })),
+      ],
+      edges: connected.map(({ i }) => ({
+        id: `e${i}`,
+        source: `in${i}`,
+        sourceHandle: `classicalHandleDataTypeOutput0in${i}`,
+        target: "vqe",
+        targetHandle: `classicalHandleVQEInput${i}vqe`,
+      })),
+    })
+      .errors.map((e) => e.description)
+      .join("\n");
+  };
+
+  test.each([
+    [{}, []],
+    [{ observable: "Z0Z1 - Y1*0.4", ansatz: "RyRz" }, []],
+    [{}, ["[0.1,0.2,0.3,0.4]"]],
+    [{ numQubits: 3, layers: 2, ansatz: "RyRz" }, [Array(18).fill(1).join()]],
+    [{ problem: "MaxCut" }, [undefined, "[[0,1],[1,2]]"]],
+    [{ problem: "GraphColoring" }, ["1,2,3,4,5,6", "[[0,1],[1,2]]"]],
+    [{ problem: "Max2SAT" }, ["1,2,3,4", "[[1,-2]]"]],
+  ])("accepts %j with the inputs %j", (data, inputs) => {
+    expect(errorsFor(data, inputs)).toBe("");
+  });
+
+  test.each([
+    [{ observable: "Z7" }, [], "uses qubit 7, but there are only 2 qubits"],
+    [{ observable: "" }, [], "The Hamiltonian is empty."],
+    [{ problem: "MaxCut" }, [], 'Required input "Edges"'],
+    [{ problem: "TSP" }, [undefined, "[[0,1]]"], '"Problem" has the invalid'],
+    [{ layers: 0 }, [], '"Layers" is 0, below the minimum of 1'],
+    [{ problem: "MaxCut" }, [undefined, "[[0,0]]"], "connects vertex 0 with"],
+    [{ problem: "Max2SAT" }, [undefined, "[[0,-1]]"], "0 is not allowed"],
+    [{ problem: "Max2SAT" }, [undefined, "[[1]]"], "clause [1] is not a pair"],
+    [{ problem: "Max2SAT" }, [undefined, "[[1,2]"], "not a list of clauses"],
+    [{ problem: "Max2SAT" }, [undefined, "[]"], "the list of clauses is empty"],
+    [
+      {},
+      ["0.1,0.2"],
+      "has 2 value(s), but 2 qubit(s) and 1 layer(s) require 4",
+    ],
+    [{ problem: "MaxCut" }, ["1,2", "[[0,1],[1,2]]"], "require 6"],
+    [{}, [undefined, "[[0,1]]"], "non-existent port"],
+  ])("rejects %j with the inputs %j", (data, inputs, message) => {
+    expect(errorsFor(data, inputs)).toContain(message);
+  });
+
+  test("accepts the example model", () => {
+    expect(validateModelStructure(vqe).errors).toEqual([]);
+  });
+
+  test("only takes its inputs from an array block", () => {
+    const source = { type: "classicalOperatorNode", data: {} };
+    expect(errorsFor({}, ["1"], source)).toContain(
+      '"Parameters (θ)" must be connected to an Array block.',
+    );
   });
 });
