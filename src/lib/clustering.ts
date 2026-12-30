@@ -4,6 +4,7 @@ import type { Edge, Node } from "reactflow";
 const RENAMED_VALUES = new Map<unknown, string>([
   ["state_prepartion", "state_preparation"],
   ["k-medoids++", "k_medoids_pp"],
+  ["quantum-k-means", "k-means"],
 ]);
 
 export const normalizeClusteringValue = (value: any) =>
@@ -26,7 +27,8 @@ export function missingClusteringSettings(data: any): Record<string, unknown> {
   const isQuantum = data.pluginName === "Quantum Clustering";
   if (!isQuantum && data.pluginName !== "Classical Clustering") return {};
 
-  const clusteringAlgorithm = data.clusteringAlgorithm || "k-means";
+  const clusteringAlgorithm =
+    normalizeClusteringValue(data.clusteringAlgorithm) || "k-means";
   const defaults: Record<string, unknown> = { clusteringAlgorithm };
   if (isQuantum) defaults.variant = "negative_rotation";
   if (clusteringAlgorithm === "k-medoids") {
@@ -45,7 +47,11 @@ export function missingClusteringSettings(data: any): Record<string, unknown> {
   if (algorithms && !algorithms.includes(data.algorithm)) {
     missing.algorithm = algorithms[0];
   }
-  for (const key of ["variant", "initializationMethod"]) {
+  for (const key of [
+    "clusteringAlgorithm",
+    "variant",
+    "initializationMethod",
+  ]) {
     const value = normalizeClusteringValue(data[key]);
     if (value !== data[key]) missing[key] = value;
   }

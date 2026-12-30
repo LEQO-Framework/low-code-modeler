@@ -436,6 +436,11 @@ describe("startCompile", () => {
         { variant: "state_preparation" },
       ],
       [
+        "Quantum",
+        { clusteringAlgorithm: "quantum-k-means" },
+        { clusteringAlgorithm: "k-means", variant: "negative_rotation" },
+      ],
+      [
         "Classical",
         {
           clusteringAlgorithm: "k-medoids",
