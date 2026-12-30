@@ -3,7 +3,10 @@ import { Handle, Position, Node, useUpdateNodeInternals } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
-import { missingClusteringSettings } from "@/lib/clustering";
+import {
+  correctClusteringBlock,
+  missingClusteringSettings,
+} from "@/lib/clustering";
 import { classicalConstructColor, quantumConstructColor } from "@/constants";
 import OutputPort from "../utils/outputPort";
 import { awareness } from "@/yjs";
@@ -28,7 +31,6 @@ const selector = (state: {
   nodes: Node[];
   edges: any[];
   updateNodeValue: (nodeId: string, field: string, nodeVal: any) => void;
-  updateNodeValues: (nodeId: string, values: Record<string, any>) => void;
   setSelectedNode: (node: Node | null) => void;
   setNewEdges: (newEdges: any[]) => void;
 }) => ({
@@ -36,7 +38,6 @@ const selector = (state: {
   nodes: state.nodes,
   edges: state.edges,
   updateNodeValue: state.updateNodeValue,
-  updateNodeValues: state.updateNodeValues,
   setSelectedNode: state.setSelectedNode,
   setNewEdges: state.setNewEdges,
 });
@@ -63,14 +64,8 @@ interface PluginNodeData {
 
 export const PluginNode = memo((node: Node<PluginNodeData>) => {
   const { data, selected } = node;
-  const {
-    nodes,
-    edges,
-    updateNodeValue,
-    updateNodeValues,
-    setSelectedNode,
-    setNewEdges,
-  } = useStore(selector, shallow);
+  const { nodes, edges, updateNodeValue, setSelectedNode, setNewEdges } =
+    useStore(selector, shallow);
   const updateNodeInternals = useUpdateNodeInternals();
 
   const [_isEditingLabel, setIsEditingLabel] = useState(false);
@@ -88,9 +83,11 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
   useEffect(() => {
     updateNodeInternals(node.id);
 
-    // Store the displayed defaults, otherwise they would not be sent.
-    const missing = missingClusteringSettings(node.data);
-    if (Object.keys(missing).length > 0) updateNodeValues(node.id, missing);
+    // Store the displayed defaults, otherwise they would not be sent. This is no undo
+    // step: undoing it would bring back the old values, which are then corrected again.
+    if (Object.keys(missingClusteringSettings(node.data)).length > 0) {
+      useStore.setState((state) => correctClusteringBlock(state, node.id));
+    }
   }, [
     node.id,
     node.data.clusteringAlgorithm,
@@ -99,6 +96,7 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
     node.data.variant,
     node.data.method,
     node.data.metric,
+    node.data.dataInputs,
   ]);
   // Check if this is a clustering node (k-means)
   const isClusteringNode =
@@ -450,18 +448,6 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
                     {
                       parameter: "maxIterations",
                       data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "initializationMethod",
-                      data_type: "string",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "algorithm",
-                      data_type: "string",
                       content_type: ["text/plain"],
                       required: true,
                     },

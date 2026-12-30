@@ -450,13 +450,36 @@ describe("startCompile", () => {
       },
     );
 
-    test("OPTICS blocks of saved models send minSteepness as float", async () => {
-      const input = (parameter: string, data_type: string) => ({
-        parameter,
-        data_type,
-        content_type: ["text/plain"],
-        required: true,
+    const input = (parameter: string, data_type: string) => ({
+      parameter,
+      data_type,
+      content_type: ["text/plain"],
+      required: true,
+    });
+
+    test("k-medoids blocks of saved models have no ports for their dropdowns", async () => {
+      const { inputs, ...block } = await clustering("Classical", {
+        clusteringAlgorithm: "k-medoids",
+        initializationMethod: "build",
+        algorithm: "alternate",
+        dataInputs: [
+          input("numberOfClusters", "int"),
+          input("maxIterations", "int"),
+          input("initializationMethod", "string"),
+          input("algorithm", "string"),
+        ],
       });
+      expect(inputs.map((i: any) => i.parameter)).toEqual([
+        "numberOfClusters",
+        "maxIterations",
+      ]);
+      expect(block).toMatchObject({
+        initEnum: "build",
+        algorithmEnum: "alternate",
+      });
+    });
+
+    test("OPTICS blocks of saved models send minSteepness as float", async () => {
       const { inputs } = await clustering("Classical", {
         clusteringAlgorithm: "optics",
         dataInputs: [input("leafSize", "int"), input("minSteepness", "int")],
