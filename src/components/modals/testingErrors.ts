@@ -526,7 +526,7 @@ export const ERROR_MUTATORS: ErrorMutator[] = [
       // Ports such as k, epochs or windowSize require positive integers.
       const ports = ctx.spec.inputs
         .map((port, i) => ({ port, i }))
-        .filter(({ port }) => port.integer || port.min !== undefined);
+        .filter(({ port }) => port.integer);
       if (ports.length === 0) return null;
       const { port, i } = pick(ports, ctx.rng);
       const source = nodeById(ctx.flow, ctx.inputNodeIds[i]);

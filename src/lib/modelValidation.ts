@@ -641,7 +641,12 @@ export function validateModelStructure(flow: any): ModelValidationResult {
 
     const handles = spec.targetHandles?.(node);
     spec.inputs.forEach((port, i) => {
-      const handle = port.targetHandle(node.id);
+      // The order of plugin ports depends on how the block was created.
+      const pluginPorts =
+        node.type === PLUGIN_NODE_TYPE && node.data?.dataInputs;
+      const handle = pluginPorts
+        ? `classicalHandlePluginInput${pluginPorts.findIndex((p: any) => p.parameter === port.key)}${node.id}`
+        : port.targetHandle(node.id);
       if (handles && !handles.includes(handle)) return;
       const edge = incoming.find((e) => e.targetHandle === handle);
 
@@ -668,7 +673,7 @@ export function validateModelStructure(flow: any): ModelValidationResult {
         );
       } else if (
         actual === "number" &&
-        (port.integer || port.min !== undefined)
+        (port.integer || port.min !== undefined || port.below !== undefined)
       ) {
         const n = Number(String(source.data?.value ?? "").trim());
         if (Number.isFinite(n) && port.integer && !Number.isInteger(n)) {
@@ -681,6 +686,12 @@ export function validateModelStructure(flow: any): ModelValidationResult {
           error(
             node,
             `Input "${port.label}" of ${nodeName(node)} must be at least ${port.min}, but is ${n}.`,
+          );
+        }
+        if (Number.isFinite(n) && port.below !== undefined && n >= port.below) {
+          error(
+            node,
+            `Input "${port.label}" of ${nodeName(node)} must be less than ${port.below}, but is ${n}.`,
           );
         }
       }

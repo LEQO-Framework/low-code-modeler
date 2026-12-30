@@ -49,6 +49,99 @@ describe("clustering", () => {
   test("rejects an unknown initialization method", () => {
     expect(kMedoids("pam")).toContain('invalid value "pam"');
   });
+
+  // "state_prepartion" is the value of older models
+  test.each([
+    ["state_preparation", ""],
+    ["state_prepartion", ""],
+    ["other", 'invalid value "other"'],
+  ])("checks the quantum variant %s", (variant, expected) => {
+    const errors = errorsOf("pluginNode", {
+      label: "Quantum Clustering",
+      pluginName: "Quantum Clustering",
+      clusteringAlgorithm: "k-means",
+      variant,
+    });
+    expect(expected ? errors.includes(expected) : errors === "").toBe(true);
+  });
+
+  /** Errors of a block with a data node connected to each of the given ports. */
+  const portErrors = (
+    kind: string,
+    clusteringAlgorithm: string,
+    ports: [name: string, value: string, dataType?: string][],
+  ) => {
+    const sources = ports.map(([, value, dataType = "number"], index) => ({
+      id: `source-${index}`,
+      type: "dataTypeNode",
+      data: { dataType, value },
+    }));
+    const block = {
+      id: "block",
+      type: "pluginNode",
+      data: {
+        label: `${kind} Clustering`,
+        pluginName: `${kind} Clustering`,
+        clusteringAlgorithm,
+        dataInputs: ports.map(([parameter]) => ({ parameter })),
+      },
+    };
+    const edges = sources.map((source, index) => ({
+      id: `edge-${index}`,
+      source: source.id,
+      target: "block",
+      sourceHandle: `classicalHandleDataTypeOutput0${source.id}`,
+      targetHandle: `classicalHandlePluginInput${index}block`,
+    }));
+    return validateModelStructure({ nodes: [...sources, block], edges })
+      .errors.map((e) => e.description)
+      .join("\n");
+  };
+
+  // New k-means blocks and blocks whose algorithm was switched order the ports differently.
+  test.each([
+    [["relativeResidual", "maxIterations"]],
+    [["maxIterations", "relativeResidual"]],
+  ])("checks the k-means ports in the order %j", (order) => {
+    const check = (values: Record<string, string>) =>
+      portErrors("Classical", "k-means", [
+        ["entityPointsUrl", "points.csv", "file"],
+        ["numberOfClusters", "2"],
+        ...order.map((port): [string, string] => [port, values[port]]),
+      ]);
+    expect(check({ relativeResidual: "0.5", maxIterations: "10" })).toBe("");
+    const errors = check({ relativeResidual: "-1", maxIterations: "2.5" });
+    expect(errors).toMatch(/"Relative Residual" .* must be at least 0/);
+    expect(errors).toMatch(/"Max Iterations" .* must be an integer/);
+  });
+
+  test.each([
+    ["Quantum", "k-means", "numberOfClusters", "0", "at least 1"],
+    ["Quantum", "k-means", "tolerance", "-1", "at least 0"],
+    ["Classical", "k-medoids", "maxIterations", "2.5", "an integer"],
+    ["Classical", "optics", "leafSize", "0.5", "an integer"],
+    ["Classical", "optics", "minSteepness", "-0.1", "at least 0"],
+    ["Classical", "optics", "minSteepness", "1", "less than 1"],
+  ])("%s %s rejects %s = %s", (kind, algorithm, port, value, expected) => {
+    expect(portErrors(kind, algorithm, [[port, value]])).toContain(
+      `must be ${expected}`,
+    );
+  });
+
+  test.each([
+    ["minSteepness", "0"],
+    ["minSteepness", "0.05"],
+    ["maxDistance", "-1"],
+    ["epsilon", "0.5"],
+  ])("OPTICS accepts %s = %s", (port, value) => {
+    expect(portErrors("Classical", "optics", [[port, value]])).toBe("");
+  });
+
+  test("rejects a string for a number", () => {
+    expect(
+      portErrors("Classical", "k-means", [["numberOfClusters", "a", "string"]]),
+    ).toContain('expects "number" but receives "string"');
+  });
 });
 
 describe("comparison operator", () => {
