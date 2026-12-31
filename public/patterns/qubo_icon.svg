@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 350" width="350" height="350">
+  <!-- black = 1, 7 bits per letter, the diagonal is a number -->
+  <rect x="1" y="1" width="348" height="348" rx="58" fill="#f2f2f2" stroke="#000000" stroke-width="2"/>
+  <g stroke="#7f7f7f" stroke-width="2">
+    <rect x="50.0" y="50.0" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="81.2" y="50.0" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="112.5" y="50.0" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="143.8" y="50.0" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="175.0" y="50.0" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="206.2" y="50.0" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="237.5" y="50.0" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="268.8" y="50.0" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="81.2" y="81.2" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="112.5" y="81.2" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="143.8" y="81.2" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="175.0" y="81.2" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="206.2" y="81.2" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="237.5" y="81.2" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="268.8" y="81.2" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="112.5" y="112.5" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="143.8" y="112.5" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="175.0" y="112.5" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="206.2" y="112.5" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="237.5" y="112.5" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="268.8" y="112.5" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="143.8" y="143.8" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="175.0" y="143.8" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="206.2" y="143.8" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="237.5" y="143.8" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="268.8" y="143.8" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="175.0" y="175.0" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="206.2" y="175.0" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="237.5" y="175.0" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="268.8" y="175.0" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="206.2" y="206.2" width="31.2" height="31.2" fill="#ffffff"/>
+    <rect x="237.5" y="206.2" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="268.8" y="206.2" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="237.5" y="237.5" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="268.8" y="237.5" width="31.2" height="31.2" fill="#262626"/>
+    <rect x="268.8" y="268.8" width="31.2" height="31.2" fill="#ffffff"/>
+  </g>
+</svg>

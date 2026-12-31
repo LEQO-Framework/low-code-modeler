@@ -6,9 +6,11 @@
 
 import { controlValues } from "./controlValue";
 import { pauliSumError } from "./pauliSum";
+import { ALGORITHMS, quboError, quboHandle, quboText } from "./qubo";
 
 export const QAOA_NODE_TYPE = "qaoa";
 export const VQE_NODE_TYPE = "vqe";
+export const QUBO_NODE_TYPE = "qubo";
 export const STATE_PREPARATION_NODE_TYPE = "statePreparationNode";
 export const CLASSICAL_OPERATOR_NODE_TYPE = "classicalOperatorNode";
 export const QUANTUM_OPERATOR_NODE_TYPE = "quantumOperatorNode";
@@ -172,6 +174,7 @@ export const dataTypeValuePools: Record<string, ValuePool> = {
   file: ["<file_placeholder.csv>"],
   // "type:<data type>|<value>" lets an "any" port pick a concrete data type
   any: ["type:number|3.14"],
+  "array:qubo": ["[-1,2],[0,-1]"],
   "array:vqeAngles": ["0.1,0.2,0.3,0.4,0.5,0.6"], // 3 qubits, 1 layer
   // Derived pool ensuring array length matches 'p' parameter
   "array:length=p": (ctx) => {
@@ -377,6 +380,24 @@ export const OPTIMIZERS = [
   { value: "COBYLA", label: "COBYLA" },
   { value: "SPSA", label: "SPSA" },
   { value: "NELDER_MEAD", label: "Nelder-Mead" },
+];
+
+/** Whether a QUBO block minimizes or maximizes the QUBO, values of the backend. */
+export const GOALS = [
+  { value: "minimize", label: "Minimize" },
+  { value: "maximize", label: "Maximize" },
+];
+
+/** Algorithm of a QUBO block, the backend selects it for "automatic". */
+export const QUBO_ALGORITHMS = [
+  { value: "automatic", label: "Automatic" },
+  ...ALGORITHMS,
+];
+
+/** Where the circuit of a QUBO block will run, values of the backend. */
+export const RUN_ON = [
+  { value: "simulator", label: "Simulator" },
+  { value: "quantum_computer", label: "Quantum computer" },
 ];
 
 /** Checks the array connected to an encoding node against its encoding. */
@@ -1402,6 +1423,7 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         values: OPTIMIZERS.map(({ value }) => value),
         allowed: OPTIMIZERS.map(({ value }) => value),
       },
+      intOption("maxIterations", "Max. iterations", [100], 1, undefined, false),
       intOption("p", "Layers (p)", [1, 3], 1, 100, false),
     ],
     inputs: [
@@ -1499,6 +1521,7 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         values: OPTIMIZERS.map(({ value }) => value),
         allowed: OPTIMIZERS.map(({ value }) => value),
       },
+      intOption("maxIterations", "Max. iterations", [100], 1, undefined, false),
     ],
     inputs: [
       {
@@ -1565,6 +1588,66 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         }
       }
       return errors;
+    },
+  },
+
+  {
+    id: "qubo",
+    label: "QUBO Solver",
+    category: CAT_OPERATOR,
+    nodeType: QUBO_NODE_TYPE,
+    aliases: ["QUBO"],
+    defaultData: { label: "QUBO Solver", outputIdentifier: "", outputs: [] },
+    width: 320,
+    height: 510,
+    options: [
+      {
+        key: "goal",
+        label: "Goal",
+        values: GOALS.map(({ value }) => value),
+        allowed: GOALS.map(({ value }) => value),
+      },
+      {
+        key: "algorithm",
+        label: "Algorithm",
+        values: QUBO_ALGORITHMS.map(({ value }) => value),
+        allowed: QUBO_ALGORITHMS.map(({ value }) => value),
+      },
+      intOption("layers", "Layers", [1, 2], 1, undefined, false),
+      {
+        key: "optimizer",
+        label: "Optimizer",
+        values: OPTIMIZERS.map(({ value }) => value),
+        allowed: OPTIMIZERS.map(({ value }) => value),
+      },
+      intOption("maxIterations", "Max. iterations", [100], 1, undefined, false),
+      {
+        key: "runOn",
+        label: "Run on",
+        values: ["simulator"],
+        allowed: RUN_ON.map(({ value }) => value),
+      },
+    ],
+    inputs: [
+      {
+        key: "matrix",
+        label: "QUBO matrix",
+        dataTypeKey: "array:qubo",
+        targetHandle: quboHandle,
+      },
+    ],
+    outputHandle: (id) => `quantumHandlequboOutput0${id}`,
+    check: (node, ctx) => {
+      const source = ctx.nodesById.get(
+        ctx.incoming.find((e) => e.targetHandle === quboHandle(node.id))
+          ?.source,
+      );
+      const matrix = quboText(node.id, [...ctx.nodesById.values()], ctx.edges);
+      const matrixProblem =
+        source && source.type !== DATA_TYPE_NODE_TYPE
+          ? '"QUBO matrix" must be connected to an Array block.'
+          : matrix && quboError(matrix);
+      return matrixProblem ? [matrixProblem] : [];
     },
   },
 

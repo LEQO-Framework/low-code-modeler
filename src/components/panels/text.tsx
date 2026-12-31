@@ -21,6 +21,7 @@ import {
   PluginNode,
   QAOANode,
   VQENode,
+  QUBONode,
   QFTNode,
   QubitNode,
   SplitterNode,
@@ -74,6 +75,9 @@ const NODE_EXPLANATIONS: Record<string, string> = {
 
   [VQENode]:
     "Implements the Variational Quantum Eigensolver (VQE), which finds the lowest energy of a Hamiltonian. Enter a Hamiltonian or select a graph problem and provide its edges, choose an ansatz and an optimizer, and set the number of layers.",
+
+  [QUBONode]:
+    "Solves a quadratic unconstrained binary optimization (QUBO) problem: it searches for the values 0 or 1 of the variables that minimize or maximize x^T Q x. Connect the matrix Q. LEQO selects the algorithm (QAOA or VQE) and its number of layers when the model is transformed, or you choose them.",
 
   [MeasurementNode]:
     "Measures a quantum register, converting its quantum state into classical measurement results. Select the measurement basis if required.",
@@ -332,6 +336,13 @@ const INPUT_OUTPUT_EXPLANATIONS: Record<string, NodeInputOutputExplanation> = {
       "The edges (or clauses for Max-2-SAT) of a graph problem, and the start angles of the rotation gates (optional). Without start angles, all angles start at 0.5.",
     output:
       "A quantum state approximating the state with the lowest energy.",
+  },
+
+  ["QUBO Solver"]: {
+    input:
+      "The square matrix Q of the QUBO as an array like [[-1, 2], [0, -1]]. Q[i][j] and Q[j][i] are added.",
+    output:
+      "A quantum state approximating the best solution. Qubit i is variable i of the QUBO.",
   },
 
   ["Grover Oracle"]: {
@@ -898,6 +909,10 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
         description:
           "Specifies the classical optimizer used to optimize the QAOA parameters.",
       },
+      "max. iterations": {
+        description:
+          "Specifies how often the optimizer runs the circuit at most. Automatic uses more iterations for larger problems.",
+      },
       layers: {
         description:
           "Specifies the number of QAOA layers (p) used in the circuit.",
@@ -937,12 +952,52 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
         description:
           "Specifies the classical optimizer used to optimize the angles.",
       },
+      "max. iterations": {
+        description:
+          "Specifies how often the optimizer runs the circuit at most. Automatic uses more iterations for larger problems.",
+      },
     },
 
     optional: {
       implementation: {
         description:
           "Provides an optional custom implementation of the VQE algorithm.",
+        minExperienceLevel: "explorer",
+      },
+    },
+  },
+  ["QUBO Solver"]: {
+    required: {
+      goal: {
+        description:
+          "Specifies whether to search for the smallest or the largest value of x^T Q x.",
+      },
+      algorithm: {
+        description:
+          "Specifies the algorithm that solves the QUBO. Automatic lets LEQO select QAOA or VQE and the number of layers when the model is transformed. If a domain profile is active, only algorithms in the mappings of its blocks are selected.",
+      },
+      layers: {
+        description:
+          "Specifies the number of layers of QAOA or VQE, if you choose the algorithm yourself.",
+      },
+      optimizer: {
+        description:
+          "Specifies the classical optimizer used to optimize the angles of the selected algorithm.",
+      },
+      "max. iterations": {
+        description:
+          "Specifies how often the optimizer runs the circuit at most. Automatic uses more iterations for larger problems.",
+      },
+      "run on": {
+        description:
+          "Specifies where the circuit will run, for the automatic selection. For a quantum computer, algorithms with too many errors on the current devices are not selected.",
+      },
+    },
+
+    optional: {
+      implementation: {
+        description:
+          "Provides an optional custom implementation of the QUBO solver.",
         minExperienceLevel: "explorer",
       },
     },

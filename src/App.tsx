@@ -41,6 +41,11 @@ import { expandsWithoutQasm, openBlock } from "./lib/circuitLevel";
 import { analyzeComponents } from "./lib/componentAnalyzer";
 import { balancedMaskError } from "./lib/deutschJozsa";
 import { maxErrorProblem } from "./lib/encodingError";
+import {
+  profileAlgorithms,
+  QPU_SELECTION_TIMEOUT_MS,
+  selectsQpu,
+} from "./lib/qubo";
 import { buildTemplateInsertion } from "./lib/templateInsert";
 import { useShallow } from "zustand/react/shallow";
 import { findNodeDefinition, handleDragOver } from "./lib/utils";
@@ -831,6 +836,7 @@ function App() {
           lowcodeBackendEndpoint,
           metadata,
           compilationTarget,
+          profileAlgorithms(useStore.getState()),
         );
         qasm =
           components.find((c) => c.qasm?.includes(`Start node ${nodeId}`))
@@ -1790,6 +1796,13 @@ If none apply, return { "algorithms": [] }.
     } else {
       showToast("Workflow request for model " + id + " submitted.", "info");
     }
+    const isSelectingQpu = selectsQpu(reactFlowInstance.getNodes());
+    if (isSelectingQpu) {
+      showToast(
+        `Request for model ${id} submitted. Selecting the algorithm for a quantum computer can take several minutes.`,
+        "info",
+      );
+    }
 
     try {
       const validMetadata = {
@@ -1917,6 +1930,7 @@ If none apply, return { "algorithms": [] }.
           return expandedEdges;
         })(),
         compilationTarget,
+        profileAlgorithms(useStore.getState()),
       );
       console.log(response);
 
@@ -1931,8 +1945,10 @@ If none apply, return { "algorithms": [] }.
       const pollStatus = () => {
         return new Promise<void>((resolve, reject) => {
           let attempts = 0;
-          const maxAttempts = 20;
           const delay = 10000;
+          const maxAttempts = isSelectingQpu
+            ? QPU_SELECTION_TIMEOUT_MS / delay
+            : 20;
 
           const check = async () => {
             try {
@@ -5190,6 +5206,10 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
 
         case "model_z":
           loadFlow(exampleModels.vqe);
+          break;
+
+        case "model_qubo":
+          loadFlow(exampleModels.qubo);
           break;
 
         // Quantum Machine Learning
