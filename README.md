@@ -112,6 +112,25 @@ PUBLIC_HOSTNAME=<your-ip>
 | OpenTOSCA Container | http://localhost:1337        |
 | OpenTOSCA UI        | http://localhost:8088        |
 
+#### Optional: QHAna
+
+Executing workflows that contain clustering blocks requires the
+[QHAna plugin runner](https://github.com/UST-QuAntiL/qhana-plugin-runner) (a server and
+a worker with the clustering plugins). These services are part of the `qhana` profile
+and are only started on request:
+
+```bash
+docker compose --profile qhana up --build
+```
+
+Camunda reaches QHAna through the published port of the host. Therefore, enter the IP
+address of your machine (not `localhost`) as `IP Adresse` when starting a workflow in
+Camunda, and keep the default plugin port `5005`.
+
+| Service       | URL                            |
+|---------------|--------------------------------|
+| QHAna plugins | http://localhost:5005/plugins/ |
+
 #### Optional: Local settings
 
 Local settings can be placed in `docker-compose.override.yml`, which is loaded
@@ -264,10 +283,10 @@ The required services can be started using the Docker setup provided by the **Qu
 ├── src/                    # Modeling logic and validation
 ├── public/                 # Public assets
 ├── backend/                # Collaboration backend
-├── docker/                 # Docker images (Winery with initial TOSCA definitions)
+├── docker/                 # Docker images (Winery with initial TOSCA definitions, QHAna with plugins)
 ├── oxlint.config.ts        # Oxlint configuration
 ├── Dockerfile              # Docker image definition
-├── docker-compose.yml      # Docker setup (OpenTOSCA ecosystem: profile "opentosca")
+├── docker-compose.yml      # Docker setup (profiles "opentosca" and "qhana")
 ├── docker-compose.override.example.yml  # Template for local Docker settings
 ├── .env.example            # Template for .env (copy to .env)
 └── THIRD_PARTY_LICENSES    # Third-party licenses and dependencies
