@@ -12,6 +12,7 @@ import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
 import { graphQubits, isHamiltonian, normalizeOperator } from "./lib/nodeSpecs";
 import { coefficientsFirst } from "./lib/pauliSum";
+import { parseQubo, quboHandle, selectableAlgorithms } from "./lib/qubo";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
 type BackendNode = CompileRequest["nodes"][0];
@@ -85,12 +86,20 @@ export const startCompile = async (
   rawNodes: Node[],
   rawEdges: Edge[],
   compilation_target: string,
+  /** Algorithms of the domain profile for QUBO blocks, all if empty. */
+  profileAlgorithms?: string[],
 ): Promise<Response> => {
   return await fetch(new URL("/compile", baseUrl), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(
-      buildCompileRequest(metadata, rawNodes, rawEdges, compilation_target),
+      buildCompileRequest(
+        metadata,
+        rawNodes,
+        rawEdges,
+        compilation_target,
+        profileAlgorithms,
+      ),
     ),
   });
 };
@@ -101,6 +110,8 @@ export const buildCompileRequest = (
   rawNodes: Node[],
   rawEdges: Edge[],
   compilation_target: string,
+  /** Algorithms of the domain profile for QUBO blocks, all if empty. */
+  profileAlgorithms?: string[],
 ): CompileRequest => {
   // 1. Deep clone nodes to safely inject missing parentNodes based on visual geometry
   let nodes = rawNodes.map((n) => ({ ...n, data: { ...n.data } }));
@@ -199,7 +210,8 @@ export const buildCompileRequest = (
         if (
           targetNode &&
           (targetNode.type === consts.QAOANode ||
-            targetNode.type === consts.VQENode)
+            targetNode.type === consts.VQENode ||
+            targetNode.type === consts.QUBONode)
         ) {
           return false;
         }
@@ -220,6 +232,11 @@ export const buildCompileRequest = (
     const value = nodes.find((n) => n.id === inputEdge?.source)?.data.value;
     if (!value) return undefined;
     return typeof value === "string" ? value : JSON.stringify(value);
+  }
+
+  /** Matrix connected to a QUBO block, throws if it is not valid. */
+  function connectedQubo(nodeId: string): number[][] {
+    return parseQubo(connectedValue(nodeId, quboHandle(nodeId)) ?? "");
   }
 
   function mapNode(node: Node): BackendNode {
@@ -617,6 +634,7 @@ export const buildCompileRequest = (
             "[]",
           gamma: String(node.data.gamma || ""),
           beta: String(node.data.beta || ""),
+          maxIterations: node.data.maxIterations ?? null,
           outputIdentifier: node.data.outputIdentifier || "qaoa_reg",
         };
       }
@@ -645,8 +663,49 @@ export const buildCompileRequest = (
           layers: Number(node.data.layers) || 1,
           parameters: parameters.replace(/[[\]]/g, ""),
           optimizer: node.data.optimizer || "NELDER_MEAD",
+          maxIterations: node.data.maxIterations ?? null,
           outputIdentifier: node.data.outputIdentifier || "vqe_reg",
         };
+      }
+
+      case consts.QUBONode: {
+        const settings = {
+          id: node.id,
+          qubo: JSON.stringify(connectedQubo(node.id)),
+          goal: node.data.goal || "minimize",
+          optimizer: node.data.optimizer || "COBYLA",
+          maxIterations: node.data.maxIterations ?? null,
+          outputIdentifier: node.data.outputIdentifier || "qubo_reg",
+        };
+        const layers = Number(node.data.layers) || 1;
+        switch (node.data.algorithm) {
+          case "QAOA":
+            return {
+              ...settings,
+              type: "qaoa",
+              problem: "QUBO",
+              p: layers,
+              edges: "",
+              gamma: "",
+              beta: "",
+            };
+          case "VQE":
+            return {
+              ...settings,
+              type: "vqe",
+              problem: "QUBO",
+              ansatz: "HardwareEfficient",
+              layers,
+              parameters: "",
+            };
+          default:
+            return {
+              ...settings,
+              type: "qubo",
+              algorithms: selectableAlgorithms(profileAlgorithms),
+              runOn: node.data.runOn || "simulator",
+            };
+        }
       }
 
       case consts.ControlStructureNode: {
@@ -968,6 +1027,14 @@ export const buildCompileRequest = (
       } catch (e) {
         console.warn("Failed to compute VQE edge size", e);
       }
+    }
+
+    if (sourceNode.type === consts.QUBONode) {
+      output = {
+        ...output,
+        identifier: output.identifier || "qubo_reg",
+        size: connectedQubo(sourceNode.id).length,
+      };
     }
 
     const parsedSize = parseInt(output?.size, 10);

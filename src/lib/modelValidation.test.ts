@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { QAOANode, VQENode } from "@/constants";
-import { qaoa, vqe } from "@/constants/exampleModels";
+import { QAOANode, QUBONode, VQENode } from "@/constants";
+import { qaoa, qubo, vqe } from "@/constants/exampleModels";
 import { validateModelStructure } from "./modelValidation";
 
 const errorsOf = (type: string, data: Record<string, unknown>) =>
@@ -189,5 +189,59 @@ describe("VQE", () => {
     expect(errorsFor({}, ["1"], source)).toContain(
       '"Parameters (θ)" must be connected to an Array block.',
     );
+  });
+});
+
+describe("QUBO", () => {
+  const errorsFor = (data: Record<string, unknown>, source?: object) =>
+    validateModelStructure({
+      nodes: [
+        { id: "qubo", type: QUBONode, data: { label: "QUBO Solver", ...data } },
+        ...(source ? [{ id: "in", type: "dataTypeNode", ...source }] : []),
+      ],
+      edges: source
+        ? [
+            {
+              id: "e",
+              source: "in",
+              sourceHandle: "classicalHandledataTypeNodeOutput0in",
+              target: "qubo",
+              targetHandle: "classicalHandleQUBOInput0qubo",
+            },
+          ]
+        : [],
+    })
+      .errors.map((e) => e.description)
+      .join("\n");
+  const array = (value: string) => ({ data: { dataType: "Array", value } });
+  const matrix = array("[-1,2],[0,-1]");
+
+  test("accepts the example model", () => {
+    expect(validateModelStructure(qubo).errors).toEqual([]);
+  });
+
+  test("needs a connected matrix", () => {
+    expect(errorsFor({}, matrix)).toBe("");
+    expect(errorsFor({})).toContain("QUBO matrix");
+  });
+
+  test.each([
+    [{ algorithm: "Grover" }, '"Algorithm" has the invalid value'],
+    [{ layers: 0 }, '"Layers" is 0'],
+    [{ maxIterations: 0 }, '"Max. iterations" is 0'],
+    [{ goal: "both" }, '"Goal" has the invalid value'],
+    [{ runOn: "laptop" }, '"Run on" has the invalid value'],
+  ])("rejects %j", (data, message) => {
+    expect(errorsFor(data, matrix)).toContain(message);
+  });
+
+  test("checks the connected matrix", () => {
+    expect(errorsFor({}, array("[1,2]"))).toContain("must be square");
+    expect(errorsFor({}, array("[1,0],[0,1]"))).toContain(
+      "The QUBO needs at least one coupling",
+    );
+    expect(
+      errorsFor({}, { type: "classicalOperatorNode", data: {} }),
+    ).toContain('"QUBO matrix" must be connected to an Array block.');
   });
 });

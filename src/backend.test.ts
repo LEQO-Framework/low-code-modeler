@@ -66,8 +66,12 @@ describe("startCompile", () => {
   });
 
   /** Returns the request the backend would receive. */
-  async function requestFor(nodes: Node[], edges: Edge[] = []) {
-    await startCompile("http://backend", {}, nodes, edges, "qasm");
+  async function requestFor(
+    nodes: Node[],
+    edges: Edge[] = [],
+    algorithms?: string[],
+  ) {
+    await startCompile("http://backend", {}, nodes, edges, "qasm", algorithms);
     const [url, options] = fetchMock.mock.calls[0];
     expect(String(url)).toBe("http://backend/compile");
     return JSON.parse(options.body);
@@ -213,6 +217,7 @@ describe("startCompile", () => {
         edges: "[]",
         gamma: "",
         beta: "",
+        maxIterations: null,
         outputIdentifier: "qaoa_reg",
       });
     });
@@ -274,9 +279,10 @@ describe("startCompile", () => {
     });
   });
 
+  const array = (id: string, value: string) =>
+    node(consts.DataTypeNode, { dataType: "Array", value }, id);
+
   describe("VQE", () => {
-    const array = (id: string, value: string) =>
-      node(consts.DataTypeNode, { dataType: "Array", value }, id);
     const toVqe = (source: string, input: number): Edge => ({
       id: `e-${source}`,
       source,
@@ -296,6 +302,7 @@ describe("startCompile", () => {
         layers: 1,
         parameters: "",
         optimizer: "NELDER_MEAD",
+        maxIterations: null,
         outputIdentifier: "vqe_reg",
       });
     });
@@ -378,6 +385,130 @@ describe("startCompile", () => {
       ]);
     });
   });
+
+  describe("QUBO Solver", () => {
+    const MATRIX = "[-1,2,0],[0,-1,3],[0,0,1]";
+
+    const toQubo: Edge = {
+      id: "e-matrix",
+      source: "matrix",
+      sourceHandle: "classicalHandleDataTypeOutput0matrix",
+      target: "qubo",
+      targetHandle: "classicalHandleQUBOInput0qubo",
+    };
+
+    const quboRequest = (
+      data: Record<string, unknown>,
+      algorithms?: string[],
+    ) =>
+      requestFor(
+        [
+          array("matrix", MATRIX),
+          node(
+            consts.QUBONode,
+            { outputs: [{ identifier: "", size: "" }], ...data },
+            "qubo",
+          ),
+          node(consts.MeasurementNode, {}, "m"),
+        ],
+        [
+          toQubo,
+          {
+            id: "e1",
+            source: "qubo",
+            sourceHandle: "quantumHandlequboOutput0qubo",
+            target: "m",
+            targetHandle: "quantumHandleMeasurementInput0m",
+          },
+        ],
+        algorithms,
+      );
+
+    const defaults = {
+      id: "qubo",
+      qubo: "[[-1,2,0],[0,-1,3],[0,0,1]]",
+      goal: "minimize",
+      optimizer: "COBYLA",
+      maxIterations: null,
+      outputIdentifier: "qubo_reg",
+    };
+
+    test("leaves the selection of the algorithm to the backend", async () => {
+      const request = await quboRequest({});
+      expect(request.nodes[1]).toEqual({
+        ...defaults,
+        type: "qubo",
+        algorithms: ["QAOA", "VQE"],
+        runOn: "simulator",
+      });
+      expect(request.edges).toEqual([
+        {
+          source: ["qubo", 0],
+          target: ["m", 0],
+          size: 3,
+          identifier: "qubo_reg",
+        },
+      ]);
+    });
+
+    test("sends the settings of the block", async () => {
+      const data = {
+        goal: "maximize",
+        runOn: "quantum_computer",
+        optimizer: "SPSA",
+        maxIterations: 200,
+        outputIdentifier: "q",
+      };
+      const request = await quboRequest({ ...data, layers: 3 }, ["VQE"]);
+      expect(request.nodes[1]).toEqual({
+        ...defaults,
+        ...data,
+        type: "qubo",
+        algorithms: ["VQE"],
+      });
+    });
+
+    test("is sent as QAOA or VQE if the user chose one", async () => {
+      const qaoa = await quboRequest({ algorithm: "QAOA", layers: 2 });
+      expect(qaoa.nodes[1]).toEqual({
+        ...defaults,
+        type: "qaoa",
+        problem: "QUBO",
+        p: 2,
+        edges: "",
+        gamma: "",
+        beta: "",
+      });
+      fetchMock.mockClear();
+      const vqe = await quboRequest({ algorithm: "VQE" });
+      expect(vqe.nodes[1]).toEqual({
+        ...defaults,
+        type: "vqe",
+        problem: "QUBO",
+        ansatz: "HardwareEfficient",
+        layers: 1,
+        parameters: "",
+      });
+    });
+
+    test("is not sent without a matrix", async () => {
+      await expect(backendNode(consts.QUBONode, {})).rejects.toThrow("empty");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  test.each([consts.QAOANode, consts.VQENode])(
+    "sends the maximum number of iterations of %s",
+    async (type) => {
+      expect(await backendNode(type, {})).toMatchObject({
+        maxIterations: null,
+      });
+      fetchMock.mockClear();
+      expect(await backendNode(type, { maxIterations: 50 })).toMatchObject({
+        maxIterations: 50,
+      });
+    },
+  );
 
   test("puts X gates around a control on 0", async () => {
     const edges: Edge[] = [

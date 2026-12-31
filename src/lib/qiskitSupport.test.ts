@@ -157,3 +157,8 @@ test("checks the request of a model", () => {
   ]);
   vi.restoreAllMocks();
 });
+
+test("supports QUBO blocks that leave the algorithm to the backend", () => {
+  const nodes: any[] = [{ id: "q", type: "qubo", algorithms: ["QAOA", "VQE"] }];
+  expect(findQiskitProblems({ nodes, edges: [] })).toEqual([]);
+});

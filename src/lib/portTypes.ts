@@ -94,6 +94,8 @@ export const getFixedPortTypes = (
         inputTypes: isHamiltonian(data) ? ["array"] : ["array", "array"],
         outputTypes: [QUANTUM_REGISTER],
       };
+    case consts.QUBONode:
+      return { inputTypes: ["array"], outputTypes: [QUANTUM_REGISTER] };
     case consts.QubitNode:
     case consts.AncillaNode:
       return { inputTypes: [], outputTypes: [QUANTUM_REGISTER] };

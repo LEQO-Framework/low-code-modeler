@@ -33,6 +33,7 @@ const ALWAYS_SUPPORTED = new Set([
   "measure",
   "qft",
   "qaoa",
+  "qubo", // the backend selects QAOA or VQE
   "deutsch-jozsa",
 ]);
 
