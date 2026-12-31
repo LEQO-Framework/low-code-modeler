@@ -16,7 +16,7 @@
  * Prepare State and Basis Encoding do not need the compiled QASM (see
  * statePreparationGroups.ts). Grover's algorithm first opens as its building blocks.
  *
- * Not expanded: circuit primitives (gates, Qubit Circuit, MCMT, Splitter, Merger),
+ * Not expanded: circuit primitives (gates, Qubit Circuit, Splitter, Merger),
  * data types, templates and machine learning plugins.
  */
 
@@ -30,10 +30,12 @@ import {
   GroverDiffuserNode,
   GroverNode,
   InverseQFTNode,
+  MCMTGateNode,
   MergerNode,
   OperatorNode,
   QAOANode,
   QFTNode,
+  QUBONode,
   SplitterNode,
   StatePreparationNode,
   UniversalOracleNode,
@@ -41,8 +43,14 @@ import {
 } from "@/constants";
 import { parseQasm } from "@/components/utils/qasmToDirac";
 import { detectGroverSegments } from "@/components/utils/groverSegments";
-import { circuitSignature, qasmToNodes, type QasmNodes } from "./qasmToNodes";
+import {
+  MCMT_BASES,
+  circuitSignature,
+  qasmToNodes,
+  type QasmNodes,
+} from "./qasmToNodes";
 import { expandGroverToSubprocess, readGroverSettings } from "./expandGrover";
+import { fitGroupsAround, GROUP_PADDING_BOTTOM, makeRoom } from "./makeRoom";
 import { expansionFor, isBasisEncoding } from "./statePreparationGroups";
 
 /** Blocks that have a circuit level. */
@@ -56,8 +64,10 @@ const CIRCUIT_LEVEL_TYPES = new Set([
   GroverNode,
   QAOANode,
   VQENode,
+  QUBONode,
   OperatorNode,
   AlgorithmNode,
+  MCMTGateNode,
 ]);
 
 export function hasCircuitLevel(node: Node | undefined): boolean {
@@ -304,14 +314,13 @@ const CANVAS_GATES = new Set([
   "u2",
   "u3",
 ]);
-const MULTI_CONTROLLED_BASES = new Set(["x", "y", "z", "h"]);
 
 function gateLine(gate: SectionGate, local: Map<number, number>): string {
   const qubits = gate.qubits.map((q) => `q[${local.get(q)}]`).join(", ");
-  if (gate.name.startsWith("mc_")) {
-    return `ctrl(${gate.numControls ?? 1}) @ ${gate.name.slice(3)} ${qubits};`;
-  }
   const params = gate.params.length ? `(${gate.params.join(", ")})` : "";
+  if (gate.name.startsWith("mc_")) {
+    return `ctrl(${gate.numControls ?? 1}) @ ${gate.name.slice(3)}${params} ${qubits};`;
+  }
   return `${gate.name}${params} ${qubits};`;
 }
 
@@ -327,12 +336,19 @@ export function expandNodeFromSection(
 ):
   | { nodes: Node[]; edges: Edge[]; groupId: string; gateNodeIds: string[] }
   | string {
+  // u(θ,φ,λ) of OpenQASM 3 is the U3 gate node, e.g. in the gates of Matrix Encoding
+  section = {
+    ...section,
+    gates: section.gates.map((g) =>
+      g.name.toLowerCase() === "u" ? { ...g, name: "u3" } : g,
+    ),
+  };
   if (section.gates.length === 0) {
     return "This block compiles to no gates, there is no circuit to show.";
   }
   const unsupported = section.gates.find((g) =>
     g.name.startsWith("mc_")
-      ? !MULTI_CONTROLLED_BASES.has(g.name.slice(3))
+      ? !MCMT_BASES.has(g.name.slice(3))
       : !CANVAS_GATES.has(g.name),
   );
   if (unsupported) {
@@ -645,7 +661,7 @@ export function buildCircuitLevel(
           (n) =>
             n.position.y + 110 * Math.max(1, n.data?.identifiers?.length ?? 1),
         ),
-      ) + 30;
+      ) + GROUP_PADDING_BOTTOM;
     inner = inner.map((n) => ({
       ...n,
       parentNode: groupId,
@@ -694,28 +710,22 @@ export function buildCircuitLevel(
   };
 
   // make room: move the nodes right of the block, and widen its parent group
-  outside = outside
-    .filter((n) => !removed.has(n.id))
-    .map((n) => {
-      if (n.id === parentNode && dx > 0) {
-        return {
-          ...n,
-          style: { ...n.style, width: widthOf(n, 400) + dx },
-        };
-      }
-      return n.parentNode === parentNode &&
-        n.position.x > compact.position.x &&
-        dx > 0
-        ? { ...n, position: { ...n.position, x: n.position.x + dx } }
-        : n;
-    });
+  outside = makeRoom(
+    outside.filter((n) => !removed.has(n.id)),
+    compact,
+    dx,
+  );
 
   const keptEdges = edges.filter(
     (e) => !removed.has(e.source) && !removed.has(e.target),
   );
   return {
-    // React Flow requires a parent to come before its children
-    nodes: [...outside, group, ...inner, ...interfaceNodes],
+    // React Flow requires a parent to come before its children; the groups around the
+    // block grow until the circuit fits inside
+    nodes: fitGroupsAround(
+      [...outside, group, ...inner, ...interfaceNodes],
+      parentNode,
+    ),
     edges: [...keptEdges, ...newEdges, ...innerEdges],
     groupId,
     gateNodeIds: built.gateNodeIds.filter((id) =>
@@ -758,21 +768,9 @@ export function restoreCompactModel(
       n.type !== MergerNode,
   );
   const { dx } = snapshot;
-  const parentNode = group.parentNode;
 
-  let others = nodes
-    .filter((n) => !inside.has(n.id))
-    .map((n) => {
-      if (n.id === parentNode && dx > 0) {
-        return { ...n, style: { ...n.style, width: widthOf(n, 400) - dx } };
-      }
-      return compact &&
-        n.parentNode === parentNode &&
-        n.position.x > compact.position.x &&
-        dx > 0
-        ? { ...n, position: { ...n.position, x: n.position.x - dx } }
-        : n;
-    });
+  let others = nodes.filter((n) => !inside.has(n.id));
+  if (compact) others = makeRoom(others, compact, -dx);
 
   const exists = new Set([...others, ...restored].map((n) => n.id));
   const result: Edge[] = edges.filter(

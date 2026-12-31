@@ -605,7 +605,7 @@ const CONTROL_DECOMPOSITION: Record<string, [string, number]> = {
 };
 
 /** Base gates the MCMT gate node supports. */
-const MCMT_BASES = new Set([
+export const MCMT_BASES = new Set([
   "x",
   "y",
   "z",

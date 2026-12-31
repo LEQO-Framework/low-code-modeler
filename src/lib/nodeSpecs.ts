@@ -802,6 +802,81 @@ export function normalizeOperator(operator: any) {
   return operator === "=" ? "==" : operator;
 }
 
+export interface OperatorOption {
+  value: string;
+  label: string;
+  /** Whether the backend implements the operator for registers of any size. */
+  completionGuaranteed: boolean;
+}
+
+/**
+ * Operators of the quantum operator blocks. The backend implements only some of them, so
+ * `completionGuaranteed` is set per operator and not only per block.
+ */
+export const QUANTUM_OPERATORS: Record<string, OperatorOption[]> = {
+  "Quantum Arithmetic Operator": [
+    { value: "+", label: "+", completionGuaranteed: true },
+    { value: "-", label: "-", completionGuaranteed: true },
+    { value: "/", label: "/", completionGuaranteed: false },
+    { value: "*", label: "*", completionGuaranteed: false },
+    { value: "**", label: "**", completionGuaranteed: false },
+  ],
+  "Quantum Bitwise Operator": [
+    { value: "|", label: "OR", completionGuaranteed: true },
+    { value: "&", label: "AND", completionGuaranteed: true },
+    { value: "~", label: "INVERT", completionGuaranteed: true },
+    { value: "^", label: "XOR", completionGuaranteed: true },
+  ],
+  "Quantum Comparison Operator": [
+    { value: "<", label: "<", completionGuaranteed: false },
+    { value: ">", label: ">", completionGuaranteed: false },
+    { value: "<=", label: "≤", completionGuaranteed: false },
+    { value: ">=", label: "≥", completionGuaranteed: false },
+    // only implemented for single qubits
+    { value: "==", label: "==", completionGuaranteed: false },
+    { value: "!=", label: "!=", completionGuaranteed: false },
+  ],
+  // the backend needs two inputs, the block has one
+  "Quantum Min & Max Operator": [
+    { value: "min", label: "Min", completionGuaranteed: false },
+    { value: "max", label: "Max", completionGuaranteed: false },
+  ],
+};
+
+/**
+ * Operators to offer in a block. With "Completion Guaranteed" only the implemented ones,
+ * plus the selected one, so that the block never shows another operator than it has.
+ */
+export function availableOperators(
+  blockLabel: string,
+  onlyGuaranteed: boolean,
+  selected?: string,
+): OperatorOption[] {
+  return (QUANTUM_OPERATORS[blockLabel] ?? [])
+    .filter(
+      (o) =>
+        !onlyGuaranteed ||
+        o.completionGuaranteed ||
+        o.value === normalizeOperator(selected),
+    )
+    .map((o) =>
+      onlyGuaranteed && !o.completionGuaranteed
+        ? { ...o, label: `${o.label} (not guaranteed)` }
+        : o,
+    );
+}
+
+/** The selected operator of a block if the backend may lack an implementation for it. */
+export function operatorWithoutGuarantee(
+  node: { data?: any } | undefined,
+): OperatorOption | undefined {
+  return QUANTUM_OPERATORS[node?.data?.label]?.find(
+    (o) =>
+      o.value === normalizeOperator(node?.data?.operator) &&
+      !o.completionGuaranteed,
+  );
+}
+
 /** Operators that take a single operand. */
 export const UNARY_OPERATORS = ["~", "INVERT", "min", "max", "Min", "Max"];
 

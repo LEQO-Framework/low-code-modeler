@@ -4,7 +4,7 @@
  */
 
 import { Node, Edge } from "reactflow";
-import { startCompile } from "../backend";
+import { failedJobError, startCompile } from "../backend";
 import { QPU_SELECTION_TIMEOUT_MS, selectsQpu } from "./qubo";
 
 export interface DiracComponent {
@@ -663,7 +663,10 @@ async function pollForResult(
       status === "ERROR" ||
       status === "error"
     ) {
-      throw new Error(`Backend job failed: ${status}`);
+      // the reason of the backend, e.g. an input with the wrong size
+      throw (
+        failedJobError(statusData) ?? new Error(`Backend job failed: ${status}`)
+      );
     }
   }
 

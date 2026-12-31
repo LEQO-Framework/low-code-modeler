@@ -6,6 +6,7 @@ import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
 import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
 import { useMixedView } from "@/lib/mixedView";
+import { pauseHistory } from "@/lib/pauseHistory";
 import { awareness } from "@/yjs";
 import { AlertCircle } from "lucide-react";
 import {
@@ -79,6 +80,7 @@ export const GroverNode = memo((node: Node) => {
       }),
       redoStack: [],
     }));
+    pauseHistory();
     setSelectedNode(null);
     reactFlow.setNodes(result.nodes);
     reactFlow.setEdges(result.edges);

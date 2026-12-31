@@ -30,6 +30,7 @@ import {
   subprocessHasOnlyGroverBlocks,
 } from "@/lib/expandGrover";
 import { circuitLevelChanged, restoreCompactModel } from "@/lib/circuitLevel";
+import { pauseHistory } from "@/lib/pauseHistory";
 import {
   collapseStatePreparationGroup,
   compactFormName,
@@ -579,6 +580,7 @@ export const GroupNode = memo((node: Node) => {
       }),
       redoStack: [],
     }));
+    pauseHistory();
     setNodes(result.nodes);
     setEdges(result.edges);
   }, [id, getNodes, getEdges, setNodes, setEdges]);
@@ -608,6 +610,7 @@ export const GroupNode = memo((node: Node) => {
       }),
       redoStack: [],
     }));
+    pauseHistory();
     setNodes(result.nodes);
     setEdges(result.edges);
   }, [id, getNodes, getEdges, setNodes, setEdges]);
@@ -643,6 +646,7 @@ export const GroupNode = memo((node: Node) => {
       }),
       redoStack: [],
     }));
+    pauseHistory();
     setNodes(result.nodes);
     setEdges(result.edges);
   }, [id, getNodes, getEdges, setNodes, setEdges]);

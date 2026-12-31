@@ -1,17 +1,12 @@
 import { useState } from "react";
 import { useStore } from "@/config/store";
+import { resumeHistoryAfter } from "@/lib/pauseHistory";
 
 const MIN_PORTS = 2;
 const MAX_PORTS = 64;
 
 const isValidCount = (val: string) =>
   /^\d+$/.test(val) && Number(val) >= MIN_PORTS && Number(val) <= MAX_PORTS;
-
-/** Records undo entries again after the given number of frames. */
-const resumeHistoryAfter = (frames: number) => {
-  if (frames === 0) useStore.setState({ isReplayingHistory: false });
-  else requestAnimationFrame(() => resumeHistoryAfter(frames - 1));
-};
 
 /** Sets a value of a block and removes the edges of removed ports in one undo step. */
 export const changeValueAndPorts = (
@@ -32,7 +27,7 @@ export const changeValueAndPorts = (
       onEdgesChange([{ id, type: "remove" }]);
       useStore.setState({ isReplayingHistory: true });
     });
-    resumeHistoryAfter(4);
+    resumeHistoryAfter();
   }
   updateNodeValue(nodeId, field, value);
 };

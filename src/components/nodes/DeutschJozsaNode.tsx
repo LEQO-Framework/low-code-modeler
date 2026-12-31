@@ -4,6 +4,7 @@ import { Node } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
 import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
 import { useMixedView } from "@/lib/mixedView";
 import { awareness } from "@/yjs";
@@ -169,6 +170,7 @@ export const DeutschJozsaNode = memo((node: Node) => {
                   />
                 </span>
               </div>
+              <CircuitLevelButton nodeId={id} />
             </div>
           </div>
 

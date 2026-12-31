@@ -4,6 +4,7 @@ import { Node } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
 import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
 import { AlertCircle } from "lucide-react";
 import { GOALS, OPTIMIZERS, QUBO_ALGORITHMS, RUN_ON } from "@/lib/nodeSpecs";
@@ -121,9 +122,10 @@ export const QUBONode = memo((node: Node) => {
             className="w-[40px] h-[40px] object-contain flex-shrink-0"
           />
           <div className="h-full w-[1px] bg-black mx-2" />
-          <span className="font-semibold leading-none text-black pl-[25px]">
+          <span className="font-semibold leading-none text-black pl-[12px]">
             <BlockTitle label="QUBO Solver" />
           </span>
+          <CircuitLevelButton nodeId={id} />
         </div>
 
         {/* CONFIGURATION BODY */}

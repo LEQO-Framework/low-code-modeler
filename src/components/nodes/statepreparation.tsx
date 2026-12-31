@@ -1,4 +1,4 @@
-import { appendHistory, useStore } from "@/config/store";
+import { useStore } from "@/config/store";
 import {
   BlockTitle,
   ExperienceLabel,
@@ -12,10 +12,10 @@ import {
   Handle,
   Node,
   Position,
-  useReactFlow,
   useUpdateNodeInternals,
 } from "reactflow";
 import { shallow } from "zustand/shallow";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
 import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
 import { isPositiveIntegerSize } from "../utils/outputPort";
 import {
@@ -27,8 +27,6 @@ import { AlertCircle } from "lucide-react";
 import { findDuplicateOutputIdentifiers } from "../utils/utils";
 import { useMixedView } from "@/lib/mixedView";
 import { awareness } from "@/yjs";
-import { expansionFor, isBasisEncoding } from "@/lib/statePreparationGroups";
-import { expandStatePreparation } from "@/lib/circuitLevel";
 import {
   maxErrorField,
   maxErrorHint,
@@ -137,7 +135,6 @@ export const StatePreparationNode = memo((node: Node) => {
   } = useStore(selector, shallow);
 
   const updateNodeInternals = useUpdateNodeInternals();
-  const reactFlow = useReactFlow();
 
   const errorField = maxErrorField(node.data);
   const maxErrorMessage = maxErrorProblem(node.data);
@@ -158,32 +155,6 @@ export const StatePreparationNode = memo((node: Node) => {
       return source?.type === DataTypeNode ? numbersOf(source.data.value) : [];
     });
 
-  // A prepared state (Bell, GHZ, uniform superposition, or one collapsed from a
-  // recognized group) or a basis encoding can be shown as its circuit: a group with only
-  // the qubit and gate nodes that prepare it (no classical Number block).
-  const expandCircuit =
-    node.data.label === "Prepare State" || isBasisEncoding(node.data)
-      ? expansionFor(node, nodes, edges)
-      : null;
-  const expandToCircuit = () => {
-    const currentNodes = reactFlow.getNodes();
-    const currentEdges = reactFlow.getEdges();
-    const self = currentNodes.find((n) => n.id === node.id);
-    if (!self) return;
-    const result = expandStatePreparation(self, currentNodes, currentEdges);
-    if (typeof result === "string") return;
-    // keep the compact version in the undo history
-    useStore.setState((state: any) => ({
-      ...appendHistory(state.history, state.historyIndex, {
-        nodes: structuredClone(currentNodes),
-        edges: structuredClone(currentEdges),
-      }),
-      redoStack: [],
-    }));
-    setSelectedNode(null);
-    reactFlow.setNodes(result.nodes);
-    reactFlow.setEdges(result.edges);
-  };
 
   const handleStateChange = (e, field) => {
     const value = e.target.value;
@@ -607,20 +578,7 @@ export const StatePreparationNode = memo((node: Node) => {
                 </div>
               </div>
 
-              {expandCircuit && (
-                <button
-                  onClick={expandToCircuit}
-                  disabled={typeof expandCircuit === "string"}
-                  className="nodrag flex-shrink-0 ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full border border-blue-700 text-blue-900 bg-white/70 hover:bg-white transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
-                  title={
-                    typeof expandCircuit === "string"
-                      ? expandCircuit
-                      : `Show the circuit-level model of ${expandCircuit.state.label}: a group with only the qubits and gates. Collapse the group to get the compact blocks back.`
-                  }
-                >
-                  ▸ Circuit
-                </button>
-              )}
+              <CircuitLevelButton nodeId={node.id} />
             </div>
           </div>
 

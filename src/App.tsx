@@ -38,6 +38,9 @@ import Toolbar from "./components/toolbar";
 import { nodesConfig, tutorial } from "./config/site";
 import { appendHistory, useStore } from "./config/store";
 import { expandsWithoutQasm, openBlock } from "./lib/circuitLevel";
+import { circuitBlockedReason } from "./lib/circuitReadiness";
+import { pauseHistory } from "./lib/pauseHistory";
+import { SHOW_CIRCUIT_LEVEL_EVENT } from "./components/utils/circuitLevelButton";
 import { analyzeComponents } from "./lib/componentAnalyzer";
 import { balancedMaskError } from "./lib/deutschJozsa";
 import { maxErrorProblem } from "./lib/encodingError";
@@ -830,8 +833,14 @@ function App() {
     const edges: Edge[] = reactFlowInstance.getEdges();
     const node = nodes.find((n) => n.id === nodeId);
     if (!node) return;
+    const blockedReason = circuitBlockedReason(node, nodes, edges);
+    if (blockedReason) {
+      showToast(blockedReason, "error");
+      return;
+    }
     let qasm: string | null = null;
     if (!expandsWithoutQasm(node, nodes, edges)) {
+      let compileError: string | null = null;
       showToast(
         "Compiling the model to get the circuit of this block…",
         "info",
@@ -842,9 +851,11 @@ function App() {
           edges,
           lowcodeBackendEndpoint,
           metadata,
-          editorTarget,
+          "qasm", // the gates come from OpenQASM, not from a workflow or Qiskit code
           profileAlgorithms(useStore.getState()),
         );
+        compileError =
+          components.find((c) => c.nodeIds.includes(nodeId))?.error ?? null;
         qasm =
           components.find((c) => c.qasm?.includes(`Start node ${nodeId}`))
             ?.qasm ?? null;
@@ -853,6 +864,13 @@ function App() {
       }
       if (!qasm && openqasmCode.includes(`Start node ${nodeId}`)) {
         qasm = openqasmCode;
+      }
+      if (!qasm && compileError) {
+        showToast(
+          `The circuit of this block could not be compiled: ${compileError}`,
+          "error",
+        );
+        return;
       }
     }
     const result = openBlock(node, nodes, edges, qasm);
@@ -867,10 +885,22 @@ function App() {
       }),
       redoStack: [],
     }));
+    pauseHistory();
     setSelectedNode(null);
     reactFlowInstance.setNodes(result.nodes);
     reactFlowInstance.setEdges(result.edges);
   };
+
+  // the "▸ Circuit" button in the header of a block
+  const showCircuitLevelRef = useRef(showCircuitLevel);
+  showCircuitLevelRef.current = showCircuitLevel;
+  useEffect(() => {
+    const onRequest = (e: Event) =>
+      showCircuitLevelRef.current((e as CustomEvent).detail.nodeId);
+    window.addEventListener(SHOW_CIRCUIT_LEVEL_EVENT, onRequest);
+    return () =>
+      window.removeEventListener(SHOW_CIRCUIT_LEVEL_EVENT, onRequest);
+  }, []);
 
   const [validationResult, setValidationResult] = useState({
     warnings: [],
