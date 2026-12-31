@@ -498,7 +498,7 @@ export const tours: Record<TourId, TourDef> = {
       {
         target: '[data-tour="mt-compilation-target"]',
         content:
-          "Choose what the model is transformed into: a workflow or an OpenQASM3 circuit.",
+          "Choose what the model is transformed into: a workflow, an OpenQASM3 circuit or Qiskit code.",
         before: showSendDialog,
       },
       {
@@ -511,6 +511,12 @@ export const tours: Record<TourId, TourDef> = {
         target: '[data-tour="mt-compilation-target"]',
         content:
           "OpenQASM3: the code of a single quantum circuit, which runs on a simulator or a quantum computer. It is not available for models with placeholders, Python code or machine learning blocks.",
+        before: showSendDialog,
+      },
+      {
+        target: '[data-tour="mt-compilation-target"]',
+        content:
+          "Qiskit: Python code that builds and simulates the circuit with Qiskit. If the model contains blocks that are not supported, they are listed here and Qiskit cannot be selected.",
         before: showSendDialog,
       },
       {

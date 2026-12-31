@@ -1,0 +1,20 @@
+# Lets Qunicorn run the Qiskit code of a model. Only loaded on request:
+# docker compose -f docker-compose.yml -f docker-compose.qiskit.yml up -d
+#
+# Qunicorn then executes any Python code it receives. Its port is therefore only reachable
+# from this computer; do not use this file on a public server.
+
+services:
+  server:
+    environment:
+      QUNICORN_CORE_SETTINGS: /config/qunicorn-settings.py
+    volumes:
+      - ./docker/qunicorn-settings.py:/config/qunicorn-settings.py:ro
+    ports: !override
+      - "127.0.0.1:8080:8080"
+
+  worker-qunicorn:
+    environment:
+      QUNICORN_CORE_SETTINGS: /config/qunicorn-settings.py
+    volumes:
+      - ./docker/qunicorn-settings.py:/config/qunicorn-settings.py:ro

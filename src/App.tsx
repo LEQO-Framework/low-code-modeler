@@ -115,6 +115,9 @@ import {
 } from "./components/tours/registry";
 import { ConfigModal } from "./components/modals/configModal";
 import { QunicornModal } from "./components/modals/qunicornModal";
+import { QiskitModal } from "./components/modals/qiskitModal";
+import { toQunicornQiskit } from "./lib/qiskitExecution";
+import { findQiskitProblems } from "./lib/qiskitSupport";
 import { SendRequestModal } from "./components/modals/backendModal";
 import { Toast } from "./components/modals/toast";
 import ExperienceModePanel from "./components/modals/experienceLevelModal";
@@ -838,7 +841,7 @@ function App() {
           edges,
           lowcodeBackendEndpoint,
           metadata,
-          compilationTarget,
+          editorTarget,
           profileAlgorithms(useStore.getState()),
         );
         qasm =
@@ -1573,7 +1576,7 @@ If none apply, return { "algorithms": [] }.
     {
       target: '[data-tour="toolbar-transform"]',
       content:
-        "This transforms the model into QASM code or workflows, which can then be executed on quantum devices or on a workflow engine.",
+        "This transforms the model into QASM code, Qiskit code or workflows, which can then be executed on quantum devices or on a workflow engine.",
     },
     {
       target: ".palette-container",
@@ -1744,9 +1747,21 @@ If none apply, return { "algorithms": [] }.
 
   // TODO: Change here to workflow
   const [compilationTarget, setCompilationTarget] = useState("qasm");
+  // Math Mode and the OpenQASM editor need the OpenQASM code, also if Qiskit is selected
+  const editorTarget =
+    compilationTarget === "qiskit" ? "qasm" : compilationTarget;
+  const [qiskitCode, setQiskitCode] = useState<string | null>(null);
+  // Qiskit code executed by Qunicorn, null if the OpenQASM code is executed
+  const [executedQiskitCode, setExecutedQiskitCode] = useState<string | null>(
+    null,
+  );
+  const [qiskitProblems, setQiskitProblems] = useState<
+    { name: string | null; reason: string }[]
+  >([]);
   const handleClose = () => {
     // reset all values
     setIsQunicornOpen(false);
+    setExecutedQiskitCode(null);
     setModalStep(1);
     setChartData(null);
     setErrorMessage("");
@@ -1787,16 +1802,65 @@ If none apply, return { "algorithms": [] }.
 
     return false; // No node with multiple mappings found
   }
-  // Returns the compiled OpenQASM, or null when the compilation failed.
+  // Blocks that prevent the transformation into Qiskit code.
+  const getQiskitProblems = (): { name: string | null; reason: string }[] => {
+    try {
+      const model = expandGroups(
+        reactFlowInstance.getNodes(),
+        reactFlowInstance.getEdges(),
+      );
+      return findQiskitProblems(
+        buildCompileRequest(
+          metadata,
+          model.nodes,
+          model.edges,
+          "qiskit",
+          profileAlgorithms(useStore.getState()),
+        ),
+      ).map(({ nodeId, reason }) => ({
+        name: nodeId && getValidationNodeName(nodeId),
+        reason,
+      }));
+    } catch (error) {
+      if (error instanceof ModelTranslationError) {
+        return error.issues.map(({ nodeId, description }) => ({
+          name: nodeId && getValidationNodeName(nodeId),
+          reason: description,
+        }));
+      }
+      // the model cannot be sent to the backend at all
+      return [
+        {
+          name: null,
+          reason: error instanceof Error ? error.message : String(error),
+        },
+      ];
+    }
+  };
+
+  // Returns the compiled OpenQASM, or null when the compilation failed. Qiskit code is
+  // shown in its own dialog, since it can neither be edited nor executed as OpenQASM.
   // With `showErrors`, errors of the backend are listed in the validation dialog.
-  const sendToBackend = async (showErrors = false): Promise<string | null> => {
+  const sendToBackend = async (
+    target: string = compilationTarget,
+    showErrors = false,
+  ): Promise<string | null> => {
+    if (target === "qiskit" && getQiskitProblems().length > 0) {
+      showToast(
+        "The model contains blocks that cannot be transformed into Qiskit code.",
+        "error",
+      );
+      return null;
+    }
     //setLoading(true);
     setModalOpen(false);
     setProcessingModalOpen(true);
 
     const id = `flow-${Date.now()}`;
-    if (compilationTarget === "qasm") {
+    if (target === "qasm") {
       showToast("QASM request for model " + id + " submitted.", "info");
+    } else if (target === "qiskit") {
+      showToast("Qiskit request for model " + id + " submitted.", "info");
     } else {
       showToast("Workflow request for model " + id + " submitted.", "info");
     }
@@ -1828,7 +1892,7 @@ If none apply, return { "algorithms": [] }.
         validMetadata,
         model.nodes,
         model.edges,
-        compilationTarget,
+        target,
         profileAlgorithms(useStore.getState()),
       );
       console.log(response);
@@ -1915,9 +1979,13 @@ If none apply, return { "algorithms": [] }.
       // TODO: add modals for service deployment
       // TODO: add QRMS upload
       const openqasmCode = await result.text();
-      console.log("Received OpenQASM code:", openqasmCode);
+      console.log("Received code:", openqasmCode);
 
-      setOpenQASMCode(openqasmCode);
+      if (target === "qiskit") {
+        setQiskitCode(openqasmCode);
+      } else {
+        setOpenQASMCode(openqasmCode);
+      }
       setShowResultModal(true);
       setTimeout(() => {
         setStatus("completed");
@@ -1926,7 +1994,7 @@ If none apply, return { "algorithms": [] }.
       }, 3000);
       setStatus("completed");
       setLoading(false);
-      return openqasmCode;
+      return target === "qiskit" ? null : openqasmCode;
     } catch (error) {
       console.error("Error sending data:", error);
       const showInDialog = showErrors && error instanceof BackendJobFailedError;
@@ -2868,6 +2936,7 @@ If none apply, return { "algorithms": [] }.
     console.log(flow);
     setContainsWorkflowNodes(checkContainsWorkflowNodes(flow));
     setContainsPythonNodes(flow.nodes?.some(isPythonImplementation) ?? false);
+    setQiskitProblems(getQiskitProblems());
 
     setValidationResult(result);
     setIsValidationOpen(true);
@@ -2929,9 +2998,13 @@ If none apply, return { "algorithms": [] }.
         programs: [
           {
             //"quantumCircuit": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\ncreg meas[2];\nh q[0];\ncx q[0],q[1];\nbarrier q[0],q[1];\nmeasure q[0] -> meas[0];\nmeasure q[1] -> meas[1];",
-            quantumCircuit: openqasmCode,
+            quantumCircuit:
+              executedQiskitCode === null
+                ? openqasmCode
+                : toQunicornQiskit(executedQiskitCode),
             //"quantumCircuit": "OPENQASM 2.0;include 'qelib1.inc';qreg q[6];creg c[6];gate oracle(q0, q1, q2, q3, q4, q5) {    x q0;    x q1;    x q2;    x q3;    x q4;    x q5;        h q5;    ccx q3, q4, q5;    cx q2, q3;    cx q1, q2;    cx q0, q1;    h q5;    x q0;    x q1;    x q2;    x q3;    x q4;    x q5;}gate diffusion(q0, q1, q2, q3, q4, q5) {    h q0;    h q1;    h q2;    h q3;    h q4;    h q5;        x q0;    x q1;    x q2;    x q3;    x q4;    x q5;        h q5;    ccx q3, q4, q5;    cx q2, q3;    cx q1, q2;    cx q0, q1;    h q5;        x q0;    x q1;    x q2;    x q3;    x q4;    x q5;        h q0;    h q1;    h q2;    h q3;    h q4;    h q5;}h q[0];h q[1];h q[2];h q[3];h q[4];h q[5];oracle(q[0], q[1], q[2], q[3], q[4], q[5]);diffusion(q[0], q[1], q[2], q[3], q[4], q[5]);oracle(q[0], q[1], q[2], q[3], q[4], q[5]);diffusion(q[0], q[1], q[2], q[3], q[4], q[5]);oracle(q[0], q[1], q[2], q[3], q[4], q[5]);diffusion(q[0], q[1], q[2], q[3], q[4], q[5]);oracle(q[0], q[1], q[2], q[3], q[4], q[5]);diffusion(q[0], q[1], q[2], q[3], q[4], q[5]);oracle(q[0], q[1], q[2], q[3], q[4], q[5]);diffusion(q[0], q[1], q[2], q[3], q[4], q[5]);oracle(q[0], q[1], q[2], q[3], q[4], q[5]);diffusion(q[0], q[1], q[2], q[3], q[4], q[5]);measure q[0] -> c[0];measure q[1] -> c[1];measure q[2] -> c[2];measure q[3] -> c[3];measure q[4] -> c[4];measure q[5] -> c[5];",
-            assemblerLanguage: "QASM3",
+            assemblerLanguage:
+              executedQiskitCode === null ? "QASM3" : "QISKIT_PYTHON",
             pythonFilePath: "",
             pythonFileMetadata: "",
           },
@@ -3011,6 +3084,10 @@ If none apply, return { "algorithms": [] }.
   };
 
   const handleJobExecute = async () => {
+    const jobErrorMessage =
+      executedQiskitCode === null
+        ? "Job encountered an error."
+        : "Job encountered an error. Qunicorn only runs Qiskit code if this is enabled, see the README.";
     setModalStep(3);
     setLoading(true);
     setProgress(0);
@@ -3035,7 +3112,7 @@ If none apply, return { "algorithms": [] }.
       setProgress(5);
 
       if (getdata.state === "ERROR") {
-        setErrorMessage("Job encountered an error.");
+        setErrorMessage(jobErrorMessage);
         setLoading(false);
         setProgress(0);
         return;
@@ -3065,7 +3142,7 @@ If none apply, return { "algorithms": [] }.
         getdata = await response.json();
 
         if (getdata.state === "ERROR") {
-          setErrorMessage("Job encountered an error.");
+          setErrorMessage(jobErrorMessage);
           setLoading(false);
           setProgress(0);
           return;
@@ -6218,8 +6295,20 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         containsPlaceholder={containsPlaceholder}
         containsWorkflowNodes={containsWorkflowNodes}
         containsPythonNodes={containsPythonNodes}
+        qiskitProblems={qiskitProblems}
         setCompilationTarget={setCompilationTarget}
-        sendToBackend={() => sendToBackend(true)}
+        sendToBackend={() => sendToBackend(compilationTarget, true)}
+      />
+      <QiskitModal
+        code={qiskitCode}
+        modelName={metadata.name}
+        onClose={() => setQiskitCode(null)}
+        onExecute={(code) => {
+          setQiskitCode(null);
+          setExecutedQiskitCode(code);
+          setIsQunicornOpen(true);
+        }}
+        showToast={showToast}
       />
 
       <ConfigModal
@@ -6444,6 +6533,14 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                 return;
               }
               await deployWorkflowToCamunda("process-workflow", boundWorkflow);
+              return;
+            }
+
+            if (compilationTarget === "qiskit") {
+              const resultResponse = await fetch(item.links.result);
+              if (!resultResponse.ok)
+                throw new Error("Failed to fetch Qiskit result");
+              setQiskitCode(await resultResponse.text());
               return;
             }
 
@@ -7077,10 +7174,10 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                 mathMode={mathMode}
                 onWidthChange={setPanelWidth}
                 backendUrl={lowcodeBackendEndpoint}
-                compilationTarget={compilationTarget}
+                compilationTarget={editorTarget}
                 qasmCode={openqasmCode}
                 onGetCircuitSvg={getCircuitSvg}
-                onSendToBackend={() => sendToBackend()}
+                onSendToBackend={() => sendToBackend(editorTarget)}
                 onGetModel={getModel}
                 qasmEditorMode={qasmEditorMode}
               />
