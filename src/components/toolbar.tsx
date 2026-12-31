@@ -49,6 +49,10 @@ interface ToolbarProps {
   openOpenQASM: () => void;
   isTestingFeatureEnabled: boolean;
   openTesting: () => void;
+  /** Points out the transformation button to beginners. */
+  highlightTransform?: boolean;
+  /** Marks the button that opens the history. */
+  highlightHistory?: boolean;
 }
 
 export default function Toolbar({
@@ -70,6 +74,8 @@ export default function Toolbar({
   openOpenQASM,
   isTestingFeatureEnabled,
   openTesting,
+  highlightTransform = false,
+  highlightHistory = false,
 }: ToolbarProps) {
   const { theme, toggleTheme } = useTheme();
   return (
@@ -349,7 +355,11 @@ export default function Toolbar({
                 onClick={sendToBackend}
                 title="Transformation of the model into a quantum circuit or workflow"
                 data-tour="toolbar-transform"
-                className="border border-gray-300 hover:bg-gray-200"
+                className={`border hover:bg-gray-200 ${
+                  highlightTransform
+                    ? "border-blue-500 ring-2 ring-blue-500"
+                    : "border-gray-300"
+                }`}
               >
                 <Send className="h-4 w-4 mr-1" />
                 Model Transformation
@@ -361,7 +371,11 @@ export default function Toolbar({
                 onClick={openHistory}
                 title="Execute the transformed models"
                 data-tour="toolbar-history"
-                className="border border-gray-300 hover:bg-gray-200"
+                className={`border hover:bg-gray-200 ${
+                  highlightHistory
+                    ? "border-blue-500 ring-2 ring-blue-500"
+                    : "border-gray-300"
+                }`}
               >
                 <Clock className="h-4 w-4 mr-1" />
                 History

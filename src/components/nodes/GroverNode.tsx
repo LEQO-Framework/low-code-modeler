@@ -1,9 +1,11 @@
 import { memo, useState, useEffect } from "react";
+import { ExperienceLabel, ExperienceTitle } from "./experienceLabel";
 import { Node, useReactFlow } from "reactflow";
 import { appendHistory, useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
-import OutputPort from "../utils/outputPort";
+import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
+import { useMixedView } from "@/lib/mixedView";
 import { awareness } from "@/yjs";
 import { AlertCircle } from "lucide-react";
 import {
@@ -17,6 +19,7 @@ const selector = (state: any) => ({
   edges: state.edges,
   setSelectedNode: state.setSelectedNode,
   setContainsPlaceholder: state.setContainsPlaceholder,
+  experienceLevel: state.experienceLevel,
 });
 
 export const GroverNode = memo((node: Node) => {
@@ -27,7 +30,9 @@ export const GroverNode = memo((node: Node) => {
     edges,
     setSelectedNode,
     setContainsPlaceholder,
+    experienceLevel,
   } = useStore(selector, shallow);
+  const isExplorer = experienceLevel === "explorer";
 
   const [numQubitsStr, setNumQubitsStr] = useState(
     data.numQubits !== undefined &&
@@ -82,9 +87,8 @@ export const GroverNode = memo((node: Node) => {
   const [sizeError, setSizeError] = useState(false);
 
   // Dynamic context state tracking for room collaborative view states
-  const [mixedView, setMixedView] = useState(false);
-  const [hasPioneerUser, setHasPioneerUser] = useState(false);
-  const [hasExplorerUser, setHasExplorerUser] = useState(false);
+  const mixedView = useMixedView();
+  const outputTextHeight = useOutputTextHeight();
 
   const [missingQubitsError, setMissingQubitsError] = useState(false);
   const [missingTargetStatesError, setMissingTargetStatesError] =
@@ -149,33 +153,6 @@ export const GroverNode = memo((node: Node) => {
     };
   }, [id]);
 
-  // Monitor awareness states for active users and their selected roles
-  useEffect(() => {
-    const checkUserRoles = () => {
-      const states = awareness.getStates();
-      let hasPioneer = false;
-      let hasExplorer = false;
-
-      states.forEach((state: any) => {
-        if (state.cursor && state.cursor.role) {
-          if (state.cursor.role === "pioneer") hasPioneer = true;
-          if (state.cursor.role === "explorer") hasExplorer = true;
-        }
-      });
-
-      setHasPioneerUser(hasPioneer);
-      setHasExplorerUser(hasExplorer);
-      setMixedView(hasPioneer && hasExplorer);
-    };
-
-    checkUserRoles();
-    awareness.on("change", checkUserRoles);
-
-    return () => {
-      awareness.off("change", checkUserRoles);
-    };
-  }, []);
-
   const handleChange = (field: string, value: any) => {
     data[field] = value;
     updateNodeValue(id, field, value);
@@ -216,7 +193,7 @@ export const GroverNode = memo((node: Node) => {
   }, [targetStates, maxIndex]);
 
   return (
-    <div className="grand-parent" style={{ width: 320, height: 420 }}>
+    <div className="grand-parent" style={{ width: 320, height: 420 + outputTextHeight }}>
       <div className="grand-parent">
         <div
           className={cn(
@@ -233,7 +210,7 @@ export const GroverNode = memo((node: Node) => {
             boxShadow: remoteHighlightColor
               ? `0 0 0 3px ${remoteHighlightColor}40, 0 0 12px ${remoteHighlightColor}`
               : undefined,
-            height: `420px`,
+            height: `${420 + outputTextHeight}px`,
           }}
         >
           {missingQubitsError && (
@@ -297,19 +274,12 @@ export const GroverNode = memo((node: Node) => {
               <div className="h-full w-[1px] bg-black mx-2" />
 
               <div className="flex flex-col justify-center pl-2 leading-tight select-none w-full">
-                {mixedView ? (
-                  <span className="font-semibold text-xs text-blue-900 block">
-                    P: Grover&apos;s Algorithm / E: Search Element(s)
-                  </span>
-                ) : !hasPioneerUser && hasExplorerUser ? (
-                  <span className="font-semibold text-sm">
-                    Search Element(s)
-                  </span>
-                ) : (
-                  <span className="font-semibold text-sm">
-                    Grover&apos;s Algorithm
-                  </span>
-                )}
+                <span className="font-semibold text-sm">
+                  <ExperienceTitle
+                    expert="Grover's Algorithm"
+                    beginner="Search Element(s)"
+                  />
+                </span>
               </div>
 
               <button
@@ -332,11 +302,9 @@ export const GroverNode = memo((node: Node) => {
             {/* QUBITS / ELEMENTS FIELD */}
             <div>
               <label className="text-xs font-semibold text-gray-700">
-                {mixedView
-                  ? "Number of Qubits / Number of Elements:"
-                  : !hasPioneerUser && hasExplorerUser
-                    ? "Number of Elements:"
-                    : "Number of Qubits:"}
+                {(mixedView || isExplorer) && Number(numQubitsStr) > 0
+                  ? `Number of Qubits (for ${2 ** Number(numQubitsStr)} Elements):`
+                  : "Number of Qubits:"}
               </label>
 
               <input
@@ -362,11 +330,10 @@ export const GroverNode = memo((node: Node) => {
             {/* TARGET STATES / ELEMENTS TO SEARCH FIELD */}
             <div className="mt-2">
               <label className="text-xs font-semibold text-gray-700">
-                {mixedView
-                  ? "Marked States / Element(s) to Search:"
-                  : !hasPioneerUser && hasExplorerUser
-                    ? "Element(s) to Search:"
-                    : "Marked States (Comma-separated indices):"}
+                <ExperienceLabel
+                  expert="Marked States (Comma-separated indices):"
+                  beginner="Element(s) to Search:"
+                />
               </label>
 
               <input
@@ -392,7 +359,10 @@ export const GroverNode = memo((node: Node) => {
 
             <div className="mt-2">
               <label className="text-xs font-semibold text-gray-700">
-                Iterations (Oracle + Diffusion):
+                <ExperienceLabel
+                  expert="Iterations (Oracle + Diffusion):"
+                  beginner="Repetitions:"
+                />
               </label>
 
               <input

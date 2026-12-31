@@ -120,6 +120,9 @@ import { findQiskitProblems } from "./lib/qiskitSupport";
 import { SendRequestModal } from "./components/modals/backendModal";
 import { Toast } from "./components/modals/toast";
 import ExperienceModePanel from "./components/modals/experienceLevelModal";
+import { FirstCircuitGuide } from "./components/firstCircuitGuide";
+import { startTour } from "./components/tours/tourstore";
+import { modelFingerprint } from "./lib/explorer";
 import { HistoryItem, HistoryModal } from "./components/modals/historyModal";
 import { ValidationModal } from "./components/modals/validationModal";
 import AiModal from "./components/modals/aiModal";
@@ -1559,6 +1562,20 @@ If none apply, return { "algorithms": [] }.
 
   // Category of the palette that a tour opens; null leaves the palette to the user.
   const [paletteView, setPaletteView] = useState<PaletteView | null>(null);
+  // kept here, since a search in the palette removes the guide
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [highlightTransform, setHighlightTransform] = useState(false);
+  // Job of the last successful transformation and the model it belongs to.
+  const [transformed, setTransformed] = useState<{
+    uuid: string;
+    model: string;
+  } | null>(null);
+  // Job that the guide points to: first at the history button, then in the history.
+  const [highlightedJob, setHighlightedJob] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isValidationOpen) setHighlightTransform(false);
+  }, [isValidationOpen]);
 
   const mainSteps: TourStep[] = [
     {
@@ -1956,6 +1973,11 @@ If none apply, return { "algorithms": [] }.
     //setLoading(true);
     setModalOpen(false);
     setProcessingModalOpen(true);
+    setTransformed(null);
+    const model = modelFingerprint(
+      reactFlowInstance.getNodes(),
+      reactFlowInstance.getEdges(),
+    );
 
     const id = `flow-${Date.now()}`;
     if (target === "qasm") {
@@ -2078,6 +2100,7 @@ If none apply, return { "algorithms": [] }.
       // TODO: add QRMS upload
       const openqasmCode = await result.text();
       console.log("Received code:", openqasmCode);
+      if (result.ok) setTransformed({ uuid, model });
 
       if (target === "qiskit") {
         setQiskitCode(openqasmCode);
@@ -2192,6 +2215,10 @@ If none apply, return { "algorithms": [] }.
     await fetchHistory();
     setHistoryOpen(true);
   };
+
+  useEffect(() => {
+    if (!isHistoryOpen) setHighlightedJob(null);
+  }, [isHistoryOpen]);
 
   interface ValidationItem {
     nodeId: string;
@@ -3017,6 +3044,42 @@ If none apply, return { "algorithms": [] }.
         warnings: [...result.warnings, ...files.warnings],
       });
     });
+  };
+
+  // Shows beginners where the transformation is in the toolbar, before the dialog covers it.
+  const transformFromGuide = () => {
+    setHighlightTransform(true);
+    document
+      .querySelector('[data-tour="toolbar-transform"]')
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+    setTimeout(handleOpenValidation, 800);
+  };
+
+  // Shows beginners where the history is, and in it the model they have transformed.
+  const executeFromGuide = async () => {
+    if (!transformed) return;
+    if (
+      transformed.model !==
+      modelFingerprint(
+        reactFlowInstance.getNodes(),
+        reactFlowInstance.getEdges(),
+      )
+    ) {
+      showToast(
+        "The model has changed since its transformation. Transform it again before you execute it.",
+        "info",
+      );
+      return;
+    }
+    setHighlightedJob(transformed.uuid);
+    document
+      .querySelector('[data-tour="toolbar-history"]')
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+    await Promise.all([
+      fetchHistory(),
+      new Promise((resolve) => setTimeout(resolve, 800)),
+    ]);
+    setHistoryOpen(true);
   };
 
   const getValidationNodeName = (nodeId: string): string | null => {
@@ -6319,6 +6382,8 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           generateModel={() => setIsPromptModalOpen(true)}
           isTestingFeatureEnabled={isTestingFeatureEnabled}
           openTesting={() => setIsTestingModalOpen(true)}
+          highlightTransform={highlightTransform}
+          highlightHistory={highlightedJob !== null}
         />
       </div>
       {
@@ -6535,6 +6600,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         open={isHistoryOpen}
         onClose={() => setHistoryOpen(false)}
         history={history}
+        highlightedJob={highlightedJob}
         loadFlow={loadFlow}
         showToast={showToast}
         lowcodeBackendEndpoint={lowcodeBackendEndpoint}
@@ -6647,6 +6713,23 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                 onAddNode={addNodeToCanvas}
                 onPlaceNode={placeFromPalette}
                 tourView={paletteView}
+                starterGuide={
+                  <FirstCircuitGuide
+                    isOpen={isGuideOpen}
+                    onToggle={() => setIsGuideOpen((open) => !open)}
+                    onOpenExample={(example) => {
+                      loadFlow(exampleModels[example]);
+                      setTimeout(
+                        () => reactFlowInstance?.fitView({ maxZoom: 1 }),
+                        100,
+                      );
+                    }}
+                    onStartTutorial={() => startTour("main")}
+                    onTransform={transformFromGuide}
+                    canExecute={transformed !== null}
+                    onExecute={executeFromGuide}
+                  />
+                }
               />
             )}
           </div>

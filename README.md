@@ -46,7 +46,7 @@ The defaults work for a local setup. Tokens (GitHub, OpenAI, Mistral) are only n
 docker compose up --build
 ```
 
-Open **http://localhost:4242** and start modeling. The **?** button on the canvas starts a guided tour.
+Open **http://localhost:4242** and start modeling. The **?** menu in the toolbar offers guided tutorials.
 
 ## Transform and Execute
 

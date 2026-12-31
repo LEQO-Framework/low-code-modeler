@@ -1,9 +1,10 @@
 import { useStore } from "@/config/store";
+import { BlockTitle } from "./experienceLabel";
 import { normalizeOperator } from "@/lib/nodeSpecs";
 import React, { memo, useEffect, useState } from "react";
 import { Edge, Handle, Node, Position } from "reactflow";
 import { shallow } from "zustand/shallow";
-import OutputPort from "../utils/outputPort";
+import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
 import * as consts from "@/constants";
 import { findDuplicateOutputIdentifiers } from "../utils/utils";
 import { AlertCircle } from "lucide-react";
@@ -28,6 +29,7 @@ const selector = (state: {
 });
 
 export const OperationNode = memo((node: Node) => {
+  const outputTextHeight = useOutputTextHeight();
   const { data, selected } = node;
   const {
     edges,
@@ -183,7 +185,7 @@ export const OperationNode = memo((node: Node) => {
       <div
         className={"w-[320px] bg-white border border-solid shadow-md"}
         style={{
-          height: "375px",
+          height: `${375 + outputTextHeight}px`,
           borderColor: remoteHighlightColor
             ? remoteHighlightColor
             : selected
@@ -222,7 +224,10 @@ export const OperationNode = memo((node: Node) => {
               className="font-semibold leading-none"
               style={{ paddingLeft: "25px" }}
             >
-              {data.label.split(consts.quantumLabel)[1]}
+              <BlockTitle
+                label={data.label}
+                expert={data.label.split(consts.quantumLabel)[1]}
+              />
             </span>
           </div>
         </div>

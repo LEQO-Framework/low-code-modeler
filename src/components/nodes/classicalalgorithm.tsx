@@ -1,4 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { BlockTitle } from "./experienceLabel";
 import { Handle, Position, Node, useUpdateNodeInternals } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
@@ -160,7 +161,7 @@ export const ClassicalAlgorithmNode = memo((node: Node) => {
     const content = contentRef.current;
     if (!content) return;
 
-    const updateHeight = () => setContentHeight(content.scrollHeight);
+    const updateHeight = () => setContentHeight(content.offsetHeight);
     updateHeight();
     const observer = new ResizeObserver(updateHeight);
     observer.observe(content);
@@ -278,7 +279,7 @@ export const ClassicalAlgorithmNode = memo((node: Node) => {
                 }}
                 onClick={() => setIsEditingLabel(true)}
               >
-                {editableLabel}
+                <BlockTitle label={editableLabel} />
               </span>
             )}
           </div>

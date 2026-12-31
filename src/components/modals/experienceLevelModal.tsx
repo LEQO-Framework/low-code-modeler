@@ -1,4 +1,5 @@
 import { Panel } from "reactflow";
+import { MIXED_VIEW_LEGEND, useMixedView } from "@/lib/mixedView";
 
 interface ExperienceModePanelProps {
   expanded: boolean;
@@ -43,6 +44,7 @@ export default function ExperienceModePanel({
   userName,
   onUserNameChange,
 }: ExperienceModePanelProps) {
+  const mixedView = useMixedView();
   return (
     <Panel position="top-left" className="p-2 z-50">
       <div className="experience-mode w-70">
@@ -53,6 +55,14 @@ export default function ExperienceModePanel({
           }`}
         >
           <span>Experience Mode</span>
+          {mixedView && (
+            <span
+              className="mx-2 rounded-full border border-white px-2 py-0.5 text-xs font-semibold text-white"
+              title={`Beginners and experts work together, so the blocks show both terms. ${MIXED_VIEW_LEGEND}`}
+            >
+              Mixed view: E = beginner, P = expert
+            </span>
+          )}
           <div className="flex items-center space-x-2">
             <span
               className={`transition-transform duration-300 ${expanded ? "rotate-90" : ""}`}

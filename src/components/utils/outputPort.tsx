@@ -9,6 +9,9 @@ import { useEffect, useMemo, useRef } from "react";
 import { classicalConstructColor } from "@/constants";
 import { AlertCircle } from "lucide-react";
 import { portTypeIndex, toTypeArray } from "@/lib/portTypes";
+import { useStore } from "@/config/store";
+import { useMixedView } from "@/lib/mixedView";
+import { outputMeaning } from "@/lib/outputMeaning";
 
 interface OutputPortProps {
   node: Node;
@@ -31,6 +34,15 @@ interface OutputPortProps {
   /** Renders the port box with a dashed border */
   optional?: boolean;
 }
+
+const useShowsOutputText = () => {
+  const isExplorer = useStore((state) => state.experienceLevel === "explorer");
+  const isMixed = useMixedView();
+  return isExplorer || isMixed;
+};
+
+/** Extra height that a block needs for the simple explanation of its output. */
+export const useOutputTextHeight = () => (useShowsOutputText() ? 40 : 0);
 
 export const isPositiveIntegerSize = (value: string) =>
   value.trim() !== "" && /^\d+$/.test(value.trim()) && Number(value) > 0;
@@ -62,6 +74,8 @@ export default function OutputPort({
     : isAncilla
       ? `ancillaHandleOutput${handleIndex}${node.id}`
       : `quantumHandle${node.type}Output${handleIndex}${node.id}`;
+
+  const meaning = useShowsOutputText() ? outputMeaning(node, type) : null;
 
   // position of this port in node.data.outputTypes
   const typeSlot = portTypeIndex(node, handleId);
@@ -291,6 +305,14 @@ export default function OutputPort({
             type: {normalizedType}
           </span>
         </div>
+        {meaning && (
+          <p
+            className="w-full text-left text-[11px] leading-[14px] text-gray-700 [text-wrap:balance]"
+            data-testid="output-meaning"
+          >
+            {meaning}
+          </p>
+        )}
 
         <div className="flex items-center justify-between w-full space-x-2">
           <label className="text-sm text-black" style={{ paddingLeft: "15px" }}>

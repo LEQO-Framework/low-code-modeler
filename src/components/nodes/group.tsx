@@ -24,6 +24,7 @@ import {
   ReactFlowState,
 } from "reactflow";
 import { appendHistory, useStore } from "@/config/store";
+import { BlockTitle } from "./experienceLabel";
 import {
   collapseGroverSubprocess,
   subprocessHasOnlyGroverBlocks,
@@ -934,7 +935,7 @@ export const GroupNode = memo((node: Node) => {
                 onDoubleClick={() => setIsEditingLabel(true)}
                 title="Double-click to edit"
               >
-                {data.label || "Group"}
+                <BlockTitle label={data.label || "Group"} />
               </span>
             )}
           </div>
