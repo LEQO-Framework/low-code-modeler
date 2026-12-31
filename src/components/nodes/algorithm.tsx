@@ -9,6 +9,7 @@ import {
 } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
 import OutputPort, { isPositiveIntegerSize } from "../utils/outputPort";
 import {
   hasCanonicalCustomOutputs,
@@ -369,12 +370,13 @@ export const AlgorithmNode = memo((node: Node) => {
               ) : (
                 <span
                   className="font-semibold leading-none cursor-pointer"
-                  style={{ paddingLeft: "25px" }}
+                  style={{ paddingLeft: "12px" }}
                   onClick={() => setIsEditingLabel(true)}
                 >
                   <BlockTitle label={editableLabel} />
                 </span>
               )}
+              <CircuitLevelButton nodeId={node.id} />
             </div>
           </div>
 

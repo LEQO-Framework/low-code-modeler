@@ -1,9 +1,10 @@
 import { useStore } from "@/config/store";
 import { BlockTitle } from "./experienceLabel";
-import { normalizeOperator } from "@/lib/nodeSpecs";
+import { availableOperators, normalizeOperator } from "@/lib/nodeSpecs";
 import React, { memo, useEffect, useState } from "react";
 import { Edge, Handle, Node, Position } from "reactflow";
 import { shallow } from "zustand/shallow";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
 import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
 import * as consts from "@/constants";
 import { findDuplicateOutputIdentifiers } from "../utils/utils";
@@ -222,13 +223,14 @@ export const OperationNode = memo((node: Node) => {
             <div className="h-full w-[1px] bg-black mx-2" />
             <span
               className="font-semibold leading-none"
-              style={{ paddingLeft: "25px" }}
+              style={{ paddingLeft: "12px" }}
             >
               <BlockTitle
                 label={data.label}
                 expert={data.label.split(consts.quantumLabel)[1]}
               />
             </span>
+            <CircuitLevelButton nodeId={node.id} />
           </div>
         </div>
 
@@ -239,44 +241,15 @@ export const OperationNode = memo((node: Node) => {
             value={normalizeOperator(node.data.operator) || operation}
             onChange={(e) => handleYChange(e, "operator")}
           >
-            {node.data.label ===
-              consts.quantumLabel + "Arithmetic Operator" && (
-              <>
-                <option value="+">+</option>
-                {!completionGuaranteed && <option value="-">-</option>}
-                {!completionGuaranteed && <option value="/">/</option>}
-                {!completionGuaranteed && <option value="*">*</option>}
-                {!completionGuaranteed && <option value="**">**</option>}
-              </>
-            )}
-
-            {node.data.label === consts.quantumLabel + "Bitwise Operator" && (
-              <>
-                {!completionGuaranteed && <option value="|">OR</option>}
-                {!completionGuaranteed && <option value="&">AND</option>}
-                <option value="~">INVERT</option>
-                {!completionGuaranteed && <option value="^">XOR</option>}
-              </>
-            )}
-
-            {node.data.label ===
-              consts.quantumLabel + "Comparison Operator" && (
-              <>
-                <option value="<">&lt;</option>
-                <option value=">">&gt;</option>
-                <option value="<=">&le;</option>
-                <option value=">=">&ge;</option>
-                <option value="==">==</option>
-                <option value="!=">!=</option>
-              </>
-            )}
-
-            {node.data.label === consts.quantumLabel + "Min & Max Operator" && (
-              <>
-                <option value="min">Min</option>
-                <option value="max">Max</option>
-              </>
-            )}
+            {availableOperators(
+              node.data.label,
+              completionGuaranteed,
+              node.data.operator,
+            ).map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </div>
 

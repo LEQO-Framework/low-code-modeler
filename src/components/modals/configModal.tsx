@@ -411,7 +411,7 @@ export const ConfigModal = ({
               </Setting>
               <Setting
                 label="Completion Guaranteed"
-                info="Only shows blocks for which the backend has a suitable implementation, so that the model can be compiled. All other blocks are hidden."
+                info="Only shows blocks for which the backend has a suitable implementation, so that the model can be compiled. All other blocks are hidden, and so are single options without an implementation, e.g. the operator *."
               >
                 <Toggle
                   checked={localCompletionGuaranteed}

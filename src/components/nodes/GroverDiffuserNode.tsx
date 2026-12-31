@@ -3,6 +3,7 @@ import { Node, Handle, Position } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
 import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
 import { quantumConstructColor } from "@/constants";
 import { useMixedView } from "@/lib/mixedView";
@@ -103,6 +104,7 @@ export const GroverDiffuserNode = memo((node: Node) => {
                   />
                 </span>
               </div>
+              <CircuitLevelButton nodeId={id} />
             </div>
           </div>
 

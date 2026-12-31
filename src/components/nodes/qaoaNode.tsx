@@ -4,6 +4,7 @@ import { Node, useUpdateNodeInternals, Edge } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
 import OutputPort from "../utils/outputPort";
 import { AlertCircle } from "lucide-react";
 import { findDuplicateOutputIdentifiers } from "../utils/utils";
@@ -196,10 +197,11 @@ export const QAOANode = memo((node: Node) => {
               <div className="h-full w-[1px] bg-black mx-2" />
               <span
                 className="font-semibold leading-none text-black"
-                style={{ paddingLeft: "25px" }}
+                style={{ paddingLeft: "12px" }}
               >
                 <BlockTitle label="QAOA Ansatz" expert="QAOA" />
               </span>
+              <CircuitLevelButton nodeId={id} />
             </div>
           </div>
 
