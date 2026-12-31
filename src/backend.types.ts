@@ -334,6 +334,12 @@ export interface components {
        * @description Largest allowed error, a larger value allows a smaller circuit.
        */
       maxError?: number | null;
+      /**
+       * Time
+       * @description Matrix encoding: time t for which the operation e^(-iHt) is applied.
+       * @default 1
+       */
+      time?: number;
     };
     /** FileLiteralNode */
     FileLiteralNode: {

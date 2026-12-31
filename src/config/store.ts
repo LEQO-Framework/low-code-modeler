@@ -31,6 +31,7 @@ import {
   portTypeIndex,
   toTypeArray,
 } from "@/lib/portTypes";
+import { isMatrixEncoding } from "@/lib/matrixEncoding";
 import { Template } from "@/components/panels/categories";
 import { DomainProfile } from "@/components/modals/domainProfileModal";
 
@@ -413,8 +414,9 @@ export const useStore = create<RFState>()(
           node.type === "statePreparationNode" &&
           node.data.label === "Prepare State"
         ) {
-          node.data.quantumStateName = "";
-          node.data.size = "";
+          node.data.quantumStateName = "Bell State φ+";
+          node.data.size = "2";
+          node.data.outputs = [{ identifier: "", size: "2" }];
           node.data.outputIdentifier = "";
         }
         if (node.type === "arithmeticOperatorNode") {
@@ -1522,6 +1524,11 @@ export const useStore = create<RFState>()(
           targetNode.type !== "vqe" &&
           targetNode.type !== "qubo" &&
           targetNode.type !== "pluginNode" &&
+          // takes a classical matrix and a quantum register
+          !(
+            targetNode.type === "statePreparationNode" &&
+            isMatrixEncoding(targetNode.data)
+          ) &&
           lockedType !== "any" &&
           sourceType !== "any" &&
           sourceType !== lockedType
@@ -1546,6 +1553,7 @@ export const useStore = create<RFState>()(
 
         if (
           encodingNodes.includes(targetNode.data.label) &&
+          !connection.targetHandle.startsWith("quantumHandle") &&
           sourceType.toLowerCase() !== "array"
         ) {
           const errorMsg = `Cannot connect: ${sourceType} is incompatible with ${targetNode.type}, expected "array".`;

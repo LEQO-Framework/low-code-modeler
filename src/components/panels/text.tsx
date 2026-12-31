@@ -37,7 +37,11 @@ import {
 } from "@/constants";
 import { ArrowLeft } from "lucide-react";
 import { detectImplementationLanguage } from "@/backend";
+import { simpleNodeText } from "@/lib/explorer";
+import { useMixedView } from "@/lib/mixedView";
+import { controlValues } from "@/lib/controlValue";
 import { CustomOperatorImplementation } from "./customOperatorImplementation";
+import { PhaseGuide } from "./phaseGuide";
 import { useEffect, useState } from "react";
 import { Node } from "reactflow";
 import { shallow } from "zustand/shallow";
@@ -219,12 +223,34 @@ const STATE_PREPERATION_EXPLANATIONS: Record<string, string> = {
   ["Amplitude Encoding"]:
     "Encodes an array of numerical values into the amplitudes of a quantum state. It can represent many values using relatively few qubits, but preparing the state can require a deeper quantum circuit.",
 
-  ["Matrix Encoding"]: "Encodes a non-unitary matrix into a unitary matrix.",
+  ["Matrix Encoding"]:
+    "Represents a matrix A as the quantum operation U = e^(-iHt). If A is Hermitian (for real numbers: symmetric), H is A. Otherwise, H is the larger matrix [[0, A], [A†, 0]], which needs one more qubit. U is applied to the connected register, or to new qubits in |0⟩ if none is connected. The circuit can become very deep for large matrices.",
   
-  ["Schmidt Decomposition"]: "Computes the Schmidt coefficients.",
+  ["Schmidt Decomposition"]:
+    "Prepares a quantum state with the given amplitudes by means of its Schmidt decomposition.",
 
   ["Prepare State"]:
     "Initializes the quantum register in a predefined quantum state, such as a basis state, Bell state, GHZ state or W state. Specify size if the state is not a Bell state.",
+};
+
+const ENCODE_VALUE_EXPLANATION =
+  "Encodes a classical value into a quantum state. The selected encoding type determines how the value is represented by the qubits.";
+
+/**
+ * Label under which the explanations of a node are stored. "Encode Value" is explained by its
+ * selected encoding, which older models store in the short form "matrix".
+ */
+const explanationLabel = (node: Node): string => {
+  const { label, encodingType } = node.data ?? {};
+  if (label !== "Encode Value" || typeof encodingType !== "string") {
+    return label;
+  }
+  const [name] = encodingType.toLowerCase().split(" ");
+  return (
+    Object.keys(STATE_PREPERATION_EXPLANATIONS).find(
+      (encoding) => encoding.toLowerCase().split(" ")[0] === name,
+    ) ?? label
+  );
 };
 
 interface NodeInputOutputExplanation {
@@ -232,7 +258,25 @@ interface NodeInputOutputExplanation {
   output?: string;
 }
 
+const CLASSIFIER_OUTPUT = "The predicted label of each entry in the test data.";
+
+const CLASSIFIER: NodeInputOutputExplanation = {
+  input: "Training data with its labels, and test data.",
+  output: CLASSIFIER_OUTPUT,
+};
+
+const CLASSIFIER_WITH_TEST_LABELS: NodeInputOutputExplanation = {
+  input:
+    "Training data and test data, each with its labels, and optionally the number of epochs.",
+  output: CLASSIFIER_OUTPUT,
+};
+
 const INPUT_OUTPUT_EXPLANATIONS: Record<string, NodeInputOutputExplanation> = {
+  ["Encode Value"]: {
+    input: "A classical value to encode.",
+    output: "A quantum register that represents the encoded value.",
+  },
+
   ["Basis Encoding"]: {
     input:
       "A classical numeric value or classical data that can be represented as binary.",
@@ -259,8 +303,8 @@ const INPUT_OUTPUT_EXPLANATIONS: Record<string, NodeInputOutputExplanation> = {
 
   ["Matrix Encoding"]: {
     input:
-      "A classical matrix describing the operation or transformation to encode.",
-    output: "A quantum representation of the encoded operation.",
+      "A matrix with 2^n rows and columns as an array, row by row. Optionally the quantum register to which the operation is applied: n qubits if the matrix is Hermitian, n + 1 otherwise.",
+    output: "The quantum register after the operation e^(-iHt).",
   },
 
   ["Schmidt Decomposition"]: {
@@ -271,62 +315,114 @@ const INPUT_OUTPUT_EXPLANATIONS: Record<string, NodeInputOutputExplanation> = {
   },
 
   ["Prepare State"]: {
-    input: "A selected predefined quantum state and, when required, its size.",
     output: "A quantum register initialized in the selected state.",
   },
 
   ["Measurement"]: {
     input: "A quantum register to be measured.",
     output:
-      "Classical measurement results corresponding to the measured qubits.",
+      "Two outputs: the classical results (0 or 1 for each measured qubit), and the quantum register after the measurement.",
   },
 
   ["Quantum Arithmetic Operator"]: {
-    input: "Two quantum states.",
-    output: "The result of applying the selected arithmetic operation.",
+    input: "Two quantum registers that contain numbers.",
+    output: "A quantum register with the result of the selected operation.",
   },
 
   ["Quantum Comparison Operator"]: {
-    input: "Classical values to compare.",
+    input: "Two quantum registers to compare.",
     output:
-      "A Boolean result indicating whether the selected comparison is true or false.",
+      "A quantum result that is 1 if the comparison is true, and 0 otherwise.",
   },
 
-  ["Quantum Min/Max Operator"]: {
-    input: "A collection of comparable values.",
-    output: "The minimum or maximum value according to the selected operation.",
+  ["Quantum Min & Max Operator"]: {
+    input: "The quantum values to compare.",
+    output: "A quantum register with the smallest or largest value.",
   },
 
   ["Quantum Bitwise Operator"]: {
-    input: "Two quantum states.",
-    output: "The result of applying the selected bitwise operation.",
+    input: "Two quantum registers, or one for the operator NOT (~).",
+    output:
+      "A quantum register with the result of the operation for each qubit.",
   },
 
-  ["Control Structure"]: {
-    input: "Workflow data and the configured control condition.",
-    output:
-      "Control flow that determines whether or how the associated workflow section executes.",
+  ["Classical Arithmetic Operator"]: {
+    input: "Two classical numbers.",
+    output: "The result of the selected operation.",
   },
 
-  ["If Else"]: {
-    input: "Workflow data and a condition.",
-    output:
-      "Execution of either the true branch or the false branch based on the condition.",
+  ["Classical Comparison Operator"]: {
+    input: "Two classical values to compare.",
+    output: "True if the comparison is true, and false otherwise.",
   },
+
+  ["Classical Min & Max Operator"]: {
+    input: "An array of numbers.",
+    output: "The smallest or largest number of the array.",
+  },
+
+  ["Classical Bitwise Operator"]: {
+    input: "Two classical bit values, or one for the operator NOT (~).",
+    output: "The result of the operation for each bit.",
+  },
+
+  ["If-Then-Else"]: {
+    input:
+      "The classical values used in the condition, and the data that the branches work on.",
+    output:
+      "The results of the branch that was executed: Then if the condition is true, Else otherwise.",
+  },
+
+  ["Repeat"]: {
+    input:
+      "The classical values used in the condition, and the data that the repeated blocks work on.",
+    output: "The results after the last repetition.",
+  },
+
   ["Quantum Clustering"]: {
-    input:
-      "Entity points data, the desired number of clusters, and optionally the convergence tolerance and maximum number of iterations.",
-    output: "The entity points grouped into the specified number of clusters.",
+    input: "A file with the data points to group.",
+    output: "The cluster to which each data point belongs.",
   },
+
   ["Classical Clustering"]: {
+    input: "A file with the data points to group.",
+    output: "The cluster to which each data point belongs.",
+  },
+
+  ["Quantum Neural Network"]: CLASSIFIER_WITH_TEST_LABELS,
+  ["Quantum K-Nearest Neighbours"]: {
     input:
-      "Entity points data, the desired number of clusters, the relative residual tolerance, and the maximum number of iterations.",
-    output: "The entity points grouped into the specified number of clusters.",
+      "Training data with its labels, test data, and the number k of neighbours to consider.",
+    output: CLASSIFIER_OUTPUT,
+  },
+  ["Quantum Parzen Windows"]: {
+    input:
+      "Training data with its labels, test data (its labels are optional), the variant, and the window size.",
+    output: CLASSIFIER_OUTPUT,
+  },
+  ["Variational Quantum Classifier"]: CLASSIFIER,
+  ["Support Vector Machine"]: CLASSIFIER,
+
+  ["Quantum Kernel Estimator"]: {
+    input: "A file with the data points, and optionally the feature map.",
+    output:
+      "The kernel matrix, which contains the similarity of each pair of data points.",
+  },
+
+  ["Hybrid Autoencoder"]: {
+    input:
+      "The data points for training and the settings of the training, and optionally data points for testing.",
+    output: "The data points with fewer dimensions.",
+  },
+
+  ["Neural Network"]: {
+    input: "Training data with its labels.",
+    output: "The trained model.",
   },
 
   ["QAOA Ansatz"]: {
     input:
-      "The graph edges defining the optimization problem, along with the beta and gamma parameters for each QAOA layer.",
+      "The graph edges defining the optimization problem, or the clauses for Max-2-SAT. The start values gamma and beta for each layer are optional.",
     output:
       "A quantum state encoding an approximate solution to the optimization problem.",
   },
@@ -346,9 +442,9 @@ const INPUT_OUTPUT_EXPLANATIONS: Record<string, NodeInputOutputExplanation> = {
   },
 
   ["Grover Oracle"]: {
-    input: "A quantum register on which the oracle acts (optional).",
+    input: "The quantum register whose elements are marked.",
     output:
-      "The quantum register with the marked elements flipped, either in state or in phase.",
+      "The same quantum register. In phase mode, the marked elements have the opposite sign. In Boolean mode, a helper qubit inside the block is flipped for them.",
   },
 };
 
@@ -377,6 +473,8 @@ const normalizeExperienceLevel = (level: unknown): ExperienceLevel => {
 
 interface PropertyDescription {
   description: string;
+  /** Label of the field for beginners, if it differs from the technical term. */
+  beginnerName?: string;
   minExperienceLevel?: ExperienceLevel;
 }
 
@@ -449,6 +547,12 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
 
   ["Matrix Encoding"]: {
     optional: {
+      time: {
+        description:
+          "The time t for which the operation e^(-iHt) is applied. The value must be above 0 and is usually small. Default: 1.",
+        minExperienceLevel: "explorer",
+      },
+
       implementation: {
         description:
           "Provides an optional custom implementation for the encoding operation.",
@@ -480,6 +584,7 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
   ["Prepare State"]: {
     required: {
       quantumStateName: {
+        beginnerName: "Start State",
         description:
           "Specifies the predefined quantum state used to initialize the quantum register.",
       },
@@ -624,7 +729,7 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
     },
   },
 
-  ["Min/Max Operator"]: {
+  ["Quantum Min & Max Operator"]: {
     required: {
       minMaxOperator: {
         description:
@@ -641,7 +746,7 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
     },
   },
 
-  ["Bitwise Operator"]: {
+  ["Quantum Bitwise Operator"]: {
     required: {
       operator: {
         description:
@@ -759,12 +864,14 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
   ["Measurement"]: {
     optional: {
       indices: {
+        beginnerName: "Qubits to Read Out",
         description:
           "Specifies the indices that are measured from the input quantum register. If not specified, the whole register is measured.",
         minExperienceLevel: "explorer",
       },
 
       basis: {
+        beginnerName: "Direction",
         description:
           "Specifies the measurement basis. Supported bases are X, Y, and Z. Enter one letter for all qubits or one per measured qubit, e.g. XYZ.",
         minExperienceLevel: "explorer",
@@ -839,6 +946,7 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
         description: "Specifies whether the function is constant or balanced.",
       },
       balancedMask: {
+        beginnerName: "Deciding Bits (as a Number)",
         description:
           "Specifies the mask used to define the balanced function when the behavior type is set to balanced.",
       },
@@ -855,9 +963,9 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
 
   ["Grover's Search Algorithm"]: {
     required: {
-      numberOfElements: {
+      numberOfQubits: {
         description:
-          "Specifies the total number of elements in the search space.",
+          "Specifies the number of qubits n. The search covers 2^n elements, e.g. 8 elements with 3 qubits.",
       },
       elementsToSearch: {
         description:
@@ -867,6 +975,7 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
 
     optional: {
       iterations: {
+        beginnerName: "Repetitions",
         description:
           "Specifies the number of Grover iterations to perform. If not provided, the algorithm computes the optimal number of Grover iterations.",
       },
@@ -881,10 +990,12 @@ const PROPERTIES_EXPLANATIONS: Record<string, PropertyExplanationGroup> = {
   ["Grover Oracle"]: {
     required: {
       oracleMode: {
+        beginnerName: "How to Mark",
         description:
           "Specifies how the oracle marks the selected elements: using a phase oracle or a Boolean oracle.",
       },
       markedElements: {
+        beginnerName: "Element(s) to Search",
         description:
           "Specifies the elements that the oracle marks as solutions for the quantum algorithm.",
       },
@@ -1036,9 +1147,16 @@ const filterPropertyExplanationGroup = (
 ): PropertyExplanationGroup => {
   const filterEntries = (entries: Record<string, PropertyDescription> = {}) =>
     Object.fromEntries(
-      Object.entries(entries).filter(([, property]) =>
-        isPropertyExplanationVisible(property, experienceLevel),
-      ),
+      Object.entries(entries)
+        .filter(([, property]) =>
+          isPropertyExplanationVisible(property, experienceLevel),
+        )
+        .map(([name, property]) => [
+          normalizeExperienceLevel(experienceLevel) === "explorer"
+            ? (property.beginnerName ?? name)
+            : name,
+          property,
+        ]),
     );
 
   return {
@@ -1055,14 +1173,11 @@ const getPropertyExplanations = (
     return {};
   }
 
-  const label = selectedNode.data?.label;
+  const label = explanationLabel(selectedNode);
 
   let explanations: PropertyExplanationGroup = {};
 
-  if (label === "Encode Value" && selectedNode.data?.encodingType) {
-    explanations =
-      PROPERTIES_EXPLANATIONS[selectedNode.data.encodingType] ?? {};
-  } else if (label && PROPERTIES_EXPLANATIONS[label]) {
+  if (label && PROPERTIES_EXPLANATIONS[label]) {
     explanations = PROPERTIES_EXPLANATIONS[label];
   } else if (
     selectedNode.type === EditableNode &&
@@ -1085,7 +1200,7 @@ const getPropertyExplanations = (
  * get an extra note that all inputs must be of the same size. Everything
  * else falls back to the per-label lookup table.
  */
-const getInputOutputExplanations = (
+export const getInputOutputExplanations = (
   selectedNode: Node | null,
 ): NodeInputOutputExplanation => {
   if (!selectedNode) {
@@ -1113,27 +1228,30 @@ const getInputOutputExplanations = (
   }
   if (selectedNode.type === SplitterNode) {
     return {
-      input: "A quantum register of length n",
-      output: "n individual qubits",
+      input: "A quantum register of n qubits.",
+      output: "n individual qubits, one output for each.",
     };
   }
 
   if (selectedNode.type === MergerNode) {
     return {
-      output: "A quantum register of length n",
-      input: "n individual qubits",
+      input: "Two or more qubits or quantum registers.",
+      output:
+        "A single quantum register with the qubits of all inputs, in the order of the inputs.",
     };
   }
 
   if (selectedNode.type === DeutschJozsaNode) {
     return {
-      output: "An oracle that detects if the function is balanced or constant.",
+      output:
+        "The input qubits after the algorithm. Measure them: if all results are 0, the function is constant, otherwise it is balanced.",
     };
   }
 
   if (selectedNode.type === GroverNode) {
     return {
-      output: "An oracle that detects if the function is balanced or constant.",
+      output:
+        "A quantum register in which the searched elements are the most likely results. Measure it to read them out.",
     };
   }
 
@@ -1146,6 +1264,37 @@ const getInputOutputExplanations = (
     };
   }
 
+  if (selectedNode.type === AncillaNode) {
+    return {
+      output: "A quantum register of helper qubits.",
+    };
+  }
+
+  if (selectedNode.type === AlgorithmNode) {
+    return {
+      input: "The quantum and classical values that your implementation needs.",
+      output: "The quantum and classical results of your implementation.",
+    };
+  }
+
+  if (selectedNode.type === ClassicalAlgorithmNode) {
+    return {
+      input: "The classical values that your implementation needs.",
+      output: "The classical results of your implementation.",
+    };
+  }
+
+  if (selectedNode.type === GateNode && label === qubitLabel) {
+    return { output: "A single qubit in the state |0⟩." };
+  }
+
+  if (label === "SWAP") {
+    return {
+      input: "Two quantum states of the same size.",
+      output: "The two quantum states with their places exchanged.",
+    };
+  }
+
   // Gate nodes: quantum state in, quantum state out. Multi-control /
   // multi-qubit gates additionally require same-sized inputs.
   if (
@@ -1153,7 +1302,7 @@ const getInputOutputExplanations = (
     selectedNode.type === QFTNode ||
     selectedNode.type === InverseQFTNode
   ) {
-    if (label && multi_qubit_gates.includes(label)) {
+    if (label && (label === "CU" || multi_qubit_gates.includes(label))) {
       return {
         input:
           "Quantum states for the control and target qubits. All inputs must be of the same size.",
@@ -1175,8 +1324,9 @@ const getInputOutputExplanations = (
     };
   }
 
-  if (label && INPUT_OUTPUT_EXPLANATIONS[label]) {
-    return INPUT_OUTPUT_EXPLANATIONS[label];
+  const explained = explanationLabel(selectedNode);
+  if (explained && INPUT_OUTPUT_EXPLANATIONS[explained]) {
+    return INPUT_OUTPUT_EXPLANATIONS[explained];
   }
 
   return {};
@@ -1402,7 +1552,20 @@ const getGroupInputOutputExplanations = (
   };
 };
 
-const getNodeExplanation = (selectedNode: Node | null) => {
+/** Explanation of a gate with the values that its control qubits must have. */
+const gateExplanation = (data: Node["data"]): string | undefined => {
+  const text = GATE_EXPLANATIONS[data.label];
+  const values = controlValues(data);
+  if (!values.includes("0")) return text;
+  return text?.replace(
+    /^(If .*? in state) \|1⟩/,
+    values.includes("1")
+      ? `If the control qubits are in the states ${values.map((value) => `|${value}⟩`).join(" and ")} (in this order)`
+      : "$1 |0⟩",
+  );
+};
+
+export const getNodeExplanation = (selectedNode: Node | null) => {
   if (!selectedNode) {
     return "";
   }
@@ -1413,7 +1576,7 @@ const getNodeExplanation = (selectedNode: Node | null) => {
 
   if (selectedNode.type === GateNode) {
     return (
-      GATE_EXPLANATIONS[selectedNode.data.label] ??
+      gateExplanation(selectedNode.data) ??
       "Error: No explanation available for gate node: " +
         selectedNode.data.label
     );
@@ -1428,6 +1591,12 @@ const getNodeExplanation = (selectedNode: Node | null) => {
   }
 
   if (selectedNode.type === StatePreparationNode) {
+    if (selectedNode.data.label === "Encode Value") {
+      const encoding = explanationLabel(selectedNode);
+      return encoding === "Encode Value"
+        ? ENCODE_VALUE_EXPLANATION
+        : `${ENCODE_VALUE_EXPLANATION}\n\n${encoding}: ${STATE_PREPERATION_EXPLANATIONS[encoding]}`;
+    }
     return (
       STATE_PREPERATION_EXPLANATIONS[selectedNode.data.label] ??
       "Error: No explanation available for state preparation node: " +
@@ -1495,6 +1664,15 @@ export const TextPanel = () => {
   // user-editable explanation. Their Information tab shows all explanations,
   // the Properties tab only the fields for configuring the implementation.
   const isCustomNode = isCustomExplanationNode(selectedNode);
+  // blocks of a domain profile bring their own explanation
+  const isExplorer = normalizeExperienceLevel(experienceLevel) === "explorer";
+  // experts who work with beginners also see the simple explanation
+  const mixedView = useMixedView();
+  const simpleText =
+    selectedNode?.type !== EditableNode &&
+    (isExplorer || mixedView)
+      ? simpleNodeText(selectedNode?.data)
+      : undefined;
   const hasCustomProperties =
     selectedNode?.type === AlgorithmNode ||
     selectedNode?.type === ClassicalAlgorithmNode ||
@@ -1782,6 +1960,18 @@ export const TextPanel = () => {
                     </button>
                   </div>
                 </div>
+
+                {simpleText && (
+                  <div className="mt-3">
+                    <h3 className="text-sm font-medium text-start text-gray-700">
+                      In simple words
+                    </h3>
+                    <p className="mt-1 rounded-md border border-blue-400 bg-white p-2 text-left text-sm text-gray-700">
+                      {simpleText}
+                    </p>
+                  </div>
+                )}
+                {simpleText && isExplorer && <PhaseGuide node={selectedNode} />}
 
                 <div className="mt-3">
                   <label className="block text-sm font-medium text-start text-gray-700">

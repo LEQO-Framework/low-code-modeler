@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from "react";
+import { BlockTitle } from "./experienceLabel";
 import {
   Handle,
   Position,
@@ -221,7 +222,7 @@ export const MergerNode = memo((node: Node) => {
               className=" font-semibold leading-none"
               style={{ paddingLeft: "25px" }}
             >
-              {data.label}
+              <BlockTitle label={data.label} />
             </span>
           </div>
         </div>

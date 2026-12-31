@@ -1,5 +1,10 @@
 import type { CSSProperties } from "react";
 import { controlValues } from "@/lib/controlValue";
+import {
+  ControlledCasesIcon,
+  RotationIcon,
+  rotationAxis,
+} from "./beginnerGateIcon";
 
 interface Marks {
   width: number;
@@ -55,6 +60,19 @@ const NUMBERS: Record<string, Marks> = {
   },
 };
 
+// left and top of the box with the action in the pictures of the explorer level, in pixels
+const ACTION_BOX: Record<string, [number, number]> = {
+  "crxBeginner.png": [0, 951],
+  "cryBeginner.png": [0, 977],
+  "crzBeginner.png": [0, 951],
+  "cnotBeginner.png": [9, 993],
+  "cyBeginner.png": [9, 993],
+  "czBeginner.png": [9, 993],
+  "chBeginner.png": [0, 1031],
+  "toffoliBeginner.png": [9, 1538],
+};
+const ACTION_BOX_SIZE = { width: 632, height: 640 };
+
 // width inside the border of the block
 const GATE_WIDTH = 108;
 
@@ -68,12 +86,20 @@ export const ControlledGateImage = ({
   data,
   src,
   alt,
+  title,
   className,
   style,
 }: {
-  data: { label?: unknown; controlValue?: unknown };
+  data: {
+    label?: unknown;
+    controlValue?: unknown;
+    parameter?: unknown;
+    parameterType?: unknown;
+  };
   src: string;
   alt: string;
+  /** Replaces the name at the top of the picture. */
+  title?: string;
   className?: string;
   style?: CSSProperties;
 }) => {
@@ -95,6 +121,32 @@ export const ControlledGateImage = ({
         alt={alt}
         className={style?.height ? "w-full h-full" : "w-full h-auto"}
       />
+      {title && (
+        <span
+          className="absolute inset-x-0 top-0 flex items-center justify-center bg-blue-100"
+          style={{ height: "9%", fontSize: "10px", fontWeight: 400 }}
+        >
+          {title}
+        </span>
+      )}
+      {src in ACTION_BOX && marks && (
+        // follows the entered angle and looks like the gate without a control
+        <span
+          className="absolute flex items-center justify-center bg-blue-100 border border-solid border-black"
+          style={{
+            left: percent(ACTION_BOX[src][0] / marks.width),
+            top: percent(ACTION_BOX[src][1] / marks.height),
+            width: percent(ACTION_BOX_SIZE.width / marks.width),
+            height: percent(ACTION_BOX_SIZE.height / marks.height),
+          }}
+        >
+          {rotationAxis(data.label) ? (
+            <RotationIcon data={data} className="w-[92%] h-[92%]" />
+          ) : (
+            <ControlledCasesIcon data={data} className="w-[97%] h-[97%]" />
+          )}
+        </span>
+      )}
       {controlValues(data).map((value, i) => {
         const box = marks?.boxes[i];
         if (value !== "0" || !box) return null;

@@ -1,9 +1,11 @@
 import { memo, useState, useEffect } from "react";
+import { ExperienceLabel, ExperienceTitle } from "./experienceLabel";
 import { Node } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
-import OutputPort from "../utils/outputPort";
+import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
+import { useMixedView } from "@/lib/mixedView";
 import { awareness } from "@/yjs";
 import { AlertCircle } from "lucide-react";
 import { balancedMaskError } from "@/lib/deutschJozsa";
@@ -13,12 +15,11 @@ const selector = (state: any) => ({
   nodes: state.nodes,
   edges: state.edges,
   setSelectedNode: state.setSelectedNode,
-  experienceLevel: state.experienceLevel,
 });
 
 export const DeutschJozsaNode = memo((node: Node) => {
   const { id, data, selected } = node;
-  const { updateNodeValue, nodes, edges, setSelectedNode, experienceLevel } =
+  const { updateNodeValue, nodes, edges, setSelectedNode } =
     useStore(selector, shallow);
 
   const [numQubitsStr, setNumQubitsStr] = useState(String(data.numQubits || 3));
@@ -33,9 +34,8 @@ export const DeutschJozsaNode = memo((node: Node) => {
   const [sizeError, setSizeError] = useState(false);
 
   // Dynamic context state tracking for room collaborative view states
-  const [mixedView, setMixedView] = useState(false);
-  const [_hasPioneerUser, setHasPioneerUser] = useState(false);
-  const [_hasExplorerUser, setHasExplorerUser] = useState(false);
+  const mixedView = useMixedView();
+  const outputTextHeight = useOutputTextHeight();
   const [missingQubitsError, setMissingQubitsError] = useState(false);
   const [maskError, setMaskError] = useState<string | null>(null);
 
@@ -68,40 +68,6 @@ export const DeutschJozsaNode = memo((node: Node) => {
       );
     }
   }, [numQubitsStr, balancedMaskStr, oracleType]);
-
-  // Monitor awareness states for active users and their selected roles/experience levels
-  useEffect(() => {
-    const checkUserRoles = () => {
-      const states = awareness.getStates();
-      let hasPioneer = false;
-      let hasExplorer = false;
-
-      states.forEach((state: any) => {
-        if (state.cursor) {
-          const role = state.cursor.role?.toLowerCase();
-          const expLevel = state.cursor.experienceLevel?.toLowerCase();
-
-          if (role === "pioneer" || expLevel === "pioneer") {
-            hasPioneer = true;
-          }
-          if (role === "explorer" || expLevel === "explorer") {
-            hasExplorer = true;
-          }
-        }
-      });
-
-      setHasPioneerUser(hasPioneer);
-      setHasExplorerUser(hasExplorer);
-      setMixedView(hasPioneer && hasExplorer);
-    };
-
-    checkUserRoles();
-    awareness.on("change", checkUserRoles);
-
-    return () => {
-      awareness.off("change", checkUserRoles);
-    };
-  }, []);
 
   const handleChange = (field: string, value: any) => {
     data[field] = value;
@@ -141,7 +107,7 @@ export const DeutschJozsaNode = memo((node: Node) => {
   }, [id]); // Re-run if node ID changes
 
   return (
-    <div className="grand-parent" style={{ width: 320, height: 400 }}>
+    <div className="grand-parent" style={{ width: 320, height: 400 + outputTextHeight }}>
       <div className="grand-parent">
         <div
           className={cn(
@@ -158,7 +124,7 @@ export const DeutschJozsaNode = memo((node: Node) => {
             boxShadow: remoteHighlightColor
               ? `0 0 0 3px ${remoteHighlightColor}40, 0 0 12px ${remoteHighlightColor}` // Glowing aura ring
               : undefined,
-            height: `400px`,
+            height: `${400 + outputTextHeight}px`,
           }}
         >
           {missingQubitsError && (
@@ -196,19 +162,12 @@ export const DeutschJozsaNode = memo((node: Node) => {
               />
               <div className="h-full w-[1px] bg-black mx-2" />
               <div className="flex flex-col justify-center pl-2 leading-tight select-none w-full">
-                {mixedView ? (
-                  <span className="font-semibold text-xs text-blue-900 block">
-                    P: Deutsch-Jozsa / E: Function Checker
-                  </span>
-                ) : experienceLevel === "explorer" ? (
-                  <span className="font-semibold text-sm">
-                    Function Checker (Balanced/Constant)
-                  </span>
-                ) : (
-                  <span className="font-semibold text-sm">
-                    Deutsch-Jozsa Algorithm
-                  </span>
-                )}
+                <span className="font-semibold text-sm">
+                  <ExperienceTitle
+                    expert="Deutsch-Jozsa Algorithm"
+                    beginner="Function Checker (Balanced/Constant)"
+                  />
+                </span>
               </div>
             </div>
           </div>
@@ -218,11 +177,10 @@ export const DeutschJozsaNode = memo((node: Node) => {
             {/* NUMBER OF QUBITS / INPUT SIZE */}
             <div>
               <label className="text-xs font-semibold text-gray-700">
-                {mixedView
-                  ? "Number of Qubits / Input Size (Bits):"
-                  : experienceLevel === "explorer"
-                    ? "Input Size (Bits):"
-                    : "Number of Qubits:"}
+                <ExperienceLabel
+                  expert="Number of Qubits:"
+                  beginner="Input Size (Bits):"
+                />
               </label>
               <input
                 type="text"
@@ -243,11 +201,10 @@ export const DeutschJozsaNode = memo((node: Node) => {
             {/* ORACLE TYPE / BEHAVIOR TYPE */}
             <div className="mt-2">
               <label className="text-xs font-semibold text-gray-700">
-                {mixedView
-                  ? "Oracle Type / Behavior Type:"
-                  : experienceLevel === "explorer"
-                    ? "Behavior Type:"
-                    : "Oracle Type:"}
+                <ExperienceLabel
+                  expert="Oracle Type:"
+                  beginner="Behavior Type:"
+                />
               </label>
               <select
                 className="w-full p-1 mt-1 bg-white rounded-full text-center text-sm text-black border-2 border-blue-200 outline-none focus:border-blue-400 transition-colors"
@@ -265,7 +222,10 @@ export const DeutschJozsaNode = memo((node: Node) => {
             {oracleType === "balanced" ? (
               <div className="mt-2">
                 <label className="text-xs font-semibold text-gray-700">
-                  Balanced Mask:
+                  <ExperienceLabel
+                  expert="Balanced Mask:"
+                  beginner="Deciding Bits (as a Number):"
+                />
                 </label>
                 <input
                   type="text"
@@ -286,7 +246,10 @@ export const DeutschJozsaNode = memo((node: Node) => {
             ) : (
               <div className="mt-2">
                 <label className="text-xs font-semibold text-gray-700">
-                  Constant Value:
+                  <ExperienceLabel
+                  expert="Constant Value:"
+                  beginner="The Function Always Gives:"
+                />
                 </label>
                 <select
                   className="w-full p-2 mt-1 text-sm text-center text-black border-2 border-blue-200 rounded-full outline-none focus:border-blue-400 transition-colors"

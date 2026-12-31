@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from "react";
+import { BlockTitle } from "./experienceLabel";
 import {
   Handle,
   Position,
@@ -201,9 +202,9 @@ export const QAOANode = memo((node: Node) => {
               <div className="h-full w-[1px] bg-black mx-2" />
               <span
                 className="font-semibold leading-none text-black"
-                style={{ paddingLeft: "80px" }}
+                style={{ paddingLeft: "25px" }}
               >
-                QAOA
+                <BlockTitle label="QAOA Ansatz" expert="QAOA" />
               </span>
             </div>
           </div>

@@ -114,7 +114,7 @@ export const MCMTGateNode = memo((node: Node<MCMTGateNodeData>) => {
             <div className="h-full w-[1px] bg-black mx-2" />
             <span
               className="font-semibold leading-none"
-              style={{ paddingLeft: "65px" }}
+              style={{ paddingLeft: "25px" }}
             >
               {data.label || "MCMT Gate"}
             </span>

@@ -1,4 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { BlockTitle } from "./experienceLabel";
 import {
   Handle,
   Position,
@@ -212,7 +213,7 @@ export const AlgorithmNode = memo((node: Node) => {
     const content = contentRef.current;
     if (!content) return;
 
-    const updateHeight = () => setContentHeight(content.scrollHeight);
+    const updateHeight = () => setContentHeight(content.offsetHeight);
     updateHeight();
     const observer = new ResizeObserver(updateHeight);
     observer.observe(content);
@@ -297,7 +298,7 @@ export const AlgorithmNode = memo((node: Node) => {
     <div
       className="grand-parent"
       style={{
-        width: 360,
+        width: 320,
         height: dynamicHeight || undefined,
       }}
     >
@@ -371,7 +372,7 @@ export const AlgorithmNode = memo((node: Node) => {
                   style={{ paddingLeft: "25px" }}
                   onClick={() => setIsEditingLabel(true)}
                 >
-                  {editableLabel}
+                  <BlockTitle label={editableLabel} />
                 </span>
               )}
             </div>

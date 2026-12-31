@@ -3,8 +3,10 @@ import { Node, Handle, Position } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
-import OutputPort from "../utils/outputPort";
+import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
 import { quantumConstructColor } from "@/constants";
+import { useMixedView } from "@/lib/mixedView";
+import { ExperienceTitle } from "./experienceLabel";
 import { awareness } from "@/yjs"; // Imported the room awareness configuration
 
 const selector = (state: any) => ({
@@ -12,12 +14,11 @@ const selector = (state: any) => ({
   nodes: state.nodes,
   edges: state.edges,
   setSelectedNode: state.setSelectedNode,
-  experienceLevel: state.experienceLevel,
 });
 
 export const GroverDiffuserNode = memo((node: Node) => {
   const { id, data, selected } = node;
-  const { updateNodeValue, nodes, edges, setSelectedNode, experienceLevel } =
+  const { updateNodeValue, nodes, edges, setSelectedNode } =
     useStore(selector, shallow);
 
   const [outputs, setOutputs] = useState(data.outputs || []);
@@ -25,36 +26,8 @@ export const GroverDiffuserNode = memo((node: Node) => {
   const [sizeError, setSizeError] = useState(false);
 
   // Added context state tracking for room collaborative view states
-  const [mixedView, setMixedView] = useState(false);
-  const [_hasPioneerUser, setHasPioneerUser] = useState(false);
-  const [_hasExplorerUser, setHasExplorerUser] = useState(false);
-
-  // Monitor awareness states for active users and their selected roles
-  useEffect(() => {
-    const checkUserRoles = () => {
-      const states = awareness.getStates();
-      let hasPioneer = false;
-      let hasExplorer = false;
-
-      states.forEach((state: any) => {
-        if (state.cursor && state.cursor.role) {
-          if (state.cursor.role === "pioneer") hasPioneer = true;
-          if (state.cursor.role === "explorer") hasExplorer = true;
-        }
-      });
-
-      setHasPioneerUser(hasPioneer);
-      setHasExplorerUser(hasExplorer);
-      setMixedView(hasPioneer && hasExplorer);
-    };
-
-    checkUserRoles();
-    awareness.on("change", checkUserRoles);
-
-    return () => {
-      awareness.off("change", checkUserRoles);
-    };
-  }, []);
+  const mixedView = useMixedView();
+  const outputTextHeight = useOutputTextHeight();
 
   const [remoteHighlightColor, setRemoteHighlightColor] = useState<
     string | null
@@ -90,7 +63,7 @@ export const GroverDiffuserNode = memo((node: Node) => {
   const isConnected = edges.some((edge) => edge.target === id);
 
   return (
-    <div className="grand-parent" style={{ width: 320, height: 250 }}>
+    <div className="grand-parent" style={{ width: 320, height: 250 + outputTextHeight }}>
       <div className="grand-parent">
         <div
           className={cn(
@@ -107,7 +80,7 @@ export const GroverDiffuserNode = memo((node: Node) => {
             boxShadow: remoteHighlightColor
               ? `0 0 0 3px ${remoteHighlightColor}40, 0 0 12px ${remoteHighlightColor}` // Glowing aura ring
               : undefined,
-            height: `250px`,
+            height: `${250 + outputTextHeight}px`,
           }}
         >
           {/* HEADER */}
@@ -123,17 +96,12 @@ export const GroverDiffuserNode = memo((node: Node) => {
               />
               <div className="h-full w-[1px] bg-black mx-2" />
               <div className="flex flex-col justify-center pl-2 leading-tight select-none w-full">
-                {mixedView ? (
-                  <span className="font-semibold text-xs text-blue-900 block">
-                    P: Grover Diffuser / E: Emphasize Marked Target(s)
-                  </span>
-                ) : experienceLevel === "explorer" ? (
-                  <span className="font-semibold text-sm">
-                    Emphasize Marked Target(s)
-                  </span>
-                ) : (
-                  <span className="font-semibold text-sm">Grover Diffuser</span>
-                )}
+                <span className="font-semibold text-sm">
+                  <ExperienceTitle
+                    expert="Grover Diffuser"
+                    beginner="Emphasize Marked Target(s)"
+                  />
+                </span>
               </div>
             </div>
           </div>

@@ -30,6 +30,8 @@ interface HistoryModalProps {
   open: boolean;
   onClose: () => void;
   history: HistoryItem[];
+  /** Execution job that is marked and scrolled into view. */
+  highlightedJob?: string | null;
   onExecute: (item: HistoryItem) => void;
   loadFlow: (flow: any) => void;
   showToast: (
@@ -48,10 +50,15 @@ interface HistoryModalProps {
   onRefresh: () => void | Promise<void>;
 }
 
+// defined here, so that React does not call it again on every render
+const scrollIntoView = (row: HTMLElement | null) =>
+  row?.scrollIntoView({ block: "center" });
+
 export const HistoryModal = ({
   open,
   onClose,
   history,
+  highlightedJob = null,
   onExecute,
   loadFlow,
   showToast,
@@ -65,6 +72,10 @@ export const HistoryModal = ({
   const [activeTab, setActiveTab] = useState<"generation" | "execution">(
     "execution",
   );
+  useEffect(() => {
+    if (open && highlightedJob) setActiveTab("execution");
+  }, [open, highlightedJob]);
+
   const [selectedJob, setSelectedJob] = useState<HistoryItem | null>(null);
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
 
@@ -280,7 +291,16 @@ export const HistoryModal = ({
                       return (
                         <tr
                           key={item.uuid || index}
-                          className="hover:bg-gray-50"
+                          ref={
+                            item.uuid === highlightedJob
+                              ? scrollIntoView
+                              : undefined
+                          }
+                          className={`hover:bg-gray-50 ${
+                            item.uuid === highlightedJob
+                              ? "outline outline-2 -outline-offset-2 outline-blue-500"
+                              : ""
+                          }`}
                         >
                           <td className="px-4 py-2 border">{item.name}</td>
                           <td className="px-4 py-2 border max-w-xs">

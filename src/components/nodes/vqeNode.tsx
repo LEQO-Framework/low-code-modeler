@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from "react";
+import { BlockTitle } from "./experienceLabel";
 import { Node, useUpdateNodeInternals } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
@@ -129,8 +130,8 @@ export const VQENode = memo((node: Node) => {
             className="w-[40px] h-[40px] object-contain flex-shrink-0"
           />
           <div className="h-full w-[1px] bg-black mx-2" />
-          <span className="font-semibold leading-none text-black pl-[80px]">
-            VQE
+          <span className="font-semibold leading-none text-black pl-[25px]">
+            <BlockTitle label="VQE Ansatz" expert="VQE" />
           </span>
         </div>
 

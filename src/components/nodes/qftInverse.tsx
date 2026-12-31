@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from "react";
+import { BlockTitle } from "./experienceLabel";
 import {
   Handle,
   Position,
@@ -227,10 +228,10 @@ export const InverseQFTNode = memo((node: Node) => {
             />
             <div className="h-full w-[1px] bg-black mx-2" />
             <span
-              className=" font-semibold leading-none"
-              style={{ paddingLeft: "25px" }}
+              className="text-sm font-semibold leading-tight"
+              style={{ paddingLeft: "4px" }}
             >
-              {data.label}
+              <BlockTitle label={data.label} />
             </span>
           </div>
         </div>
