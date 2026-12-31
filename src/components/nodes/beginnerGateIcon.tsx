@@ -1,3 +1,5 @@
+import type { SVGProps } from "react";
+import { controlValues } from "@/lib/controlValue";
 import { angleUnit, evaluateAngle } from "@/lib/gateAngles";
 import { u_gate_parameters } from "@/constants";
 
@@ -542,6 +544,232 @@ export const ControlledCasesIcon = ({
     <CaseRows data={data} middle={50} distance={21} />
   </svg>
 );
+
+/** What a controlled gate does to its target, in two lines next to the arrow. */
+const CONTROLLED_ACTIONS: Record<string, [string, string]> = {
+  CNOT: ["only bottom", "flips"],
+  CY: ["only bottom", "gets Y"],
+  CZ: ["only bottom", "gets Z"],
+  CH: ["only bottom", "gets H"],
+  CU: ["only bottom", "gets U"],
+  "CP(λ)": ["only bottom", "gets P(λ)"],
+  "CRX(θ)": ["only bottom", "turns"],
+  "CRY(θ)": ["only bottom", "turns"],
+  "CRZ(θ)": ["only bottom", "turns"],
+  Toffoli: ["only bottom", "flips"],
+  CSWAP: ["only lower", "two swap"],
+};
+
+export const hasControlledGateIcon = (label: unknown) =>
+  Object.hasOwn(CONTROLLED_ACTIONS, String(label));
+
+const BLUE = "#1d4ed8";
+const GRAY = "#4b5563";
+
+/** Value of a control. The one the gate acts on stands out, the other one is gray. */
+const ControlBox = ({
+  x,
+  y,
+  value,
+  isActive = true,
+}: {
+  x: number;
+  y: number;
+  value: string;
+  isActive?: boolean;
+}) => (
+  <>
+    <rect
+      x={x}
+      y={y}
+      width={22}
+      height={28}
+      fill={isActive ? "#fff" : "none"}
+      stroke={isActive ? "#0f2a3a" : "#6b7280"}
+      strokeWidth={isActive ? 2 : 1.5}
+    />
+    <text
+      x={x + 11}
+      y={y + 21.5}
+      fontSize={21}
+      fontWeight={isActive ? 700 : 400}
+      fill={isActive ? "#000" : GRAY}
+    >
+      {value}
+    </text>
+  </>
+);
+
+/** Lines of text below each other, centered at x. */
+const Lines = ({
+  x,
+  y,
+  distance,
+  lines,
+  ...props
+}: {
+  x: number;
+  y: number;
+  distance: number;
+  lines: string[];
+} & SVGProps<SVGTextElement>) => (
+  <>
+    {lines.map((line, i) => (
+      <text key={line} x={x} y={y + i * distance} {...props}>
+        {line}
+      </text>
+    ))}
+  </>
+);
+
+/** Arrow from the value of the control into the box with the action. */
+const ActionArrow = ({ from, to }: { from: number; to: number }) => (
+  <path
+    d={`M13,${from} h4 V${to - 11} h5 l-7,11 l-7,-11 h5 z`}
+    fill={BLUE}
+  />
+);
+
+/** The two lower qubits change places. */
+const SwapLines = ({ top, bottom }: { top: number; bottom: number }) => {
+  const curve = (from: number, to: number) =>
+    `M6,${from} C28,${from + (to - from) * 0.45} 46,${from + (to - from) * 0.75} 68,${to}`;
+  return (
+    <g fill="none" stroke="#000" strokeWidth={2}>
+      <path d={curve(top, bottom)} />
+      <path d={curve(bottom, top)} strokeDasharray="6 4" />
+      <g fill="#000" stroke="none">
+        <path d={`M75,${bottom + 3} l-10,1 l4,-8 z`} />
+        <path d={`M75,${top - 3} l-10,-1 l4,8 z`} />
+      </g>
+    </g>
+  );
+};
+
+/**
+ * Picture of a controlled gate, read as a sentence: "If top is 1, only bottom flips". The
+ * value the gate acts on has an arrow into the box with the action, for the other one
+ * nothing happens. "only" tells that the control itself does not change.
+ */
+export const ControlledGateIcon = ({
+  data,
+  className,
+}: {
+  data: GateData & { controlValue?: unknown };
+  className?: string;
+}) => {
+  const label = String(data.label);
+  const values = controlValues(data);
+  const action = CONTROLLED_ACTIONS[label];
+  const hasThreeQubits = label === "Toffoli" || label === "CSWAP";
+  const height = hasThreeQubits ? 300 : 200;
+  // the values are next to the ports of the controls
+  const valueY = hasThreeQubits ? 53.5 : 31;
+  // top of the box with the action, whose middle is next to the port of the target
+  const boxY = label === "CSWAP" ? 139 : label === "Toffoli" ? 194 : 116;
+  const boxHeight = label === "CSWAP" ? 105 : 78;
+
+  return (
+    <svg
+      viewBox={`0 0 80 ${height}`}
+      width={80}
+      height={height}
+      className={className}
+      role="img"
+      aria-label={`${label} gate: ${
+        values.length > 1
+          ? `if top is ${values[0]} and middle is ${values[1]}`
+          : `if top is ${values[0]}`
+      }, ${action.join(" ")}, otherwise nothing happens`}
+      fontFamily="Arial, Helvetica, sans-serif"
+      fontWeight={400}
+      textAnchor="middle"
+      style={{ maxWidth: "none", overflow: "visible" }}
+    >
+      <text x={40} y={hasThreeQubits ? 14 : 9} fontSize={11}>
+        {label}
+      </text>
+      <text x={40} y={valueY - 6} fontSize={13}>
+        If top is
+      </text>
+      <ControlBox x={4} y={valueY} value={values[0]} />
+      {values.length > 1 ? (
+        <>
+          <text x={40} y={128} fontSize={12}>
+            and middle is
+          </text>
+          <ControlBox x={4} y={136} value={values[1]} />
+          {/* below everything else, so that it does not seem to belong to one value */}
+          <Lines
+            x={40}
+            y={286}
+            distance={12}
+            lines={["otherwise,", "nothing happens"]}
+            fontSize={11}
+            fill={GRAY}
+          />
+        </>
+      ) : (
+        <>
+          <text x={38} y={valueY + 18} fontSize={11}>
+            or
+          </text>
+          <ControlBox
+            x={50}
+            y={valueY}
+            value={values[0] === "0" ? "1" : "0"}
+            isActive={false}
+          />
+          <Lines
+            x={61}
+            y={valueY + 39}
+            distance={10}
+            lines={["nothing", "happens"]}
+            fontSize={10}
+            fill={GRAY}
+          />
+        </>
+      )}
+      <ActionArrow
+        from={values.length > 1 ? 165 : valueY + 29}
+        to={boxY - 1}
+      />
+      <Lines
+        x={55}
+        y={boxY - 18}
+        distance={12}
+        lines={action}
+        fontSize={11}
+        fontWeight={700}
+        fill={BLUE}
+      />
+      <rect
+        x={1}
+        y={boxY}
+        width={78}
+        height={boxHeight}
+        fill="none"
+        stroke="#000"
+        strokeWidth={1.2}
+      />
+      {label === "CSWAP" ? (
+        <SwapLines top={152} bottom={231} />
+      ) : label === "CU" ? (
+        <text x={40} y={boxY + 52} fontSize={36}>
+          U
+        </text>
+      ) : (
+        <svg x={2} y={boxY + 1} width={76} height={76}>
+          {rotationAxis(label) ? (
+            <RotationIcon data={data} />
+          ) : (
+            <ControlledCasesIcon data={data} />
+          )}
+        </svg>
+      )}
+    </svg>
+  );
+};
 
 const HEIGHTS: Record<string, number> = {
   I: 100,

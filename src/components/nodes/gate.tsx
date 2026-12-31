@@ -5,7 +5,12 @@ import { shallow } from "zustand/shallow";
 import { awareness } from "@/yjs";
 import { computeQubitIndices } from "@/lib/qubitIndexing";
 import { u_gate_parameters } from "@/constants";
-import { BeginnerGateIcon, hasBeginnerGateIcon } from "./beginnerGateIcon";
+import {
+  BeginnerGateIcon,
+  ControlledGateIcon,
+  hasBeginnerGateIcon,
+  hasControlledGateIcon,
+} from "./beginnerGateIcon";
 import { ControlledGateImage } from "./controlledGateImage";
 import {
   GateSettings,
@@ -299,21 +304,11 @@ export const GateNode = memo((node: Node) => {
           style={{ top: symbolTop }}
         >
           {experienceLevel === "explorer" &&
-            (data.label === "CNOT" ? (
-              <ControlledGateImage
+            (hasControlledGateIcon(data.label) ? (
+              // the negative margin keeps the centered parent as wide as the gate
+              <ControlledGateIcon
                 data={data}
-                src="cnotBeginner.png"
-                alt="CNOT gate"
-                style={{ width: "80px", height: "200px", marginLeft: "68px" }}
-                className=""
-              />
-            ) : data.label === "Toffoli" ? (
-              <ControlledGateImage
-                data={data}
-                src="toffoliBeginner.png"
-                alt="Toffoli gate"
-                style={{ width: "80px", height: "270px", marginLeft: "68px" }}
-                className=""
+                className="ml-[68px] mr-[-40px]"
               />
             ) : data.label === "Qubit Circuit" ? (
               <img
@@ -332,84 +327,6 @@ export const GateNode = memo((node: Node) => {
                   marginLeft: "60px",
                   marginBottom: "30px",
                 }}
-                className=""
-              />
-            ) : data.label === "CSWAP" ? (
-              <ControlledGateImage
-                data={data}
-                src="cswapBeginner.png"
-                alt="Controlled-SWAP gate"
-                style={{
-                  width: "90px",
-                  height: "240px",
-                  marginLeft: "68px",
-                  marginBottom: "40px",
-                }}
-                className=""
-              />
-            ) : data.label === "CY" ? (
-              <ControlledGateImage
-                data={data}
-                src="cyBeginner.png"
-                alt="Controlled-Y gate"
-                style={{ width: "80px", height: "200px", marginLeft: "68px" }}
-                className=""
-              />
-            ) : data.label === "CZ" ? (
-              <ControlledGateImage
-                data={data}
-                src="czBeginner.png"
-                alt="Controlled-Z gate"
-                style={{ width: "80px", height: "200px", marginLeft: "68px" }}
-                className=""
-              />
-            ) : data.label === "CH" ? (
-              <ControlledGateImage
-                data={data}
-                src="chBeginner.png"
-                alt="Controlled-H gate"
-                style={{ width: "80px", height: "200px", marginLeft: "68px" }}
-                className=""
-              />
-            ) : data.label === "CRX(θ)" ? (
-              <ControlledGateImage
-                data={data}
-                src="crxBeginner.png"
-                alt="Controlled-Rotate-X gate"
-                style={{ width: "80px", height: "200px", marginLeft: "68px" }}
-                className=""
-              />
-            ) : data.label === "CRY(θ)" ? (
-              <ControlledGateImage
-                data={data}
-                src="cryBeginner.png"
-                alt="Controlled-Rotate-Y gate"
-                style={{ width: "80px", height: "200px", marginLeft: "68px" }}
-                className=""
-              />
-            ) : data.label === "CRZ(θ)" ? (
-              <ControlledGateImage
-                data={data}
-                src="crzBeginner.png"
-                alt="Controlled-Rotate-Z gate"
-                style={{ width: "80px", height: "200px", marginLeft: "68px" }}
-                className=""
-              />
-            ) : data.label === "CU" ? (
-              <ControlledGateImage
-                data={data}
-                src="CU_beginner.png"
-                alt="CU gate"
-                className=""
-                style={{ width: "80px", height: "200px", marginLeft: "68px" }}
-              />
-            ) : data.label === "CP(λ)" ? (
-              <ControlledGateImage
-                data={data}
-                src="czBeginner.png"
-                alt="CP gate"
-                title="CP(λ)"
-                style={{ width: "80px", height: "200px", marginLeft: "68px" }}
                 className=""
               />
             ) : data.label === "SX" ? (
