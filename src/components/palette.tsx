@@ -16,13 +16,19 @@ type PanelProps = {
     point?: { x: number; y: number },
   ) => boolean;
   tourView?: PaletteView | null;
+  starterGuide?: React.ReactNode;
 };
 
 const selector = (state: { selectedNode: Node | null }) => ({
   selectedNode: state.selectedNode,
 });
 
-export const Palette = ({ onAddNode, onPlaceNode, tourView }: PanelProps) => {
+export const Palette = ({
+  onAddNode,
+  onPlaceNode,
+  tourView,
+  starterGuide,
+}: PanelProps) => {
   const { selectedNode } = useStore(selector, shallow);
   const CurrentPanel = getPanel(selectedNode?.type || "");
 
@@ -32,6 +38,7 @@ export const Palette = ({ onAddNode, onPlaceNode, tourView }: PanelProps) => {
         onAddNode={onAddNode}
         onPlaceNode={onPlaceNode}
         tourView={tourView}
+        starterGuide={starterGuide}
       />
     </div>
   );

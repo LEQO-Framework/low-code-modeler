@@ -1,9 +1,11 @@
 import { measurementBasisError } from "@/backend";
+import { BlockTitle, ExperienceLabel } from "./experienceLabel";
 import { useStore } from "@/config/store";
 import React, { memo, useState, useRef, useEffect } from "react";
 import { Edge, Handle, Node, Position } from "reactflow";
 import { shallow } from "zustand/shallow";
-import OutputPort from "../utils/outputPort";
+import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
+import { useMixedView } from "@/lib/mixedView";
 import { AlertCircle } from "lucide-react";
 import {
   findDuplicateOutputIdentifiers,
@@ -18,7 +20,6 @@ const selector = (state: {
   updateNodeValue: (nodeId: string, field: string, nodeVal: any) => void;
   setNodes: (node: Node) => void;
   setSelectedNode: (node: Node) => void;
-  experienceLevel: string;
 }) => ({
   selectedNode: state.selectedNode,
   edges: state.edges,
@@ -26,12 +27,11 @@ const selector = (state: {
   setNodes: state.setNodes,
   updateNodeValue: state.updateNodeValue,
   setSelectedNode: state.setSelectedNode,
-  experienceLevel: state.experienceLevel,
 });
 
 export const MeasurementNode = memo((node: Node) => {
   const { data, selected } = node;
-  const { edges, nodes, updateNodeValue, setSelectedNode, experienceLevel } =
+  const { edges, nodes, updateNodeValue, setSelectedNode } =
     useStore(selector, shallow);
   const [classicalOutputIdentifierError, setClassicalOutputIdentifierError] =
     useState(false);
@@ -39,7 +39,6 @@ export const MeasurementNode = memo((node: Node) => {
   const [outputIdentifier] = useState("");
   const [sizeError, setSizeError] = useState(false);
   const [classicalSizeError, setClassicalSizeError] = useState(false);
-  const [mixedView] = useState(false);
   const [outputs, setOutputs] = useState(data.outputs || []);
   const [error, setError] = useState(false);
   const [indices, setIndices] = useState("");
@@ -47,7 +46,10 @@ export const MeasurementNode = memo((node: Node) => {
 
   const xRef = useRef(null);
 
-  const baseHeight = 400;
+  const outputTextHeight = useOutputTextHeight();
+  // the labels with both terms need two lines
+  const mixedView = useMixedView();
+  const baseHeight = 400 + outputTextHeight + (mixedView ? 16 : 0);
   const extraHeightPerVariable = 40;
   const dynamicHeight = baseHeight + extraHeightPerVariable;
   console.log(dynamicHeight);
@@ -215,17 +217,9 @@ export const MeasurementNode = memo((node: Node) => {
             />
             <div className="h-full w-[1px] bg-black mx-2" />
             <span className="truncate font-semibold leading-none">
-              {mixedView ? (
-                <span className="font-semibold text-xs text-blue-900 block">
-                  P: Measurement / E: Readout the Result
-                </span>
-              ) : experienceLevel === "explorer" ? (
-                <span className="font-semibold text-sm">
-                  Readout the Result
-                </span>
-              ) : (
-                <span className="font-semibold text-sm">Measurement</span>
-              )}
+              <span className="font-semibold text-sm">
+                <BlockTitle label="Measurement" />
+              </span>
             </span>
           </div>
         </div>
@@ -237,7 +231,10 @@ export const MeasurementNode = memo((node: Node) => {
                   htmlFor="indices"
                   className="text-black text-xs mb-1 block"
                 >
-                  Indices
+                  <ExperienceLabel
+                  expert="Indices"
+                  beginner="Qubits to Read Out"
+                />
                 </label>
                 <input
                   ref={xRef}
@@ -260,7 +257,10 @@ export const MeasurementNode = memo((node: Node) => {
               htmlFor={`basis-${id}`}
               className="text-black text-xs mb-1 block"
             >
-              Basis (default Z)
+              <ExperienceLabel
+                  expert="Basis (default Z)"
+                  beginner="Direction (default Z)"
+                />
             </label>
             <input
               id={`basis-${id}`}

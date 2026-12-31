@@ -491,13 +491,6 @@ export const ERROR_MUTATORS: ErrorMutator[] = [
     "matrix encoding requires a 2^n x 2^n matrix (this one is 3 x 3)",
   ),
   encodingValueMutator(
-    "matrix-not-unitary",
-    "Non-unitary matrix",
-    "matrix",
-    "1,1,0,1",
-    "matrix encoding requires a unitary matrix",
-  ),
-  encodingValueMutator(
     "amplitude-length",
     "Amplitude vector length not a power of two",
     "amplitude",

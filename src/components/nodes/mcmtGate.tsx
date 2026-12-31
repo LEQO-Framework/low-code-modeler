@@ -1,5 +1,6 @@
 import { memo, useEffect } from "react";
 import { Handle, Position, Node, useUpdateNodeInternals } from "reactflow";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
@@ -114,10 +115,11 @@ export const MCMTGateNode = memo((node: Node<MCMTGateNodeData>) => {
             <div className="h-full w-[1px] bg-black mx-2" />
             <span
               className="font-semibold leading-none"
-              style={{ paddingLeft: "65px" }}
+              style={{ paddingLeft: "25px" }}
             >
               {data.label || "MCMT Gate"}
             </span>
+            <CircuitLevelButton nodeId={id} />
           </div>
         </div>
 

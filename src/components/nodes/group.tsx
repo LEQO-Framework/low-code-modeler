@@ -24,11 +24,13 @@ import {
   ReactFlowState,
 } from "reactflow";
 import { appendHistory, useStore } from "@/config/store";
+import { BlockTitle } from "./experienceLabel";
 import {
   collapseGroverSubprocess,
   subprocessHasOnlyGroverBlocks,
 } from "@/lib/expandGrover";
 import { circuitLevelChanged, restoreCompactModel } from "@/lib/circuitLevel";
+import { pauseHistory } from "@/lib/pauseHistory";
 import {
   collapseStatePreparationGroup,
   compactFormName,
@@ -578,6 +580,7 @@ export const GroupNode = memo((node: Node) => {
       }),
       redoStack: [],
     }));
+    pauseHistory();
     setNodes(result.nodes);
     setEdges(result.edges);
   }, [id, getNodes, getEdges, setNodes, setEdges]);
@@ -607,6 +610,7 @@ export const GroupNode = memo((node: Node) => {
       }),
       redoStack: [],
     }));
+    pauseHistory();
     setNodes(result.nodes);
     setEdges(result.edges);
   }, [id, getNodes, getEdges, setNodes, setEdges]);
@@ -642,6 +646,7 @@ export const GroupNode = memo((node: Node) => {
       }),
       redoStack: [],
     }));
+    pauseHistory();
     setNodes(result.nodes);
     setEdges(result.edges);
   }, [id, getNodes, getEdges, setNodes, setEdges]);
@@ -934,7 +939,7 @@ export const GroupNode = memo((node: Node) => {
                 onDoubleClick={() => setIsEditingLabel(true)}
                 title="Double-click to edit"
               >
-                {data.label || "Group"}
+                <BlockTitle label={data.label || "Group"} />
               </span>
             )}
           </div>

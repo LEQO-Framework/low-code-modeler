@@ -1,4 +1,6 @@
 import { memo, useEffect, useState } from "react";
+import { BlockTitle } from "./experienceLabel";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
 import {
   Handle,
   Position,
@@ -202,7 +204,7 @@ export const InverseQFTNode = memo((node: Node) => {
   return (
     <div className="grand-parent">
       <div
-        className="w-[170px] bg-white rounded-none overflow-hidden border border-solid border-gray-700 shadow-md"
+        className="w-[230px] bg-white rounded-none overflow-hidden border border-solid border-gray-700 shadow-md"
         style={{
           borderColor: remoteHighlightColor
             ? remoteHighlightColor
@@ -227,11 +229,12 @@ export const InverseQFTNode = memo((node: Node) => {
             />
             <div className="h-full w-[1px] bg-black mx-2" />
             <span
-              className=" font-semibold leading-none"
-              style={{ paddingLeft: "25px" }}
+              className="text-sm font-semibold leading-tight"
+              style={{ paddingLeft: "4px" }}
             >
-              {data.label}
+              <BlockTitle label={data.label} />
             </span>
+            <CircuitLevelButton nodeId={id} />
           </div>
         </div>
 

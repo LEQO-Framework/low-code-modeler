@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from "react";
+import { BlockTitle } from "./experienceLabel";
 import { Handle, Position, Node, useUpdateNodeInternals } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
@@ -375,7 +376,7 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
               style={{ paddingLeft: "15px" }}
               onClick={() => setIsEditingLabel(true)}
             >
-              {editableLabel}
+              <BlockTitle label={editableLabel} />
             </span>
           </div>
         </div>

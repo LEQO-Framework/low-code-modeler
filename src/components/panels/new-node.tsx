@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Sparkles } from "lucide-react";
 import {
   categories as staticCategories,
   Node,
@@ -15,6 +16,13 @@ import {
   QUANTUM_OPERATORS_CATEGORY,
 } from "../modals/domainProfileModal";
 import { domainBlockIcon } from "@/lib/domainBlockIcon";
+import { useMixedView } from "@/lib/mixedView";
+import {
+  STARTER_BLOCKS,
+  beginnerName,
+  beginnerIcon,
+  simpleExplanation,
+} from "@/lib/explorer";
 import { templateIconSrc } from "@/lib/templatePreview";
 import { EXAMPLE_TEMPLATE, type PaletteView } from "../tours/exampleData";
 
@@ -49,13 +57,6 @@ const categoryIcons: Record<string, string> = {
   // operator categories of a domain profile
   [CLASSICAL_OPERATORS_CATEGORY]: "ClassicalOperators.svg",
   [QUANTUM_OPERATORS_CATEGORY]: "QuantumOperators.svg",
-};
-
-const operatorIcons: Record<string, string> = {
-  ["Deutsch-Jozsa"]: "PaletteIcon_Beginner_DJ.png",
-  ["Grover Oracle"]: "PaletteIcon_Beginner_Oracle.png",
-  ["Grover Diffuser"]: "PaletteIcon_Beginner_Diffuser.png",
-  ["Grover's Search Algorithm"]: "PaletteIcon_Beginner_Grover.png",
 };
 
 const nodeName = (node: Node) =>
@@ -95,13 +96,17 @@ interface AddNodePanelProps {
   ) => boolean;
   /** Set while a tour shows the palette; replaces the open category and the search. */
   tourView?: PaletteView | null;
+  /** Shown to beginners above the first blocks. */
+  starterGuide?: React.ReactNode;
 }
 
 export const AddNodePanel = ({
   onAddNode,
   onPlaceNode,
   tourView,
+  starterGuide,
 }: AddNodePanelProps) => {
+  const mixedView = useMixedView();
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [activeSubcategories, setActiveSubcategories] = useState<Set<string>>(
     new Set(),
@@ -856,9 +861,9 @@ export const AddNodePanel = ({
   const iconSrc = (node: any): string | undefined => {
     if (!node.icon) return undefined;
     if (node.type === consts.EditableNode) return domainBlockIcon(node as any);
-    if (experienceLevel === "explorer" && operatorIcons[node.label]) {
-      return operatorIcons[node.label];
-    }
+    const simpleIcon =
+      experienceLevel === "explorer" && beginnerIcon(node.label);
+    if (simpleIcon) return simpleIcon;
     if (Array.isArray(node.icon)) {
       return node.type === consts.GateNode || node.type === consts.QubitNode
         ? node.icon[experienceLevel === "explorer" ? 1 : 0]
@@ -922,6 +927,7 @@ export const AddNodePanel = ({
           const labels = [
             node.label,
             ...(node.displayName ? [node.displayName] : []),
+            beginnerName(node.label) ?? "",
             ...(node.aliases ?? []),
           ].map((l) => l.toLowerCase());
 
@@ -938,6 +944,16 @@ export const AddNodePanel = ({
         return [...prefixMatches, ...partialMatches];
       })()
     : [];
+
+  // first blocks for beginners; a domain profile may not contain them
+  const starterNodes =
+    experienceLevel === "explorer"
+      ? STARTER_BLOCKS.flatMap(
+          (label) =>
+            allNodes.find((n) => n.label === label && isNodeVisible(n)) ?? [],
+        )
+      : [];
+  const [starterOpen, setStarterOpen] = useState(true);
 
   const filterNodeGroup = (nodeGroup: any): Node[] => {
     if (!nodeGroup) {
@@ -964,6 +980,12 @@ export const AddNodePanel = ({
   const renderTile = (node: Node) => {
     const src = iconSrc(node);
     const name = nodeName(node);
+    const isExplorer = experienceLevel === "explorer";
+    const simpleName = (isExplorer || mixedView) && beginnerName(node.label);
+    // the own term first, the other one below it
+    const [mainName, otherName] =
+      simpleName && isExplorer ? [simpleName, name] : [name, simpleName];
+    const hint = isExplorer && simpleExplanation(node.label)?.hint;
     const isTourBlock = !!tourView?.block && node.label === tourView.block;
     // multi-qubit gates (CNOT, SWAP, Toffoli, ...) are tall and narrow pictures: give
     // them a taller preview so they are not shrunk to a sliver
@@ -1032,8 +1054,19 @@ export const AddNodePanel = ({
           )}
         </div>
         <span className="w-full text-xs leading-tight text-gray-700 text-center line-clamp-2 break-words">
-          {name}
+          {mainName}
         </span>
+        {/* the technical term, so that beginners and experts can talk about the block */}
+        {otherName && (
+          <span className="w-full text-[11px] leading-tight text-gray-700 text-center">
+            ({otherName})
+          </span>
+        )}
+        {hint && (
+          <span className="w-full text-[11px] leading-tight text-gray-500 text-center">
+            {hint}
+          </span>
+        )}
       </div>
     );
   };
@@ -1135,6 +1168,40 @@ export const AddNodePanel = ({
           </div>
         ) : (
           <nav className="space-y-1">
+            {!tourView && starterNodes.length > 0 && (
+              <section
+                className={`rounded-md ${starterOpen ? "bg-white shadow-sm" : ""}`}
+              >
+                <button
+                  className={`w-full flex items-center gap-2 rounded-md px-2 py-2 text-left font-semibold text-sm ${
+                    starterOpen
+                      ? "text-blue-700"
+                      : "text-gray-800 hover:bg-gray-200"
+                  }`}
+                  onClick={() => setStarterOpen((open) => !open)}
+                  aria-expanded={starterOpen}
+                >
+                  <Sparkles className="w-6 h-5 shrink-0" aria-hidden />
+                  <span className="flex-1 min-w-0 truncate">Start here</span>
+                  {countBadge(starterNodes.length)}
+                  <span
+                    className={`shrink-0 text-gray-500 text-xs transition-transform ${starterOpen ? "rotate-90" : ""}`}
+                    aria-hidden
+                  >
+                    ▶
+                  </span>
+                </button>
+                {starterOpen && (
+                  <div className="px-2 pb-3">
+                    <p className="mb-2 text-left text-xs text-gray-500">
+                      The most important blocks for your first circuits.
+                    </p>
+                    {starterGuide}
+                    {renderGrid(starterNodes)}
+                  </div>
+                )}
+              </section>
+            )}
             {Object.entries(categories).map(
               ([category, { content, description }]) => {
                 const visibleNodes = filterNodeGroup(content);
