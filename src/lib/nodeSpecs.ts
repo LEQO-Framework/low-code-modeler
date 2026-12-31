@@ -5,8 +5,12 @@
  */
 
 import { controlValues } from "./controlValue";
+import { pauliSumError } from "./pauliSum";
+import { ALGORITHMS, quboError, quboHandle, quboText } from "./qubo";
 
 export const QAOA_NODE_TYPE = "qaoa";
+export const VQE_NODE_TYPE = "vqe";
+export const QUBO_NODE_TYPE = "qubo";
 export const STATE_PREPARATION_NODE_TYPE = "statePreparationNode";
 export const CLASSICAL_OPERATOR_NODE_TYPE = "classicalOperatorNode";
 export const QUANTUM_OPERATOR_NODE_TYPE = "quantumOperatorNode";
@@ -170,6 +174,8 @@ export const dataTypeValuePools: Record<string, ValuePool> = {
   file: ["<file_placeholder.csv>"],
   // "type:<data type>|<value>" lets an "any" port pick a concrete data type
   any: ["type:number|3.14"],
+  "array:qubo": ["[-1,2],[0,-1]"],
+  "array:vqeAngles": ["0.1,0.2,0.3,0.4,0.5,0.6"], // 3 qubits, 1 layer
   // Derived pool ensuring array length matches 'p' parameter
   "array:length=p": (ctx) => {
     const p = Math.max(1, Number(ctx.p) || 1);
@@ -299,7 +305,100 @@ export function checkEdgeList(value: unknown): string | null {
   return null;
 }
 
+/** Clauses for Max-2-SAT: pairs of variables like [[1,-2],[2,3]], negative = negated. */
+export function checkClauses(value: unknown): string | null {
+  const v = String(value ?? "").trim();
+  let clauses: any[];
+  try {
+    clauses = JSON.parse(`[${v}]`);
+  } catch {
+    return `"${short(v)}" is not a list of clauses like [[1,-2],[2,3]]`;
+  }
+  if (
+    clauses.length === 1 &&
+    Array.isArray(clauses[0]) &&
+    clauses[0].every(Array.isArray)
+  ) {
+    clauses = clauses[0];
+  }
+  if (clauses.length === 0) return "the list of clauses is empty";
+  const invalid = clauses.find(
+    (c) => !Array.isArray(c) || c.length !== 2 || !c.every(Number.isInteger),
+  );
+  if (invalid !== undefined) {
+    return `clause ${JSON.stringify(invalid)} is not a pair of variables (expected a list like [[1,-2],[2,3]])`;
+  }
+  const literals = clauses.flat();
+  return literals.includes(0) && literals.some((x) => x < 0)
+    ? "clauses with negated variables count from 1, so 0 is not allowed"
+    : null;
+}
+
+/**
+ * Number of qubits of a graph problem, null if there are no edges.
+ * Throws if the edges are not valid JSON.
+ */
+export function graphQubits(edges: string, problem: string): number | null {
+  const flattenArray = (arr: any[]): any[] =>
+    arr.reduce(
+      (acc, v) => acc.concat(Array.isArray(v) ? flattenArray(v) : v),
+      [],
+    );
+
+  const flatArr = flattenArray(JSON.parse(edges));
+  if (flatArr.length === 0) return null;
+  const isDimacs =
+    flatArr.some((x) => x < 0) ||
+    (problem === "Max2SAT" && !flatArr.includes(0));
+  return isDimacs
+    ? Math.max(...flatArr.map(Math.abs))
+    : Math.max(...flatArr) + 1;
+}
+
 export const GRAPH_PROBLEMS = ["MaxCut", "GraphColoring"];
+
+/** Whether a VQE block solves a Hamiltonian and not a graph problem. */
+export const isHamiltonian = (data: any): boolean =>
+  (data?.problem || "Hamiltonian") === "Hamiltonian";
+
+/** Problems of the backend for VQE. */
+export const VQE_PROBLEMS = [
+  { value: "Hamiltonian", label: "Hamiltonian" },
+  { value: "MaxCut", label: "MaxCut" },
+  { value: "Max2SAT", label: "Max-2-SAT" },
+  { value: "GraphColoring", label: "Graph Coloring" },
+];
+
+/** Ansatz types of the backend for VQE. */
+export const ANSATZE = [
+  { value: "HardwareEfficient", label: "Hardware-Efficient (Ry)" },
+  { value: "RyRz", label: "Ry and Rz" },
+];
+
+/** Optimizers of the backend for variational algorithms. */
+export const OPTIMIZERS = [
+  { value: "COBYLA", label: "COBYLA" },
+  { value: "SPSA", label: "SPSA" },
+  { value: "NELDER_MEAD", label: "Nelder-Mead" },
+];
+
+/** Whether a QUBO block minimizes or maximizes the QUBO, values of the backend. */
+export const GOALS = [
+  { value: "minimize", label: "Minimize" },
+  { value: "maximize", label: "Maximize" },
+];
+
+/** Algorithm of a QUBO block, the backend selects it for "automatic". */
+export const QUBO_ALGORITHMS = [
+  { value: "automatic", label: "Automatic" },
+  ...ALGORITHMS,
+];
+
+/** Where the circuit of a QUBO block will run, values of the backend. */
+export const RUN_ON = [
+  { value: "simulator", label: "Simulator" },
+  { value: "quantum_computer", label: "Quantum computer" },
+];
 
 /** Checks the array connected to an encoding node against its encoding. */
 function checkEncodedValue(node: any, ctx: SpecCheckContext): string[] {
@@ -1317,14 +1416,14 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         label: "Problem",
         values: ["MaxCut", "Max2SAT", "GraphColoring"],
         allowed: ["MaxCut", "Max2SAT", "GraphColoring"],
-        required: true,
       },
       {
         key: "optimizer",
         label: "Optimizer",
-        values: ["COBYLA", "SPSA", "NELDER_MEAD"],
-        allowed: ["COBYLA", "SPSA", "NELDER_MEAD"],
+        values: OPTIMIZERS.map(({ value }) => value),
+        allowed: OPTIMIZERS.map(({ value }) => value),
       },
+      intOption("maxIterations", "Max. iterations", [100], 1, undefined, false),
       intOption("p", "Layers (p)", [1, 3], 1, 100, false),
     ],
     inputs: [
@@ -1340,12 +1439,14 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         label: "Gamma (γ)",
         dataTypeKey: "array:length=p",
         targetHandle: (id) => `classicalHandleQAOAInput1${id}`,
+        required: false,
       },
       {
         key: "beta",
         label: "Beta (β)",
         dataTypeKey: "array:length=p",
         targetHandle: (id) => `classicalHandleQAOAInput2${id}`,
+        required: false,
       },
     ],
     outputHandle: (id) => `quantumHandleqaoaOutput0${id}`,
@@ -1360,14 +1461,19 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
       };
 
       // Graph problems take a list of distinct edges [[i,j], ...].
+      const selected = node.data?.problem || "MaxCut";
       const edgesSource = sourceAt(0);
-      if (GRAPH_PROBLEMS.includes(node.data?.problem) && edgesSource) {
+      if (GRAPH_PROBLEMS.includes(selected) && edgesSource) {
         const problem = checkEdgeList(edgesSource.data?.value);
-        if (problem) errors.push(`Edges (${node.data.problem}): ${problem}.`);
+        if (problem) errors.push(`Edges (${selected}): ${problem}.`);
+      }
+      if (selected === "Max2SAT" && edgesSource) {
+        const problem = checkClauses(edgesSource.data?.value);
+        if (problem) errors.push(`Clauses (${selected}): ${problem}.`);
       }
 
       // γ and β need exactly p values each.
-      const p = Number(node.data?.p);
+      const p = Number(node.data?.p ?? 1);
       if (!Number.isInteger(p) || p < 1) return errors;
       [1, 2].forEach((i, n) => {
         const source = sourceAt(i);
@@ -1382,6 +1488,166 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         }
       });
       return errors;
+    },
+  },
+
+  {
+    id: "vqe",
+    label: "VQE Ansatz",
+    category: CAT_OPERATOR,
+    nodeType: VQE_NODE_TYPE,
+    aliases: ["VQE"],
+    defaultData: { label: "VQE Ansatz", outputIdentifier: "", outputs: [] },
+    width: 320,
+    height: 525,
+    options: [
+      {
+        key: "problem",
+        label: "Problem",
+        values: ["MaxCut"],
+        allowed: VQE_PROBLEMS.map(({ value }) => value),
+      },
+      intOption("numQubits", "Qubits", [2, 3], 1, undefined, false),
+      intOption("layers", "Layers", [1, 3], 1, undefined, false),
+      {
+        key: "ansatz",
+        label: "Ansatz",
+        values: ANSATZE.map(({ value }) => value),
+        allowed: ANSATZE.map(({ value }) => value),
+      },
+      {
+        key: "optimizer",
+        label: "Optimizer",
+        values: OPTIMIZERS.map(({ value }) => value),
+        allowed: OPTIMIZERS.map(({ value }) => value),
+      },
+      intOption("maxIterations", "Max. iterations", [100], 1, undefined, false),
+    ],
+    inputs: [
+      {
+        key: "parameters",
+        label: "Parameters (θ)",
+        dataTypeKey: "array:vqeAngles",
+        targetHandle: (id) => `classicalHandleVQEInput0${id}`,
+        required: false,
+      },
+      {
+        key: "edges",
+        label: "Edges",
+        labelFor: (opts) => (opts.problem === "Max2SAT" ? "Clauses" : "Edges"),
+        dataTypeKey: "array:edgeArray",
+        targetHandle: (id) => `classicalHandleVQEInput1${id}`,
+      },
+    ],
+    outputHandle: (id) => `quantumHandlevqeOutput0${id}`,
+    targetHandles: (node) =>
+      (isHamiltonian(node.data) ? [0] : [0, 1]).map(
+        (i) => `classicalHandleVQEInput${i}${node.id}`,
+      ),
+    check: (node, ctx) => {
+      const errors: string[] = [];
+      const data = node.data ?? {};
+      const isMax2Sat = data.problem === "Max2SAT";
+      const edgesLabel = isMax2Sat ? "Clauses" : "Edges";
+      const arrayAt = (i: number, label: string) => {
+        const edge = ctx.incoming.find(
+          (e) => e.targetHandle === `classicalHandleVQEInput${i}${node.id}`,
+        );
+        const source = edge && ctx.nodesById.get(edge.source);
+        if (!source || source.type === DATA_TYPE_NODE_TYPE) return source;
+        errors.push(`"${label}" must be connected to an Array block.`);
+      };
+
+      let numQubits: number | null = null;
+      if (isHamiltonian(data)) {
+        numQubits = Number(data.numQubits) || 2;
+        const problem = pauliSumError(data.observable ?? "Z0Z1", numQubits);
+        if (problem) errors.push(problem);
+      } else {
+        const edges = arrayAt(1, edgesLabel)?.data?.value;
+        if (edges) {
+          const problem = isMax2Sat
+            ? checkClauses(edges)
+            : checkEdgeList(edges);
+          if (problem)
+            errors.push(`${edgesLabel} (${data.problem}): ${problem}.`);
+          else numQubits = graphQubits(`[${edges}]`, data.problem);
+        }
+      }
+
+      const angles = arrayAt(0, "Parameters (θ)")?.data?.value;
+      if (angles && numQubits) {
+        const layers = Number(data.layers) || 1;
+        const rotations = data.ansatz === "RyRz" ? 2 : 1;
+        const expected = rotations * numQubits * (layers + 1);
+        const count = String(angles).split(",").length;
+        if (count !== expected) {
+          errors.push(
+            `Parameters (θ) has ${count} value(s), but ${numQubits} qubit(s) and ${layers} layer(s) require ${expected} with this ansatz.`,
+          );
+        }
+      }
+      return errors;
+    },
+  },
+
+  {
+    id: "qubo",
+    label: "QUBO Solver",
+    category: CAT_OPERATOR,
+    nodeType: QUBO_NODE_TYPE,
+    aliases: ["QUBO"],
+    defaultData: { label: "QUBO Solver", outputIdentifier: "", outputs: [] },
+    width: 320,
+    height: 510,
+    options: [
+      {
+        key: "goal",
+        label: "Goal",
+        values: GOALS.map(({ value }) => value),
+        allowed: GOALS.map(({ value }) => value),
+      },
+      {
+        key: "algorithm",
+        label: "Algorithm",
+        values: QUBO_ALGORITHMS.map(({ value }) => value),
+        allowed: QUBO_ALGORITHMS.map(({ value }) => value),
+      },
+      intOption("layers", "Layers", [1, 2], 1, undefined, false),
+      {
+        key: "optimizer",
+        label: "Optimizer",
+        values: OPTIMIZERS.map(({ value }) => value),
+        allowed: OPTIMIZERS.map(({ value }) => value),
+      },
+      intOption("maxIterations", "Max. iterations", [100], 1, undefined, false),
+      {
+        key: "runOn",
+        label: "Run on",
+        values: ["simulator"],
+        allowed: RUN_ON.map(({ value }) => value),
+      },
+    ],
+    inputs: [
+      {
+        key: "matrix",
+        label: "QUBO matrix",
+        dataTypeKey: "array:qubo",
+        targetHandle: quboHandle,
+      },
+    ],
+    outputHandle: (id) => `quantumHandlequboOutput0${id}`,
+    check: (node, ctx) => {
+      const source = ctx.nodesById.get(
+        ctx.incoming.find((e) => e.targetHandle === quboHandle(node.id))
+          ?.source,
+      );
+      const matrix = quboText(node.id, [...ctx.nodesById.values()], ctx.edges);
+      const matrixProblem =
+        source && source.type !== DATA_TYPE_NODE_TYPE
+          ? '"QUBO matrix" must be connected to an Array block.'
+          : matrix && quboError(matrix);
+      return matrixProblem ? [matrixProblem] : [];
     },
   },
 

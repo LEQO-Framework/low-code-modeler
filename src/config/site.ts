@@ -22,6 +22,8 @@ import { MergerNode } from "@/components/nodes/merger";
 import { ClassicalAlgorithmNode } from "@/components/nodes/classicalalgorithm";
 import { QubitNode } from "@/components/nodes/qubit";
 import { QAOANode } from "@/components/nodes/qaoaNode";
+import { VQENode } from "@/components/nodes/vqeNode";
+import { QUBONode } from "@/components/nodes/quboNode";
 import { ClassicalOperationNode } from "@/components/nodes/classicalOperation";
 import { GroupNode } from "@/components/nodes/group";
 import { EditableNode } from "@/components/nodes/editableNode";
@@ -60,6 +62,8 @@ export const nodesConfig = {
     qftNode: QFTNode,
     inverseQftNode: InverseQFTNode,
     [consts.QAOANode]: QAOANode,
+    [consts.VQENode]: VQENode,
+    [consts.QUBONode]: QUBONode,
     [consts.MCMTGateNode]: MCMTGateNode,
   } as any,
   edgesTypes: {
@@ -99,6 +103,8 @@ export const initialDiagram = {
     qftNode: QFTNode,
     inverseQftNode: InverseQFTNode,
     [consts.QAOANode]: QAOANode,
+    [consts.VQENode]: VQENode,
+    [consts.QUBONode]: QUBONode,
     [consts.MCMTGateNode]: MCMTGateNode,
   } as any,
 };

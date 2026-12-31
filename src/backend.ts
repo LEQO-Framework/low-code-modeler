@@ -12,7 +12,9 @@ import { expandZeroControls } from "./lib/controlValue";
 import { maxErrorForBackend } from "./lib/encodingError";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
 import type { ModelValidationItem } from "./lib/modelValidation";
-import { normalizeOperator } from "./lib/nodeSpecs";
+import { graphQubits, isHamiltonian, normalizeOperator } from "./lib/nodeSpecs";
+import { coefficientsFirst } from "./lib/pauliSum";
+import { parseQubo, quboHandle, selectableAlgorithms } from "./lib/qubo";
 
 type CompileRequest = components["schemas"]["CompileRequest"];
 type BackendNode = CompileRequest["nodes"][0];
@@ -105,6 +107,8 @@ export const buildCompileRequest = (
   rawNodes: Node[],
   rawEdges: Edge[],
   compilation_target: string,
+  /** Algorithms of the domain profile for QUBO blocks, all if empty. */
+  profileAlgorithms?: string[],
 ): CompileRequest => {
   // 1. Deep clone nodes to safely inject missing parentNodes based on visual geometry
   let nodes = rawNodes.map((n) => ({ ...n, data: { ...n.data } }));
@@ -202,7 +206,12 @@ export const buildCompileRequest = (
         .filter((e) => !isNestedEdge(e))
         .filter((e) => {
           const targetNode = nodes.find((n) => n.id === e.target);
-          if (targetNode && targetNode.type === consts.QAOANode) {
+          if (
+            targetNode &&
+            (targetNode.type === consts.QAOANode ||
+              targetNode.type === consts.VQENode ||
+              targetNode.type === consts.QUBONode)
+          ) {
             return false;
           }
           return true;
@@ -224,11 +233,17 @@ export const buildCompileRequest = (
         return [mapItem(item)];
       } catch (error) {
         const node = affectedNode(item);
-        issues.push({
-          nodeId: node?.id ?? null,
-          nodeType: node?.type ?? "flow",
-          description: error instanceof Error ? error.message : String(error),
-        });
+        const nodeId = node?.id ?? null;
+        const description =
+          error instanceof Error ? error.message : String(error);
+        // a block and its connections can fail for the same reason
+        if (
+          !issues.some(
+            (i) => i.nodeId === nodeId && i.description === description,
+          )
+        ) {
+          issues.push({ nodeId, nodeType: node?.type ?? "flow", description });
+        }
         return [];
       }
     });
@@ -242,6 +257,24 @@ export const buildCompileRequest = (
     return translate(items, mapEdge, (edge) =>
       nodes.find((n) => n.id === edge.source),
     );
+  }
+
+  /** Value of the data block connected to an input, undefined if there is none. */
+  function connectedValue(
+    nodeId: string,
+    targetHandle: string,
+  ): string | undefined {
+    const inputEdge = edges.find(
+      (e) => e.target === nodeId && e.targetHandle === targetHandle,
+    );
+    const value = nodes.find((n) => n.id === inputEdge?.source)?.data.value;
+    if (!value) return undefined;
+    return typeof value === "string" ? value : JSON.stringify(value);
+  }
+
+  /** Matrix connected to a QUBO block, throws if it is not valid. */
+  function connectedQubo(nodeId: string): number[][] {
+    return parseQubo(connectedValue(nodeId, quboHandle(nodeId)) ?? "");
   }
 
   function mapNode(node: Node): BackendNode {
@@ -545,7 +578,7 @@ export const buildCompileRequest = (
               try {
                 parsedValue = JSON.parse(val);
               } catch {
-                parsedValue = val.split(",").map(Number);
+                parsedValue = val.replace(/[[\]]/g, "").split(",").map(Number);
               }
             }
 
@@ -628,36 +661,89 @@ export const buildCompileRequest = (
         };
 
       case consts.QAOANode: {
-        const classicalInputEdge = edges.find(
-          (e) =>
-            e.target === node.id &&
-            e.targetHandle === `classicalHandleQAOAInput0${node.id}`,
-        );
-
-        let edgesString = "[]";
-        if (classicalInputEdge) {
-          const sourceNode = nodes.find(
-            (n) => n.id === classicalInputEdge.source,
-          );
-          if (sourceNode && sourceNode.data.value) {
-            edgesString =
-              typeof sourceNode.data.value === "string"
-                ? sourceNode.data.value
-                : JSON.stringify(sourceNode.data.value);
-          }
-        }
-
         return {
           id: node.id,
           type: "qaoa",
           p: Number(node.data.p) || 1,
           problem: node.data.problem || "MaxCut",
           optimizer: node.data.optimizer || "COBYLA",
-          edges: edgesString,
+          edges:
+            connectedValue(node.id, `classicalHandleQAOAInput0${node.id}`) ??
+            "[]",
           gamma: String(node.data.gamma || ""),
           beta: String(node.data.beta || ""),
+          maxIterations: node.data.maxIterations ?? null,
           outputIdentifier: node.data.outputIdentifier || "qaoa_reg",
         };
+      }
+
+      case consts.VQENode: {
+        const parameters =
+          connectedValue(node.id, `classicalHandleVQEInput0${node.id}`) ?? "";
+        return {
+          id: node.id,
+          type: "vqe",
+          ...(isHamiltonian(node.data)
+            ? {
+                problem: "Hamiltonian",
+                observable: coefficientsFirst(node.data.observable ?? "Z0Z1"),
+                numQubits: Number(node.data.numQubits) || 2,
+              }
+            : {
+                problem: node.data.problem,
+                edges:
+                  connectedValue(
+                    node.id,
+                    `classicalHandleVQEInput1${node.id}`,
+                  ) ?? "",
+              }),
+          ansatz: node.data.ansatz || "HardwareEfficient",
+          layers: Number(node.data.layers) || 1,
+          parameters: parameters.replace(/[[\]]/g, ""),
+          optimizer: node.data.optimizer || "NELDER_MEAD",
+          maxIterations: node.data.maxIterations ?? null,
+          outputIdentifier: node.data.outputIdentifier || "vqe_reg",
+        };
+      }
+
+      case consts.QUBONode: {
+        const settings = {
+          id: node.id,
+          qubo: JSON.stringify(connectedQubo(node.id)),
+          goal: node.data.goal || "minimize",
+          optimizer: node.data.optimizer || "COBYLA",
+          maxIterations: node.data.maxIterations ?? null,
+          outputIdentifier: node.data.outputIdentifier || "qubo_reg",
+        };
+        const layers = Number(node.data.layers) || 1;
+        switch (node.data.algorithm) {
+          case "QAOA":
+            return {
+              ...settings,
+              type: "qaoa",
+              problem: "QUBO",
+              p: layers,
+              edges: "",
+              gamma: "",
+              beta: "",
+            };
+          case "VQE":
+            return {
+              ...settings,
+              type: "vqe",
+              problem: "QUBO",
+              ansatz: "HardwareEfficient",
+              layers,
+              parameters: "",
+            };
+          default:
+            return {
+              ...settings,
+              type: "qubo",
+              algorithms: selectableAlgorithms(profileAlgorithms),
+              runOn: node.data.runOn || "simulator",
+            };
+        }
       }
 
       case consts.ControlStructureNode: {
@@ -942,40 +1028,17 @@ export const buildCompileRequest = (
 
     if (sourceNode.type === consts.QAOANode) {
       try {
-        const classicalInputEdge = edges.find(
-          (e) =>
-            e.target === sourceNode.id &&
-            e.targetHandle === `classicalHandleQAOAInput0${sourceNode.id}`,
+        const edgesString =
+          connectedValue(
+            sourceNode.id,
+            `classicalHandleQAOAInput0${sourceNode.id}`,
+          ) ??
+          (sourceNode.data.edges || "[]");
+        const numQubits = graphQubits(
+          `[${edgesString}]`,
+          sourceNode.data.problem,
         );
-
-        let edgesString = sourceNode.data.edges || "[]";
-        if (classicalInputEdge) {
-          const arrayNode = nodes.find(
-            (n) => n.id === classicalInputEdge.source,
-          );
-          if (arrayNode && arrayNode.data.value) {
-            edgesString =
-              typeof arrayNode.data.value === "string"
-                ? arrayNode.data.value
-                : JSON.stringify(arrayNode.data.value);
-          }
-        }
-
-        const edgesArr = JSON.parse(edgesString);
-        const flattenArray = (arr: any[]): any[] =>
-          arr.reduce(
-            (acc, v) => acc.concat(Array.isArray(v) ? flattenArray(v) : v),
-            [],
-          );
-
-        const flatArr = flattenArray(edgesArr);
-        if (flatArr.length > 0) {
-          const isDimacs =
-            flatArr.some((x) => x < 0) ||
-            (sourceNode.data.problem === "Max2SAT" && !flatArr.includes(0));
-          const numQubits = isDimacs
-            ? Math.max(...flatArr.map(Math.abs))
-            : Math.max(...flatArr) + 1;
+        if (numQubits !== null) {
           output = output
             ? { ...output, size: numQubits }
             : {
@@ -986,6 +1049,30 @@ export const buildCompileRequest = (
       } catch (e) {
         console.warn("Failed to compute QAOA edge size", e);
       }
+    }
+
+    if (sourceNode.type === consts.VQENode) {
+      try {
+        const { data } = sourceNode;
+        const edgesString = connectedValue(
+          sourceNode.id,
+          `classicalHandleVQEInput1${sourceNode.id}`,
+        );
+        const size = isHamiltonian(data)
+          ? Number(data.numQubits) || 2
+          : graphQubits(`[${edgesString ?? ""}]`, data.problem);
+        output = { identifier: data.outputIdentifier, ...output, size };
+      } catch (e) {
+        console.warn("Failed to compute VQE edge size", e);
+      }
+    }
+
+    if (sourceNode.type === consts.QUBONode) {
+      output = {
+        ...output,
+        identifier: output.identifier || "qubo_reg",
+        size: connectedQubo(sourceNode.id).length,
+      };
     }
 
     const parsedSize = parseInt(output?.size, 10);
@@ -1057,12 +1144,15 @@ export const startCompile = async (
   rawNodes: Node[],
   rawEdges: Edge[],
   compilation_target: string,
+  /** Algorithms of the domain profile for QUBO blocks, all if empty. */
+  profileAlgorithms?: string[],
 ): Promise<Response> => {
   const request = buildCompileRequest(
     metadata,
     rawNodes,
     rawEdges,
     compilation_target,
+    profileAlgorithms,
   );
 
   const response = await fetch(new URL("/compile", baseUrl), {

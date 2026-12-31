@@ -635,8 +635,10 @@ export function validateModelStructure(flow: any): ModelValidationResult {
       },
     };
 
+    const handles = spec.targetHandles?.(node);
     spec.inputs.forEach((port, i) => {
       const handle = port.targetHandle(node.id);
+      if (handles && !handles.includes(handle)) return;
       const edge = incoming.find((e) => e.targetHandle === handle);
 
       if (!edge) {

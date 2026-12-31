@@ -13,7 +13,9 @@ import OutputPort from "../utils/outputPort";
 import { AlertCircle } from "lucide-react";
 import { findDuplicateOutputIdentifiers } from "../utils/utils";
 import { classicalConstructColor } from "@/constants";
+import { OPTIMIZERS } from "@/lib/nodeSpecs";
 import { awareness } from "@/yjs";
+import { MaxIterationsField } from "./maxIterationsField";
 
 const selector = (state: any) => ({
   updateNodeValue: state.updateNodeValue,
@@ -227,23 +229,31 @@ export const QAOANode = memo((node: Node) => {
               </select>
             </div>
 
-            {/* Optimizer Dropdown */}
-            <div className="flex flex-col items-center justify-center w-full">
-              <label className="text-xs font-semibold text-gray-700 text-center mb-1">
-                Optimizer:
-              </label>
-              <select
-                className="w-full p-1 text-sm text-center text-black border-2 border-blue-200 rounded-full outline-none focus:border-blue-400 transition-colors"
-                value={optimizer}
-                onChange={(e) => {
-                  setOptimizer(e.target.value);
-                  handleChange("optimizer", e.target.value);
-                }}
-              >
-                <option value="COBYLA">COBYLA</option>
-                <option value="SPSA">SPSA</option>
-                <option value="NELDER_MEAD">Nelder-Mead</option>
-              </select>
+            {/* Optimizer Dropdown and maximum number of iterations */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-col items-center justify-center w-full">
+                <label className="text-xs font-semibold text-gray-700 text-center mb-1">
+                  Optimizer:
+                </label>
+                <select
+                  className="w-full p-1 text-sm text-center text-black border-2 border-blue-200 rounded-full outline-none focus:border-blue-400 transition-colors"
+                  value={optimizer}
+                  onChange={(e) => {
+                    setOptimizer(e.target.value);
+                    handleChange("optimizer", e.target.value);
+                  }}
+                >
+                  {OPTIMIZERS.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <MaxIterationsField
+                value={data.maxIterations ?? null}
+                onChange={(value) => handleChange("maxIterations", value)}
+              />
             </div>
 
             {/* Layers (p) Input */}

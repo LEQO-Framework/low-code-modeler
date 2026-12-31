@@ -5048,6 +5048,195 @@ export const qaoa = {
   },
 };
 
+export const vqe = {
+  metadata: {
+    version: "1.0.0",
+    name: "VQE",
+    description:
+      "Ready-to-use VQE model that finds the lowest energy (about -1.414) of a small Ising model.",
+    author: "",
+    containsPlaceholder: false,
+    id: "flow-1798498800000",
+    timestamp: "2026-12-28T23:00:00.000Z",
+  },
+  nodes: [
+    {
+      id: "3f0c6b52-8d1e-4a77-9b36-5e2f7c1a9d04",
+      type: "vqe",
+      position: {
+        x: 0,
+        y: 0,
+      },
+      data: {
+        label: "VQE Ansatz",
+        inputs: [],
+        children: [],
+        implementation: "",
+        implementationType: "",
+        uncomputeImplementationType: "",
+        uncomputeImplementation: "",
+        completionGuaranteed: true,
+        compactOptions: [false, true],
+        identifiers: ["vqe0"],
+        inputTypes: ["array"],
+        outputTypes: ["quantum register"],
+        problem: "Hamiltonian",
+        observable: "-1.0*Z0Z1 - 0.5*X0 - 0.5*X1",
+        numQubits: 2,
+        layers: 1,
+        ansatz: "HardwareEfficient",
+        optimizer: "NELDER_MEAD",
+        outputIdentifier: "",
+        outputs: [
+          {
+            identifier: "",
+            size: "",
+            type: "quantum",
+          },
+        ],
+      },
+      width: 320,
+      height: 525,
+      positionAbsolute: {
+        x: 0,
+        y: 0,
+      },
+    },
+  ],
+  edges: [],
+  viewport: {
+    x: 400,
+    y: 150,
+    zoom: 1,
+  },
+};
+
+/** Choose exactly one of three options with the costs 3, 1 and 2: min 3a + b + 2c + 4(1 - a - b - c)^2. */
+export const qubo = {
+  metadata: {
+    version: "1.0.0",
+    name: "QUBO Solver",
+    description:
+      "Ready-to-use QUBO model that chooses the cheapest of three options with the costs 3, 1 and 2. The best solution is 010 (only the second option).",
+    author: "",
+    containsPlaceholder: false,
+    id: "flow-1798542000000",
+    timestamp: "2026-12-29T11:00:00.000Z",
+  },
+  nodes: [
+    {
+      id: "8a51c0de-6f27-4b93-a1d4-2c7e90b3f618",
+      type: "dataTypeNode",
+      position: {
+        x: 0,
+        y: 0,
+      },
+      data: {
+        label: "Array",
+        inputs: [],
+        children: [],
+        implementation: "",
+        implementationType: "",
+        uncomputeImplementationType: "",
+        uncomputeImplementation: "",
+        completionGuaranteed: true,
+        compactOptions: [true, false],
+        identifiers: ["array0"],
+        inputTypes: [],
+        outputTypes: {
+          "0": "Array",
+        },
+        dataType: "Array",
+        value: "[[-1,8,8],[0,-3,8],[0,0,-2]]",
+        outputIdentifier: "",
+        numberQuantumInputs: 0,
+        numberQuantumOutputs: 0,
+        numberClassicalInputs: 0,
+        numberClassicalOutputs: 1,
+      },
+      width: 450,
+      height: 270,
+      positionAbsolute: {
+        x: 0,
+        y: 0,
+      },
+    },
+    {
+      id: "5d9e2f74-13ab-4c86-9e50-b7f4a8d16c23",
+      type: "qubo",
+      position: {
+        x: 570,
+        y: 0,
+      },
+      data: {
+        label: "QUBO Solver",
+        inputs: [
+          {
+            id: "8a51c0de-6f27-4b93-a1d4-2c7e90b3f618",
+            edgeId: "c60b7a19-e842-4d3f-85c1-9f2d04e7ab56",
+            identifiers: ["array0"],
+            targetHandle:
+              "classicalHandleQUBOInput05d9e2f74-13ab-4c86-9e50-b7f4a8d16c23",
+          },
+        ],
+        children: [],
+        implementation: "",
+        implementationType: "",
+        uncomputeImplementationType: "",
+        uncomputeImplementation: "",
+        completionGuaranteed: true,
+        compactOptions: [false, true],
+        identifiers: ["qubo0"],
+        inputTypes: ["array"],
+        outputTypes: ["quantum register"],
+        goal: "minimize",
+        algorithm: "automatic",
+        runOn: "simulator",
+        optimizer: "COBYLA",
+        outputIdentifier: "",
+        outputs: [
+          {
+            identifier: "",
+            size: "",
+            type: "quantum",
+          },
+        ],
+      },
+      width: 320,
+      height: 510,
+      positionAbsolute: {
+        x: 570,
+        y: 0,
+      },
+    },
+  ],
+  edges: [
+    {
+      source: "8a51c0de-6f27-4b93-a1d4-2c7e90b3f618",
+      sourceHandle:
+        "classicalHandleDataTypeOutput08a51c0de-6f27-4b93-a1d4-2c7e90b3f618",
+      target: "5d9e2f74-13ab-4c86-9e50-b7f4a8d16c23",
+      targetHandle:
+        "classicalHandleQUBOInput05d9e2f74-13ab-4c86-9e50-b7f4a8d16c23",
+      type: "classicalEdge",
+      id: "c60b7a19-e842-4d3f-85c1-9f2d04e7ab56",
+      markerEnd: {
+        type: "arrowclosed",
+        width: 20,
+        height: 20,
+        color: "#F5A843",
+        hidden: false,
+      },
+      hidden: false,
+    },
+  ],
+  viewport: {
+    x: 350,
+    y: 150,
+    zoom: 1,
+  },
+};
+
 export const quantum_fourier_transform = {
   metadata: {
     version: "1.0.0",

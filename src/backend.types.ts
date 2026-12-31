@@ -215,6 +215,8 @@ export interface components {
         | components["schemas"]["MCMTGateNode"]
         | components["schemas"]["ArrayLiteralNode"]
         | components["schemas"]["QAOANode"]
+        | components["schemas"]["VQENode"]
+        | components["schemas"]["QUBONode"]
         | components["schemas"]["QFTNode"]
         | components["schemas"]["EditableNode"]
         | components["schemas"]["QubitNode"]
@@ -611,6 +613,8 @@ export interface components {
         | components["schemas"]["QubitNode"]
         | components["schemas"]["ControlledUGateNode"]
         | components["schemas"]["QAOANode"]
+        | components["schemas"]["VQENode"]
+        | components["schemas"]["QUBONode"]
         | components["schemas"]["MCMTGateNode"]
         | components["schemas"]["ArrayLiteralNode"]
         | components["schemas"]["EncodeValueNode"]
@@ -801,10 +805,78 @@ export interface components {
       optimizer: string;
       /** Edges string */
       edges: string;
+      /** QUBO matrix string, only for the problem QUBO */
+      qubo?: string;
+      /** minimize or maximize, only for the problem QUBO */
+      goal?: string;
+      /** Maximum iterations of the optimizer, null for automatic */
+      maxIterations?: number | null;
       /** Gamma string */
       gamma: string;
       /** Beta string */
       beta: string;
+      /** Output Identifier */
+      outputIdentifier: string;
+    };
+    /** VQENode */
+    VQENode: {
+      /** Id */
+      id: string;
+      /** Label */
+      label?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "vqe";
+      /** Problem */
+      problem: string;
+      /** Number of qubits, only for Hamiltonians */
+      numQubits?: number | null;
+      /** Ansatz */
+      ansatz: string;
+      /** Layers */
+      layers: number;
+      /** Start angles string */
+      parameters: string;
+      /** Hamiltonian string */
+      observable?: string;
+      /** Edges string, only for graph problems */
+      edges?: string;
+      /** QUBO matrix string, only for the problem QUBO */
+      qubo?: string;
+      /** minimize or maximize, only for the problem QUBO */
+      goal?: string;
+      /** Maximum iterations of the optimizer, null for automatic */
+      maxIterations?: number | null;
+      /** Optimizer */
+      optimizer: string;
+      /** Output Identifier */
+      outputIdentifier: string;
+    };
+    /** QUBONode */
+    QUBONode: {
+      /** Id */
+      id: string;
+      /** Label */
+      label?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "qubo";
+      /** QUBO matrix string */
+      qubo: string;
+      /** minimize or maximize */
+      goal: string;
+      /** Algorithms the backend selects from, e.g. QAOA and VQE */
+      algorithms: string[];
+      /** simulator or quantum_computer, used to select the algorithm */
+      runOn: string;
+      /** Optimizer */
+      optimizer: string;
+      /** Maximum iterations of the optimizer, null for automatic */
+      maxIterations?: number | null;
       /** Output Identifier */
       outputIdentifier: string;
     };

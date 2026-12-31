@@ -5,6 +5,7 @@
 
 import { Node, Edge } from "reactflow";
 import { failedJobError, startCompile } from "../backend";
+import { QPU_SELECTION_TIMEOUT_MS, selectsQpu } from "./qubo";
 
 export interface DiracComponent {
   /** Unique index of the component. */
@@ -381,6 +382,7 @@ export async function analyzeComponents(
   backendUrl: string,
   metadata: any,
   compilationTarget: string,
+  profileAlgorithms?: string[],
 ): Promise<DiracComponent[]> {
   // activeNodes is captured below as a closure variable by expandEdges/findChild
   const activeNodes = nodes.filter((n) => n.type !== "groupNode");
@@ -538,6 +540,7 @@ export async function analyzeComponents(
           job.jobNodes,
           job.jobEdges,
           compilationTarget,
+          profileAlgorithms,
         );
 
         const data = await response.json();
@@ -546,7 +549,11 @@ export async function analyzeComponents(
 
         const statusUrl = `${backendUrl}/status/${uuid}`;
         const resultUrl = `${backendUrl}/results/${uuid}`;
-        const qasm = await pollForResult(statusUrl, resultUrl);
+        const qasm = await pollForResult(
+          statusUrl,
+          resultUrl,
+          selectsQpu(job.jobNodes) ? QPU_SELECTION_TIMEOUT_MS : undefined,
+        );
 
         return {
           index,

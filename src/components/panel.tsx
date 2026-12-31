@@ -25,6 +25,7 @@ import {
   type DiracComponent,
 } from "@/lib/componentAnalyzer";
 import { addedNodeIds, qasmToNodes } from "@/lib/qasmToNodes";
+import { profileAlgorithms } from "@/lib/qubo";
 import { removeGateNodes } from "@/lib/removeGateNodes";
 import { expandGroupsAround } from "@/lib/groupHandler";
 import {
@@ -159,7 +160,14 @@ export const CustomPanel = ({
       setWaitingForQasm(false);
       setHasAnalyzedOnce(true);
       setAnalyzing(true);
-      analyzeComponents(nodes, edges, backendUrl, metadata, compilationTarget)
+      analyzeComponents(
+        nodes,
+        edges,
+        backendUrl,
+        metadata,
+        compilationTarget,
+        profileAlgorithms(useStore.getState()),
+      )
         .then(setComponents)
         .finally(() => setAnalyzing(false));
     }
@@ -198,6 +206,7 @@ export const CustomPanel = ({
         backendUrl,
         metadata,
         compilationTarget,
+        profileAlgorithms(state),
       )
         .then((result) => {
           setComponents(result);
@@ -428,6 +437,7 @@ export const CustomPanel = ({
             backendUrl,
             metadata,
             compilationTarget,
+            profileAlgorithms(useStore.getState()),
           )
             .then(setComponents)
             .finally(() => setAnalyzing(false));

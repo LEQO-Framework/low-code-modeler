@@ -29,6 +29,8 @@ export const MeasurementNode = "measurementNode";
 export const AncillaNode = "ancillaNode";
 export const QubitNode = "qubitNode";
 export const QAOANode = "qaoa";
+export const VQENode = "vqe";
+export const QUBONode = "qubo";
 export const ControlStructureNode = "controlStructureNode";
 export const IfElseNode = "ifElseNode";
 export const ClassicalOutputOperationNode = "classicalOutputOperationNode";
@@ -55,6 +57,8 @@ export const NodeTypes = [
   AncillaNode,
   QubitNode,
   QAOANode,
+  VQENode,
+  QUBONode,
   ControlStructureNode,
   IfElseNode,
   ClassicalOutputOperationNode,

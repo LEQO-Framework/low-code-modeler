@@ -1519,6 +1519,8 @@ export const useStore = create<RFState>()(
           targetNode.type !== "controlStructureNode" &&
           targetNode.type !== "ifElseNode" &&
           targetNode.type !== "qaoa" &&
+          targetNode.type !== "vqe" &&
+          targetNode.type !== "qubo" &&
           targetNode.type !== "pluginNode" &&
           lockedType !== "any" &&
           sourceType !== "any" &&
