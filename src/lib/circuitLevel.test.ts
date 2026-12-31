@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { VQENode } from "@/constants";
-import { openBlock } from "./circuitLevel";
+import { openBlock, restoreCompactModel } from "./circuitLevel";
 
 test("opens a VQE block into its gates", () => {
   const node = { id: "vqe", type: VQENode, position: { x: 0, y: 0 }, data: {} };
@@ -24,4 +24,13 @@ let out_0 = vqe_reg;
   );
   expect(gates.map((g) => g.label)).toEqual(["RY(θ)", "RZ(θ)", "CNOT"]);
   expect(gates.slice(0, 2).map((g) => g.parameter)).toEqual(["0.1", "0.2"]);
+
+  // collapsing restores the block and the position of the next one
+  const next = { id: "next", position: { x: 900, y: 0 }, data: {} };
+  const wide = openBlock(node, [node, next], [], qasm);
+  if (typeof wide === "string") throw new Error(wide);
+  const group = wide.nodes.find((n) => n.data?.circuitLevel)!;
+  const restored = restoreCompactModel(group, wide.nodes, wide.edges);
+  expect(restored.nodes).toHaveLength(2);
+  expect(restored.nodes).toEqual(expect.arrayContaining([node, next]));
 });

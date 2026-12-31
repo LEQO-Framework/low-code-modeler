@@ -100,3 +100,21 @@ test("a multi-controlled gate with one target has no smaller circuit", () => {
   expect(gate(2, 1, "x")).toBeNull();
   expect(gate(3, 2)).toBeNull();
 });
+
+test("a multi-controlled gate needs controls and targets", () => {
+  expect(reason(consts.MCMTGateNode, { numControls: 0 })).toContain("controls");
+});
+
+test("a function checker needs qubits and a valid mask", () => {
+  const type = consts.DeutschJozsaNode;
+  expect(reason(type)).toBeNull();
+  expect(reason(type, { numQubits: 0 })).toContain("number of qubits");
+  expect(reason(type, { numQubits: 2, balancedMask: 9 })).toContain("Mask");
+  expect(
+    reason(type, { numQubits: 2, balancedMask: 9, oracleType: "constant" }),
+  ).toBeNull();
+});
+
+test("blocks without an own rule can be opened", () => {
+  expect(reason(consts.GateNode)).toBeNull();
+});
