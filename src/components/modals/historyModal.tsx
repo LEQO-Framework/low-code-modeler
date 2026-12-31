@@ -147,8 +147,10 @@ export const HistoryModal = ({
             const response = await fetch(item.links.request);
             if (response.ok) {
               const modelData = await response.json();
-              if (modelData?.compilation_target === "workflow") {
-                target = "workflow";
+              if (
+                ["workflow", "qiskit"].includes(modelData?.compilation_target)
+              ) {
+                target = modelData.compilation_target;
               }
             }
           } catch (error) {
@@ -343,7 +345,9 @@ export const HistoryModal = ({
                                   ? "Loading..."
                                   : target === "workflow"
                                     ? "Deploy Workflow"
-                                    : "Execute Circuit"}
+                                    : target === "qiskit"
+                                      ? "Show Qiskit Code"
+                                      : "Execute Circuit"}
                               </button>
                             )}
                           </td>
