@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Handle, Position } from "reactflow";
+import { Edge, Handle, Position } from "reactflow";
+import { useStore } from "@/config/store";
 import { cn } from "@/lib/utils";
 import { classicalConstructColor } from "@/constants";
 
@@ -74,24 +75,35 @@ export const InputPort = ({
   handleId: string;
   label: string;
   optional?: boolean;
-}) => (
-  <div
-    className={cn(
-      "relative p-2 w-[130px] -ml-4 rounded-r-[20px]",
-      optional && "border border-dashed border-gray-400 border-l-0",
-    )}
-    style={{ backgroundColor: classicalConstructColor }}
-  >
-    <Handle
-      type="target"
-      id={handleId}
-      position={Position.Left}
-      className="z-10 classical-circle-port-operation !bg-orange-300 !border-black -left-[6px]"
-      style={{ width: 12, height: 12, top: "50%" }}
-    />
-    <div className="flex flex-col items-start leading-tight pl-2">
-      <span className="text-black text-sm">{label}</span>
-      <span className="text-[10px] text-gray-600">type: array</span>
+}) => {
+  const isConnected = useStore((state: { edges: Edge[] }) =>
+    state.edges.some((edge) => edge.targetHandle === handleId),
+  );
+
+  return (
+    <div
+      className={cn(
+        "relative p-2 w-[130px] -ml-4 rounded-r-[20px]",
+        optional && "border border-dashed border-gray-400 border-l-0",
+      )}
+      style={{ backgroundColor: classicalConstructColor }}
+    >
+      <Handle
+        type="target"
+        id={handleId}
+        position={Position.Left}
+        className={cn(
+          "z-10 classical-circle-port-operation -left-[6px]",
+          !optional || isConnected
+            ? "!bg-orange-300 !border-black"
+            : "!bg-gray-200 !border-dashed !border-gray-500",
+        )}
+        style={{ width: 12, height: 12, top: "50%" }}
+      />
+      <div className="flex flex-col items-start leading-tight pl-2">
+        <span className="text-black text-sm">{label}</span>
+        <span className="text-[10px] text-gray-600">type: array</span>
+      </div>
     </div>
-  </div>
-);
+  );
+};

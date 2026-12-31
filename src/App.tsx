@@ -38,6 +38,9 @@ import Toolbar from "./components/toolbar";
 import { nodesConfig, tutorial } from "./config/site";
 import { appendHistory, useStore } from "./config/store";
 import { expandsWithoutQasm, openBlock } from "./lib/circuitLevel";
+import { circuitBlockedReason } from "./lib/circuitReadiness";
+import { pauseHistory } from "./lib/pauseHistory";
+import { SHOW_CIRCUIT_LEVEL_EVENT } from "./components/utils/circuitLevelButton";
 import { analyzeComponents } from "./lib/componentAnalyzer";
 import { balancedMaskError } from "./lib/deutschJozsa";
 import { maxErrorProblem } from "./lib/encodingError";
@@ -121,6 +124,9 @@ import { findQiskitProblems } from "./lib/qiskitSupport";
 import { SendRequestModal } from "./components/modals/backendModal";
 import { Toast } from "./components/modals/toast";
 import ExperienceModePanel from "./components/modals/experienceLevelModal";
+import { FirstCircuitGuide } from "./components/firstCircuitGuide";
+import { startTour } from "./components/tours/tourstore";
+import { modelFingerprint } from "./lib/explorer";
 import { HistoryItem, HistoryModal } from "./components/modals/historyModal";
 import { ValidationModal } from "./components/modals/validationModal";
 import AiModal from "./components/modals/aiModal";
@@ -829,8 +835,14 @@ function App() {
     const edges: Edge[] = reactFlowInstance.getEdges();
     const node = nodes.find((n) => n.id === nodeId);
     if (!node) return;
+    const blockedReason = circuitBlockedReason(node, nodes, edges);
+    if (blockedReason) {
+      showToast(blockedReason, "error");
+      return;
+    }
     let qasm: string | null = null;
     if (!expandsWithoutQasm(node, nodes, edges)) {
+      let compileError: string | null = null;
       showToast(
         "Compiling the model to get the circuit of this block…",
         "info",
@@ -841,9 +853,11 @@ function App() {
           edges,
           lowcodeBackendEndpoint,
           metadata,
-          editorTarget,
+          "qasm", // the gates come from OpenQASM, not from a workflow or Qiskit code
           profileAlgorithms(useStore.getState()),
         );
+        compileError =
+          components.find((c) => c.nodeIds.includes(nodeId))?.error ?? null;
         qasm =
           components.find((c) => c.qasm?.includes(`Start node ${nodeId}`))
             ?.qasm ?? null;
@@ -852,6 +866,13 @@ function App() {
       }
       if (!qasm && openqasmCode.includes(`Start node ${nodeId}`)) {
         qasm = openqasmCode;
+      }
+      if (!qasm && compileError) {
+        showToast(
+          `The circuit of this block could not be compiled: ${compileError}`,
+          "error",
+        );
+        return;
       }
     }
     const result = openBlock(node, nodes, edges, qasm);
@@ -866,10 +887,22 @@ function App() {
       }),
       redoStack: [],
     }));
+    pauseHistory();
     setSelectedNode(null);
     reactFlowInstance.setNodes(result.nodes);
     reactFlowInstance.setEdges(result.edges);
   };
+
+  // the "▸ Circuit" button in the header of a block
+  const showCircuitLevelRef = useRef(showCircuitLevel);
+  showCircuitLevelRef.current = showCircuitLevel;
+  useEffect(() => {
+    const onRequest = (e: Event) =>
+      showCircuitLevelRef.current((e as CustomEvent).detail.nodeId);
+    window.addEventListener(SHOW_CIRCUIT_LEVEL_EVENT, onRequest);
+    return () =>
+      window.removeEventListener(SHOW_CIRCUIT_LEVEL_EVENT, onRequest);
+  }, []);
 
   const [validationResult, setValidationResult] = useState({
     warnings: [],
@@ -1561,6 +1594,20 @@ If none apply, return { "algorithms": [] }.
 
   // Category of the palette that a tour opens; null leaves the palette to the user.
   const [paletteView, setPaletteView] = useState<PaletteView | null>(null);
+  // kept here, since a search in the palette removes the guide
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [highlightTransform, setHighlightTransform] = useState(false);
+  // Job of the last successful transformation and the model it belongs to.
+  const [transformed, setTransformed] = useState<{
+    uuid: string;
+    model: string;
+  } | null>(null);
+  // Job that the guide points to: first at the history button, then in the history.
+  const [highlightedJob, setHighlightedJob] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isValidationOpen) setHighlightTransform(false);
+  }, [isValidationOpen]);
 
   const mainSteps: TourStep[] = [
     {
@@ -1855,6 +1902,11 @@ If none apply, return { "algorithms": [] }.
     //setLoading(true);
     setModalOpen(false);
     setProcessingModalOpen(true);
+    setTransformed(null);
+    const model = modelFingerprint(
+      reactFlowInstance.getNodes(),
+      reactFlowInstance.getEdges(),
+    );
 
     const id = `flow-${Date.now()}`;
     if (target === "qasm") {
@@ -1980,6 +2032,7 @@ If none apply, return { "algorithms": [] }.
       // TODO: add QRMS upload
       const openqasmCode = await result.text();
       console.log("Received code:", openqasmCode);
+      if (result.ok) setTransformed({ uuid, model });
 
       if (target === "qiskit") {
         setQiskitCode(openqasmCode);
@@ -2099,6 +2152,10 @@ If none apply, return { "algorithms": [] }.
     await fetchHistory();
     setHistoryOpen(true);
   };
+
+  useEffect(() => {
+    if (!isHistoryOpen) setHighlightedJob(null);
+  }, [isHistoryOpen]);
 
   interface ValidationItem {
     nodeId: string;
@@ -2949,6 +3006,42 @@ If none apply, return { "algorithms": [] }.
         warnings: [...result.warnings, ...files.warnings],
       });
     });
+  };
+
+  // Shows beginners where the transformation is in the toolbar, before the dialog covers it.
+  const transformFromGuide = () => {
+    setHighlightTransform(true);
+    document
+      .querySelector('[data-tour="toolbar-transform"]')
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+    setTimeout(handleOpenValidation, 800);
+  };
+
+  // Shows beginners where the history is, and in it the model they have transformed.
+  const executeFromGuide = async () => {
+    if (!transformed) return;
+    if (
+      transformed.model !==
+      modelFingerprint(
+        reactFlowInstance.getNodes(),
+        reactFlowInstance.getEdges(),
+      )
+    ) {
+      showToast(
+        "The model has changed since its transformation. Transform it again before you execute it.",
+        "info",
+      );
+      return;
+    }
+    setHighlightedJob(transformed.uuid);
+    document
+      .querySelector('[data-tour="toolbar-history"]')
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+    await Promise.all([
+      fetchHistory(),
+      new Promise((resolve) => setTimeout(resolve, 800)),
+    ]);
+    setHistoryOpen(true);
   };
 
   const getValidationNodeName = (nodeId: string): string | null => {
@@ -6251,6 +6344,8 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
           generateModel={() => setIsPromptModalOpen(true)}
           isTestingFeatureEnabled={isTestingFeatureEnabled}
           openTesting={() => setIsTestingModalOpen(true)}
+          highlightTransform={highlightTransform}
+          highlightHistory={highlightedJob !== null}
         />
       </div>
       {
@@ -6467,6 +6562,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         open={isHistoryOpen}
         onClose={() => setHistoryOpen(false)}
         history={history}
+        highlightedJob={highlightedJob}
         loadFlow={loadFlow}
         showToast={showToast}
         lowcodeBackendEndpoint={lowcodeBackendEndpoint}
@@ -6579,6 +6675,23 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                 onAddNode={addNodeToCanvas}
                 onPlaceNode={placeFromPalette}
                 tourView={paletteView}
+                starterGuide={
+                  <FirstCircuitGuide
+                    isOpen={isGuideOpen}
+                    onToggle={() => setIsGuideOpen((open) => !open)}
+                    onOpenExample={(example) => {
+                      loadFlow(exampleModels[example]);
+                      setTimeout(
+                        () => reactFlowInstance?.fitView({ maxZoom: 1 }),
+                        100,
+                      );
+                    }}
+                    onStartTutorial={() => startTour("main")}
+                    onTransform={transformFromGuide}
+                    canExecute={transformed !== null}
+                    onExecute={executeFromGuide}
+                  />
+                }
               />
             )}
           </div>

@@ -159,6 +159,40 @@ describe("startCompile", () => {
   });
 
   test.each([
+    [{ label: "Matrix Encoding" }, 1],
+    [
+      { label: "Encode Value", encodingType: "Matrix Encoding", time: "0.1" },
+      0.1,
+    ],
+  ])("sends the time of %j", async (data, time) => {
+    expect(await backendNode(consts.StatePreparationNode, data)).toMatchObject({
+      encoding: "matrix",
+      time,
+    });
+  });
+
+  test("sends the register of a matrix encoding as its second input", async () => {
+    const request = await requestFor(
+      [
+        node(consts.QubitNode, { size: "1", outputs: [{ size: "1" }] }, "q"),
+        node(consts.StatePreparationNode, { label: "Matrix Encoding" }, "m"),
+      ],
+      [
+        {
+          id: "e",
+          source: "q",
+          sourceHandle: "quantumHandlequbitNodeOutput0q",
+          target: "m",
+          targetHandle: "quantumHandleStatePreparationInput1m",
+        },
+      ],
+    );
+    expect(request.edges).toMatchObject([
+      { source: ["q", 0], target: ["m", 1], size: 1 },
+    ]);
+  });
+
+  test.each([
     [undefined, "Z"],
     [" ", "Z"],
     [" XZ ", "XZ"],

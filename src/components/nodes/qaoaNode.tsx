@@ -1,20 +1,16 @@
 import { memo, useEffect, useState } from "react";
-import {
-  Handle,
-  Position,
-  Node,
-  useUpdateNodeInternals,
-  Edge,
-} from "reactflow";
+import { BlockTitle } from "./experienceLabel";
+import { Node, useUpdateNodeInternals, Edge } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
 import OutputPort from "../utils/outputPort";
 import { AlertCircle } from "lucide-react";
 import { findDuplicateOutputIdentifiers } from "../utils/utils";
-import { classicalConstructColor } from "@/constants";
 import { OPTIMIZERS } from "@/lib/nodeSpecs";
 import { awareness } from "@/yjs";
+import { InputPort } from "./blockFields";
 import { MaxIterationsField } from "./maxIterationsField";
 
 const selector = (state: any) => ({
@@ -201,10 +197,11 @@ export const QAOANode = memo((node: Node) => {
               <div className="h-full w-[1px] bg-black mx-2" />
               <span
                 className="font-semibold leading-none text-black"
-                style={{ paddingLeft: "80px" }}
+                style={{ paddingLeft: "12px" }}
               >
-                QAOA
+                <BlockTitle label="QAOA Ansatz" expert="QAOA" />
               </span>
+              <CircuitLevelButton nodeId={id} />
             </div>
           </div>
 
@@ -289,103 +286,20 @@ export const QAOANode = memo((node: Node) => {
 
             {/* CLASSICAL REGISTER INPUT PORTS */}
             <div className="relative left-0 w-full flex flex-col gap-2 justify-start mt-2">
-              {/* Edges Port */}
-              <div
-                className="relative p-2"
-                style={{
-                  backgroundColor: classicalConstructColor || "#fed7aa",
-                  width: "120px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "flex-start",
-                  borderTopRightRadius: "20px",
-                  borderBottomRightRadius: "20px",
-                  marginLeft: "-16px",
-                }}
-              >
-                <Handle
-                  type="target"
-                  id={`classicalHandleQAOAInput0${id}`}
-                  position={Position.Left}
-                  className="z-10 classical-circle-port-operation !bg-orange-300 !border-black -left-[6px]"
-                  style={{
-                    width: 12,
-                    height: 12,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                  }}
-                />
-                <div className="flex flex-col items-start w-full leading-tight pl-2">
-                  <span className="text-black text-sm">
-                    {classicalInputLabel}
-                  </span>
-                  <span className="text-[10px] text-gray-600">type: array</span>
-                </div>
-              </div>
-
-              {/* Gamma Port */}
-              <div
-                className="relative p-2"
-                style={{
-                  backgroundColor: classicalConstructColor || "#fed7aa",
-                  width: "120px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "flex-start",
-                  borderTopRightRadius: "20px",
-                  borderBottomRightRadius: "20px",
-                  marginLeft: "-16px",
-                }}
-              >
-                <Handle
-                  type="target"
-                  id={`classicalHandleQAOAInput1${id}`}
-                  position={Position.Left}
-                  className="z-10 classical-circle-port-operation !bg-orange-300 !border-black -left-[6px]"
-                  style={{
-                    width: 12,
-                    height: 12,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                  }}
-                />
-                <div className="flex flex-col items-start w-full leading-tight pl-2">
-                  <span className="text-black text-sm">Gamma (γ)</span>
-                  <span className="text-[10px] text-gray-600">type: array</span>
-                </div>
-              </div>
-
-              {/* Beta Port */}
-              <div
-                className="relative p-2"
-                style={{
-                  backgroundColor: classicalConstructColor || "#fed7aa",
-                  width: "120px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "flex-start",
-                  borderTopRightRadius: "20px",
-                  borderBottomRightRadius: "20px",
-                  marginLeft: "-16px",
-                }}
-              >
-                <Handle
-                  type="target"
-                  id={`classicalHandleQAOAInput2${id}`}
-                  position={Position.Left}
-                  className="z-10 classical-circle-port-operation !bg-orange-300 !border-black -left-[6px]"
-                  style={{
-                    width: 12,
-                    height: 12,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                  }}
-                />
-                <div className="flex flex-col items-start w-full leading-tight pl-2">
-                  <span className="text-black text-sm">Beta (β)</span>
-                  <span className="text-gray-600 text-[9px]">type: array</span>
-                </div>
-              </div>
+              <InputPort
+                handleId={`classicalHandleQAOAInput0${id}`}
+                label={classicalInputLabel}
+              />
+              <InputPort
+                handleId={`classicalHandleQAOAInput1${id}`}
+                label="Gamma (γ)"
+                optional
+              />
+              <InputPort
+                handleId={`classicalHandleQAOAInput2${id}`}
+                label="Beta (β)"
+                optional
+              />
             </div>
           </div>
 

@@ -10,6 +10,7 @@ import {
 import { failedJobIssues, rejectedRequestIssues } from "./lib/backendErrors";
 import { expandZeroControls } from "./lib/controlValue";
 import { maxErrorForBackend } from "./lib/encodingError";
+import { timeForBackend } from "./lib/matrixEncoding";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
 import type { ModelValidationItem } from "./lib/modelValidation";
 import { graphQubits, isHamiltonian, normalizeOperator } from "./lib/nodeSpecs";
@@ -339,6 +340,9 @@ export const buildCompileRequest = (
               type: "encode",
               encoding,
               maxError: maxErrorForBackend(node.data),
+              ...(encoding === "matrix"
+                ? { time: timeForBackend(node.data) }
+                : {}),
             };
           }
 
@@ -367,6 +371,7 @@ export const buildCompileRequest = (
               id: node.id,
               type: "encode",
               encoding: "matrix",
+              time: timeForBackend(node.data),
             };
           case "Schmidt Decomposition":
             return {

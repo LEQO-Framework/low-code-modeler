@@ -1,8 +1,10 @@
 import { memo, useState, useEffect, useMemo } from "react";
+import { useMixedView } from "@/lib/mixedView";
+import { BlockTitle } from "./experienceLabel";
 import { Node, Edge } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
-import OutputPort from "../utils/outputPort";
+import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
 import { awareness } from "@/yjs";
 import { computeQubitIndices } from "@/lib/qubitIndexing";
 
@@ -79,6 +81,8 @@ export const QubitNode = memo((node: Node) => {
   }, [id]);
 
   const isExplorer = experienceLevel === "explorer";
+  const mixedView = useMixedView();
+  const outputTextHeight = useOutputTextHeight();
 
   const nodeLabel = isExplorer ? "Qubit Array" : "Quantum Register";
 
@@ -87,8 +91,9 @@ export const QubitNode = memo((node: Node) => {
   return (
     <div className="grand-parent">
       <div
-        className="w-[350px] h-[170px] rounded-none bg-white border border-solid border-gray-700 shadow-md relative"
+        className="w-[350px] rounded-none bg-white border border-solid border-gray-700 shadow-md relative"
         style={{
+          height: 170 + outputTextHeight,
           borderColor: remoteHighlightColor
             ? remoteHighlightColor
             : selected
@@ -123,9 +128,9 @@ export const QubitNode = memo((node: Node) => {
 
             <span
               className="font-semibold leading-none"
-              style={{ paddingLeft: "75px" }}
+              style={{ paddingLeft: "25px" }}
             >
-              {nodeLabel}
+              <BlockTitle label="Qubit Array" expert={mixedView ? "Quantum Register" : nodeLabel} />
             </span>
           </div>
         </div>

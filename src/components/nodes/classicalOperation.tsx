@@ -1,4 +1,5 @@
 import { useStore } from "@/config/store";
+import { BlockTitle } from "./experienceLabel";
 import { normalizeOperator } from "@/lib/nodeSpecs";
 import { cn } from "@/lib/utils";
 import React, { memo, useEffect, useState } from "react";
@@ -259,7 +260,10 @@ export const ClassicalOperationNode = memo((node: Node) => {
                 className="font-semibold leading-none"
                 style={{ paddingLeft: "15px" }}
               >
-                {data.label.split(consts.classicalLabel)[1]}
+                <BlockTitle
+                  label={data.label}
+                  expert={data.label.split(consts.classicalLabel)[1]}
+                />
               </span>
             </div>
           </div>

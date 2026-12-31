@@ -5,6 +5,13 @@
  */
 
 import { controlValues } from "./controlValue";
+import {
+  isMatrixEncoding,
+  matrixProblem,
+  matrixQubits,
+  matrixRegisterHandle,
+  timeProblem,
+} from "./matrixEncoding";
 import { pauliSumError } from "./pauliSum";
 import { ALGORITHMS, quboError, quboHandle, quboText } from "./qubo";
 
@@ -165,7 +172,7 @@ export const dataTypeValuePools: Record<string, ValuePool> = {
   array: ["0,1"],
   "array:edgeArray": ["[0,1],[1,2]"], // QAOA graph: list of edges
   "array:normalized": ["0.6,0.8"], // amplitude encoding: L2 norm 1, length 2^n
-  "array:unitary": ["0,1,1,0"], // matrix encoding: flattened Pauli-X
+  "array:matrix": ["2,1,1,3"], // matrix encoding: Hermitian, 2^n x 2^n
   "array:stateVector": ["1,0,0,1"], // Schmidt decomposition: Bell state, length 2^n
   number: ["1"],
   bit: ["1"],
@@ -223,30 +230,6 @@ export function checkAmplitudeVector(values: number[]): string | null {
   return Math.abs(norm - 1) > TOLERANCE
     ? `amplitude encoding requires a normalized vector, but [${values.join(", ")}] has norm ${norm.toFixed(4)}`
     : null;
-}
-
-/** Matrix encoding requires a flat 2^n x 2^n unitary matrix (n >= 1). */
-export function checkUnitaryMatrix(values: number[]): string | null {
-  const dim = Math.round(Math.sqrt(values.length));
-  if (dim * dim !== values.length) {
-    return `matrix encoding requires a flat square matrix, but got ${values.length} values`;
-  }
-  if (!isPowerOfTwo(dim)) {
-    return `matrix encoding requires a 2^n x 2^n matrix, but got ${dim} x ${dim}`;
-  }
-  // U^T U = I for a real matrix
-  for (let i = 0; i < dim; i++) {
-    for (let j = 0; j < dim; j++) {
-      let dot = 0;
-      for (let k = 0; k < dim; k++) {
-        dot += values[k * dim + i] * values[k * dim + j];
-      }
-      if (Math.abs(dot - (i === j ? 1 : 0)) > TOLERANCE) {
-        return `matrix encoding requires a unitary matrix, but [${values.join(", ")}] is not unitary`;
-      }
-    }
-  }
-  return null;
 }
 
 /**
@@ -400,6 +383,25 @@ export const RUN_ON = [
   { value: "quantum_computer", label: "Quantum computer" },
 ];
 
+/** Checks the size of the register to which a matrix encoding is applied. */
+function matrixRegisterProblem(
+  node: any,
+  values: number[],
+  ctx: SpecCheckContext,
+): string | null {
+  const size = ctx.registerSizeAt(matrixRegisterHandle(node.id));
+  const qubits = matrixQubits(values);
+  return size === undefined || size === qubits
+    ? null
+    : `the operation for this matrix needs a register of ${qubits} qubit(s), but the connected one has ${size}`;
+}
+
+/** Checks the settings and the connected array of an encoding node. */
+function checkEncoding(node: any, ctx: SpecCheckContext): string[] {
+  const problem = timeProblem(node.data ?? {});
+  return [...(problem ? [problem] : []), ...checkEncodedValue(node, ctx)];
+}
+
 /** Checks the array connected to an encoding node against its encoding. */
 function checkEncodedValue(node: any, ctx: SpecCheckContext): string[] {
   const edge = ctx.incoming.find(
@@ -420,7 +422,7 @@ function checkEncodedValue(node: any, ctx: SpecCheckContext): string[] {
     kind === "amplitude"
       ? checkAmplitudeVector(values)
       : kind === "matrix"
-        ? checkUnitaryMatrix(values)
+        ? (matrixProblem(values) ?? matrixRegisterProblem(node, values, ctx))
         : kind === "schmidt"
           ? checkSchmidtStateVector(values)
           : null;
@@ -800,6 +802,81 @@ export function normalizeOperator(operator: any) {
   return operator === "=" ? "==" : operator;
 }
 
+export interface OperatorOption {
+  value: string;
+  label: string;
+  /** Whether the backend implements the operator for registers of any size. */
+  completionGuaranteed: boolean;
+}
+
+/**
+ * Operators of the quantum operator blocks. The backend implements only some of them, so
+ * `completionGuaranteed` is set per operator and not only per block.
+ */
+export const QUANTUM_OPERATORS: Record<string, OperatorOption[]> = {
+  "Quantum Arithmetic Operator": [
+    { value: "+", label: "+", completionGuaranteed: true },
+    { value: "-", label: "-", completionGuaranteed: true },
+    { value: "/", label: "/", completionGuaranteed: false },
+    { value: "*", label: "*", completionGuaranteed: false },
+    { value: "**", label: "**", completionGuaranteed: false },
+  ],
+  "Quantum Bitwise Operator": [
+    { value: "|", label: "OR", completionGuaranteed: true },
+    { value: "&", label: "AND", completionGuaranteed: true },
+    { value: "~", label: "INVERT", completionGuaranteed: true },
+    { value: "^", label: "XOR", completionGuaranteed: true },
+  ],
+  "Quantum Comparison Operator": [
+    { value: "<", label: "<", completionGuaranteed: false },
+    { value: ">", label: ">", completionGuaranteed: false },
+    { value: "<=", label: "≤", completionGuaranteed: false },
+    { value: ">=", label: "≥", completionGuaranteed: false },
+    // only implemented for single qubits
+    { value: "==", label: "==", completionGuaranteed: false },
+    { value: "!=", label: "!=", completionGuaranteed: false },
+  ],
+  // the backend needs two inputs, the block has one
+  "Quantum Min & Max Operator": [
+    { value: "min", label: "Min", completionGuaranteed: false },
+    { value: "max", label: "Max", completionGuaranteed: false },
+  ],
+};
+
+/**
+ * Operators to offer in a block. With "Completion Guaranteed" only the implemented ones,
+ * plus the selected one, so that the block never shows another operator than it has.
+ */
+export function availableOperators(
+  blockLabel: string,
+  onlyGuaranteed: boolean,
+  selected?: string,
+): OperatorOption[] {
+  return (QUANTUM_OPERATORS[blockLabel] ?? [])
+    .filter(
+      (o) =>
+        !onlyGuaranteed ||
+        o.completionGuaranteed ||
+        o.value === normalizeOperator(selected),
+    )
+    .map((o) =>
+      onlyGuaranteed && !o.completionGuaranteed
+        ? { ...o, label: `${o.label} (not guaranteed)` }
+        : o,
+    );
+}
+
+/** The selected operator of a block if the backend may lack an implementation for it. */
+export function operatorWithoutGuarantee(
+  node: { data?: any } | undefined,
+): OperatorOption | undefined {
+  return QUANTUM_OPERATORS[node?.data?.label]?.find(
+    (o) =>
+      o.value === normalizeOperator(node?.data?.operator) &&
+      !o.completionGuaranteed,
+  );
+}
+
 /** Operators that take a single operand. */
 export const UNARY_OPERATORS = ["~", "INVERT", "min", "max", "Min", "Max"];
 
@@ -935,7 +1012,7 @@ function encodingSpec(
       },
     ],
     outputHandle: (id) => `quantumHandlestatePreparationNodeOutput0${id}`,
-    check: checkEncodedValue,
+    check: checkEncoding,
     ...extra,
   };
 }
@@ -986,6 +1063,10 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
   // ===== Boundary Elements: Classical To Quantum =====
   // no Max Error here, validateFlow checks the one of the selected encoding type
   encodingSpec("Encode Value", "any", [], {
+    targetHandles: (node) => [
+      `classicalHandleStatePreparationInput0${node.id}`,
+      ...(isMatrixEncoding(node.data) ? [matrixRegisterHandle(node.id)] : []),
+    ],
     options: [
       {
         key: "encodingType",
@@ -1004,7 +1085,29 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
     maxErrorOption("maxProbabilityError", [0.05, -0.5]),
   ]),
   encodingSpec("Custom Encoding", "any"),
-  encodingSpec("Matrix Encoding", "array:unitary"),
+  encodingSpec(
+    "Matrix Encoding",
+    "array:matrix",
+    [{ key: "time", label: "Time (t)", values: [1, 0.1], numeric: true }],
+    {
+      inputs: [
+        {
+          key: "value",
+          label: "Matrix",
+          dataTypeKey: "array:matrix",
+          targetHandle: (id) => `classicalHandleStatePreparationInput0${id}`,
+        },
+        {
+          key: "register",
+          label: "Register",
+          kind: "quantum",
+          dataTypeKey: "quantum",
+          targetHandle: matrixRegisterHandle,
+          required: false,
+        },
+      ],
+    },
+  ),
   encodingSpec("Schmidt Decomposition", "array:stateVector", [
     maxErrorOption("maxProbabilityError", [0.05, -0.5]),
   ]),

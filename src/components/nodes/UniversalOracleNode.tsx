@@ -1,11 +1,18 @@
 import { memo, useState, useEffect } from "react";
+import {
+  ExperienceLabel,
+  ExperienceTitle,
+  useExperienceOption,
+} from "./experienceLabel";
 import { Node, Handle, Position } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
 import OutputPort from "../utils/outputPort";
 import { AlertCircle } from "lucide-react";
 import { quantumConstructColor } from "@/constants";
+import { useMixedView } from "@/lib/mixedView";
 import { awareness } from "@/yjs"; // Ensure this import points to your Yjs awareness configuration
 
 const selector = (state: any) => ({
@@ -13,7 +20,6 @@ const selector = (state: any) => ({
   nodes: state.nodes,
   edges: state.edges,
   setSelectedNode: state.setSelectedNode,
-  experienceLevel: state.experienceLevel,
   setContainsPlaceholder: state.setContainsPlaceholder,
 });
 
@@ -24,7 +30,6 @@ export const UniversalOracleNode = memo((node: Node) => {
     nodes,
     edges,
     setSelectedNode,
-    experienceLevel,
     setContainsPlaceholder,
   } = useStore(selector, shallow);
 
@@ -38,41 +43,12 @@ export const UniversalOracleNode = memo((node: Node) => {
   const [missingTargetStatesError, setMissingTargetStatesError] =
     useState(false);
 
-  // Dynamic user role tracking states
-  const [mixedView, setMixedView] = useState(false);
-  const [_hasPioneerUser, setHasPioneerUser] = useState(false);
-  const [_hasExplorerUser, setHasExplorerUser] = useState(false);
+  const mixedView = useMixedView();
+  const optionText = useExperienceOption();
 
   useEffect(() => {
     setMissingTargetStatesError(targetStates.trim() === "");
   }, [targetStates]);
-
-  // Monitor room workspace users and roles
-  useEffect(() => {
-    const checkUserRoles = () => {
-      const states = awareness.getStates();
-      let hasPioneer = false;
-      let hasExplorer = false;
-
-      states.forEach((state: any) => {
-        if (state.cursor && state.cursor.role) {
-          if (state.cursor.role === "pioneer") hasPioneer = true;
-          if (state.cursor.role === "explorer") hasExplorer = true;
-        }
-      });
-
-      setHasPioneerUser(hasPioneer);
-      setHasExplorerUser(hasExplorer);
-      setMixedView(hasPioneer && hasExplorer);
-    };
-
-    checkUserRoles();
-    awareness.on("change", checkUserRoles);
-
-    return () => {
-      awareness.off("change", checkUserRoles);
-    };
-  }, []);
 
   // Get the size from the connected input register.
   // If no upstream node provides a size, return undefined so that
@@ -276,20 +252,14 @@ export const UniversalOracleNode = memo((node: Node) => {
               <div className="h-full w-[1px] bg-black mx-2" />
 
               <div className="flex flex-col justify-center pl-2 leading-tight select-none w-full">
-                {mixedView ? (
-                  <span className="font-semibold text-xs text-blue-900 block">
-                    P: Universal Oracle / E: Mark the Target(s)
-                  </span>
-                ) : experienceLevel === "explorer" ? (
-                  <span className="font-semibold text-sm">
-                    Mark the Target(s)
-                  </span>
-                ) : (
-                  <span className="font-semibold text-sm">
-                    Universal Oracle
-                  </span>
-                )}
+                <span className="font-semibold text-sm">
+                  <ExperienceTitle
+                    expert="Universal Oracle"
+                    beginner="Mark the Target(s)"
+                  />
+                </span>
               </div>
+              <CircuitLevelButton nodeId={id} />
             </div>
           </div>
 
@@ -297,7 +267,10 @@ export const UniversalOracleNode = memo((node: Node) => {
           <div className="px-4 py-1 mt-1">
             <div>
               <label className="text-xs font-normal text-gray-700">
-                Oracle Mode:
+                <ExperienceLabel
+                  expert="Oracle Mode:"
+                  beginner="How to Mark:"
+                />
               </label>
 
               <select
@@ -308,14 +281,27 @@ export const UniversalOracleNode = memo((node: Node) => {
                   handleChange("mode", e.target.value);
                 }}
               >
-                <option value="boolean">Boolean (Target Qubit Flip)</option>
-                <option value="phase">Phase (Phase Kickback)</option>
+                <option value="boolean">
+                  {optionText(
+                    "Boolean (Target Qubit Flip)",
+                    "With a helper qubit (Boolean)",
+                  )}
+                </option>
+                <option value="phase">
+                  {optionText(
+                    "Phase (Phase Kickback)",
+                    "With a sign change (Phase)",
+                  )}
+                </option>
               </select>
             </div>
 
             <div className="mt-3">
               <label className="text-xs font-normal text-gray-700">
-                Marked States:
+                <ExperienceLabel
+                  expert="Marked States:"
+                  beginner="Element(s) to Search:"
+                />
               </label>
 
               <input

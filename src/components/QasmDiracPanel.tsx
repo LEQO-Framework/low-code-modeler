@@ -33,6 +33,7 @@ import { buildLatexExport, type LatexExportOptions } from "./latexExport";
 import { gateAtLine, sameGate, type GateLocator } from "./utils/qasmLines";
 import { useStore } from "@/config/store";
 import { maxErrorText } from "@/lib/encodingError";
+import { isMatrixEncoding, timeText } from "@/lib/matrixEncoding";
 import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -811,6 +812,7 @@ export function QasmDiracPanel(props: Props) {
                 if (d.encodingType) parts.push(`Encoding: ${d.encodingType}`);
                 if (maxErrorText(d))
                   parts.push(`Max Error: ${maxErrorText(d)}`);
+                if (isMatrixEncoding(d)) parts.push(`Time t: ${timeText(d)}`);
                 if (d.value !== undefined) parts.push(`Value: ${d.value}`);
                 if (d.inputs?.length)
                   parts.push(

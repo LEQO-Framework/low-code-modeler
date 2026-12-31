@@ -1,4 +1,10 @@
-import { appendHistory, useStore } from "@/config/store";
+import { useStore } from "@/config/store";
+import {
+  BlockTitle,
+  ExperienceLabel,
+  useExperienceOption,
+} from "./experienceLabel";
+import { beginnerName } from "@/lib/explorer";
 import { cn } from "@/lib/utils";
 import { memo, useEffect, useState } from "react";
 import {
@@ -6,18 +12,21 @@ import {
   Handle,
   Node,
   Position,
-  useReactFlow,
   useUpdateNodeInternals,
 } from "reactflow";
 import { shallow } from "zustand/shallow";
-import OutputPort from "../utils/outputPort";
+import { CircuitLevelButton } from "../utils/circuitLevelButton";
+import OutputPort, { useOutputTextHeight } from "../utils/outputPort";
 import { isPositiveIntegerSize } from "../utils/outputPort";
-import { classicalConstructColor, DataTypeNode } from "@/constants";
+import {
+  classicalConstructColor,
+  DataTypeNode,
+  quantumConstructColor,
+} from "@/constants";
 import { AlertCircle } from "lucide-react";
 import { findDuplicateOutputIdentifiers } from "../utils/utils";
+import { useMixedView } from "@/lib/mixedView";
 import { awareness } from "@/yjs";
-import { expansionFor, isBasisEncoding } from "@/lib/statePreparationGroups";
-import { expandStatePreparation } from "@/lib/circuitLevel";
 import {
   maxErrorField,
   maxErrorHint,
@@ -25,6 +34,12 @@ import {
   maxErrorText,
   numbersOf,
 } from "@/lib/encodingError";
+import {
+  isMatrixEncoding,
+  matrixRegisterHandle,
+  timeProblem,
+  timeText,
+} from "@/lib/matrixEncoding";
 
 const selector = (state: {
   selectedNode: Node | null;
@@ -50,10 +65,18 @@ const selector = (state: {
   experienceLevel: state.experienceLevel,
 });
 
+/** Encodings with one more field, which leaves no room for the text of the output. */
+const WITH_MAX_ERROR = [
+  "Basis Encoding",
+  "Amplitude Encoding",
+  "Schmidt Decomposition",
+];
+
 export const StatePreparationNode = memo((node: Node) => {
   console.log("StatePreparation Node Beginning to exist");
 
-  const [quantumStateName, setQuantumStateName] = useState("Bell State φ+");
+  // the state the dropdown shows if the model does not name one
+  const quantumStateName = node.data.quantumStateName || "Bell State φ+";
   const [showingChildren] = useState(false);
   const [sizeError, setSizeError] = useState(false);
   const [missingSizeError, setMissingSizeError] = useState(false);
@@ -63,29 +86,23 @@ export const StatePreparationNode = memo((node: Node) => {
   const [mounted, setMounted] = useState(false);
   const [startsWithDigitError, setStartsWithDigitError] = useState(false);
 
-  const [mixedView, setMixedView] = useState(false);
+  const mixedView = useMixedView();
+  const outputTextHeight = useOutputTextHeight();
 
-  const explorerLabelMap: Record<string, string> = {
-    "Prepare State": "Prepare State",
-    "Encode Value": "Encode Value",
-    "Basis Encoding": "Basis Encoding",
-    "Angle Encoding": "Angle Encoding",
-    "Custom Encoding": "Custom Encoding",
-    "Matrix Encoding": "Matrix Encoding",
-    "Schmidt Decomposition": "State Split",
-    "Amplitude Encoding": "Amplitude Encoding",
-  };
+  const optionText = useExperienceOption();
+  const titleFor = (label: string) =>
+    optionText(label, beginnerName(label) ?? label);
 
   // Mapping die einzelnen Quantum States im Prepare State Dropdown
   const quantumStateLabelMap: Record<string, string> = {
-    "Bell State φ+": "Entangled Pair ϕ+",
-    "Bell State φ-": "Entangled Pair ϕ-",
-    "Bell State ψ+": "Entangled Pair ψ+",
-    "Bell State ψ-": "Entangled Pair ψ-",
-    "Custom State": "My Defined State",
-    GHZ: "All Together",
-    "Uniform Superposition": "All Options Equal",
-    "W-State": "Shared One",
+    "Bell State φ+": "Entangled Pair, Same Results (φ+)",
+    "Bell State φ-": "Entangled Pair, Same Results (φ-)",
+    "Bell State ψ+": "Entangled Pair, Opposite Results (ψ+)",
+    "Bell State ψ-": "Entangled Pair, Opposite Results (ψ-)",
+    "Custom State": "My Own State",
+    GHZ: "All 0 or All 1 (GHZ)",
+    "Uniform Superposition": "Start with All Values",
+    "W-State": "Exactly One 1 (W)",
   };
 
   const encoding = node.data.encodingType
@@ -118,10 +135,19 @@ export const StatePreparationNode = memo((node: Node) => {
   } = useStore(selector, shallow);
 
   const updateNodeInternals = useUpdateNodeInternals();
-  const reactFlow = useReactFlow();
 
   const errorField = maxErrorField(node.data);
   const maxErrorMessage = maxErrorProblem(node.data);
+  const isMatrix = isMatrixEncoding(node.data);
+  const timeMessage = timeProblem(node.data);
+  const showTimeNote =
+    isMatrix && (experienceLevel === "explorer" || mixedView);
+  const isRegisterConnected = edges.some(
+    (e) => e.targetHandle === matrixRegisterHandle(node.id),
+  );
+  const matrixInput = node.data.inputs?.find((input) =>
+    input.targetHandle?.startsWith("classicalHandle"),
+  );
   const inputNumbers = edges
     .filter((e) => errorField && e.target === node.id)
     .flatMap((e) => {
@@ -129,63 +155,9 @@ export const StatePreparationNode = memo((node: Node) => {
       return source?.type === DataTypeNode ? numbersOf(source.data.value) : [];
     });
 
-  // A prepared state (Bell, GHZ, uniform superposition, or one collapsed from a
-  // recognized group) or a basis encoding can be shown as its circuit: a group with only
-  // the qubit and gate nodes that prepare it (no classical Number block).
-  const expandCircuit =
-    node.data.label === "Prepare State" || isBasisEncoding(node.data)
-      ? expansionFor(node, nodes, edges)
-      : null;
-  const expandToCircuit = () => {
-    const currentNodes = reactFlow.getNodes();
-    const currentEdges = reactFlow.getEdges();
-    const self = currentNodes.find((n) => n.id === node.id);
-    if (!self) return;
-    const result = expandStatePreparation(self, currentNodes, currentEdges);
-    if (typeof result === "string") return;
-    // keep the compact version in the undo history
-    useStore.setState((state: any) => ({
-      ...appendHistory(state.history, state.historyIndex, {
-        nodes: structuredClone(currentNodes),
-        edges: structuredClone(currentEdges),
-      }),
-      redoStack: [],
-    }));
-    setSelectedNode(null);
-    reactFlow.setNodes(result.nodes);
-    reactFlow.setEdges(result.edges);
-  };
-
-  useEffect(() => {
-    const checkUserRoles = () => {
-      const states = awareness.getStates();
-      let hasPioneer = false;
-      let hasExplorer = false;
-
-      states.forEach((state: any) => {
-        if (state.cursor && state.cursor.role) {
-          if (state.cursor.role === "pioneer") hasPioneer = true;
-          if (state.cursor.role === "explorer") hasExplorer = true;
-        }
-      });
-
-      setMixedView(hasPioneer && hasExplorer);
-    };
-
-    checkUserRoles();
-    awareness.on("change", checkUserRoles);
-
-    return () => {
-      awareness.off("change", checkUserRoles);
-    };
-  }, []);
 
   const handleStateChange = (e, field) => {
     const value = e.target.value;
-
-    if (field === "quantumStateName") {
-      setQuantumStateName(value);
-    }
 
     if (field === "encodingType") {
       setEncodingType(value);
@@ -218,10 +190,12 @@ export const StatePreparationNode = memo((node: Node) => {
           updateNodeValue(node.id, "encodingType", encodingType);
         }
       }
-    } else {
-      if (!(node.data.encodingType !== null && !mounted)) {
-        updateNodeValue(node.id, "quantumStateName", quantumStateName);
-      }
+    } else if (
+      node.data.label === "Prepare State" &&
+      !node.data.quantumStateName
+    ) {
+      // the output port then also fills in the size of the Bell state
+      updateNodeValue(node.id, "quantumStateName", quantumStateName);
     }
 
     updateNodeInternals(node.id);
@@ -375,15 +349,24 @@ export const StatePreparationNode = memo((node: Node) => {
       setEncodingType(node.data.encodingType);
       updateNodeInternals(node.id);
     }
-    if (node.data.quantumStateName !== quantumStateName) {
-      setQuantumStateName(node.data.quantumStateName);
-      updateNodeInternals(node.id);
-    }
   }, [node.data.outputIdentifier, node.id]);
 
   useEffect(() => {
     updateNodeInternals(node.id);
   }, [compact]);
+
+  // Only matrix encoding has a port for a register.
+  useEffect(() => {
+    if (isMatrix) return;
+    const edge = edges.find(
+      (e) =>
+        e.target === node.id &&
+        e.targetHandle === matrixRegisterHandle(node.id),
+    );
+    if (edge) {
+      useStore.getState().onEdgesChange([{ id: edge.id, type: "remove" }]);
+    }
+  }, [isMatrix]);
 
   useEffect(() => {
     updateNodeInternals(node.id);
@@ -394,10 +377,13 @@ export const StatePreparationNode = memo((node: Node) => {
 
   const baseHeight =
     data.label === "Prepare State"
-      ? 460
-      : data.label === "Encode Value"
-        ? 450
-        : 350;
+      ? 370
+      : (data.label === "Encode Value" ? 450 : 350) +
+        (isMatrix ? 30 : 0) +
+        (showTimeNote ? 20 : 0) +
+        (isMatrix || WITH_MAX_ERROR.includes(data.label)
+          ? outputTextHeight
+          : 0);
   const [remoteHighlightColor, setRemoteHighlightColor] = useState<
     string | null
   >(null);
@@ -423,11 +409,11 @@ export const StatePreparationNode = memo((node: Node) => {
     };
   }, [id]);
 
-  const getDropdownLabel = (pioneerLabel: string) => {
-    if (!mixedView) return pioneerLabel;
-    const explorerLabel = quantumStateLabelMap[pioneerLabel] || pioneerLabel;
-    return `P: ${pioneerLabel} / E: ${explorerLabel}`;
-  };
+  const getDropdownLabel = (pioneerLabel: string) =>
+    optionText(
+      pioneerLabel,
+      quantumStateLabelMap[pioneerLabel] || pioneerLabel,
+    );
 
   return (
     <div
@@ -527,7 +513,7 @@ export const StatePreparationNode = memo((node: Node) => {
               </div>
             )}
 
-          {maxErrorMessage && (
+          {(maxErrorMessage || timeMessage) && (
             <div className="absolute top-2 right-[-40px] group z-20">
               <AlertCircle className="text-red-600 w-5 h-5" />
               <div
@@ -542,7 +528,7 @@ export const StatePreparationNode = memo((node: Node) => {
                     : "110px",
                 }}
               >
-                {maxErrorMessage}
+                {maxErrorMessage || timeMessage}
               </div>
             </div>
           )}
@@ -586,35 +572,13 @@ export const StatePreparationNode = memo((node: Node) => {
 
               <div className="flex flex-col justify-center pl-2 leading-tight select-none">
                 <div className="flex flex-col justify-center pl-2 leading-tight select-none">
-                  {mixedView ? (
-                    <span className="font-semibold text-xs text-blue-900 block">
-                      P: {data.label} / E:{" "}
-                      {explorerLabelMap[data.label] || data.label}
-                    </span>
-                  ) : experienceLevel === "explorer" ? (
-                    <span className="font-semibold text-sm">
-                      {explorerLabelMap[data.label] || data.label}
-                    </span>
-                  ) : (
-                    <span className="font-semibold text-sm">{data.label}</span>
-                  )}
+                  <span className="font-semibold text-sm">
+                    <BlockTitle label={data.label} />
+                  </span>
                 </div>
               </div>
 
-              {expandCircuit && (
-                <button
-                  onClick={expandToCircuit}
-                  disabled={typeof expandCircuit === "string"}
-                  className="nodrag flex-shrink-0 ml-auto text-[10px] font-semibold px-2 py-0.5 rounded-full border border-blue-700 text-blue-900 bg-white/70 hover:bg-white transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
-                  title={
-                    typeof expandCircuit === "string"
-                      ? expandCircuit
-                      : `Show the circuit-level model of ${expandCircuit.state.label}: a group with only the qubits and gates. Collapse the group to get the compact blocks back.`
-                  }
-                >
-                  ▸ Circuit
-                </button>
-              )}
+              <CircuitLevelButton nodeId={node.id} />
             </div>
           </div>
 
@@ -632,15 +596,23 @@ export const StatePreparationNode = memo((node: Node) => {
                     onChange={(e) => handleStateChange(e, "encodingType")}
                   >
                     {/* same values as ENCODINGS in backend.ts */}
-                    <option value="Basis Encoding">Basis Encoding</option>
-                    <option value="Amplitude Encoding">
-                      Amplitude Encoding
+                    <option value="Basis Encoding">
+                      {titleFor("Basis Encoding")}
                     </option>
-                    <option value="Angle Encoding">Angle Encoding</option>
-                    <option value="Custom Encoding">Custom Encoding</option>
-                    <option value="Matrix Encoding">Matrix Encoding</option>
+                    <option value="Amplitude Encoding">
+                      {titleFor("Amplitude Encoding")}
+                    </option>
+                    <option value="Angle Encoding">
+                      {titleFor("Angle Encoding")}
+                    </option>
+                    <option value="Custom Encoding">
+                      {titleFor("Custom Encoding")}
+                    </option>
+                    <option value="Matrix Encoding">
+                      {titleFor("Matrix Encoding")}
+                    </option>
                     <option value="Schmidt Decomposition">
-                      Schmidt Decomposition
+                      {titleFor("Schmidt Decomposition")}
                     </option>
                   </select>
                 </>
@@ -670,6 +642,33 @@ export const StatePreparationNode = memo((node: Node) => {
                 </>
               )}
 
+              {isMatrix && (
+                <>
+                  <label className="text-sm text-black block mt-2">
+                    <ExperienceLabel
+                      expert="Time (t):"
+                      beginner="How Long the Matrix Acts (t):"
+                    />
+                  </label>
+                  <input
+                    className={cn(
+                      "w-full p-1 mt-1 text-sm text-center text-black border-2 rounded-full",
+                      timeMessage ? "border-red-500" : "border-blue-300",
+                    )}
+                    type="text"
+                    id="time"
+                    value={node.data.time ?? timeText(node.data)}
+                    onChange={(e) => handleStateChange(e, "time")}
+                    placeholder="e.g. 0.1"
+                  />
+                  {showTimeNote && (
+                    <p className="text-xs text-gray-600 text-center mt-1">
+                      No unit, usually small, e.g. 0.1
+                    </p>
+                  )}
+                </>
+              )}
+
               {node.data.label === "Prepare State" && (
                 <>
                   <label
@@ -678,15 +677,21 @@ export const StatePreparationNode = memo((node: Node) => {
                       visibility: showingChildren ? "hidden" : "visible",
                     }}
                   >
-                    Quantum State Name:
+                    <ExperienceLabel
+                      expert="Quantum State Name:"
+                      beginner="Start State:"
+                    />
                   </label>
 
                   <select
                     style={{
                       visibility: showingChildren ? "hidden" : "visible",
                     }}
-                    className="w-full p-1 mt-1 bg-white text-center text-sm text-black border-2 border-blue-300 rounded-md"
-                    value={node.data.quantumStateName || quantumStateName}
+                    className={cn(
+                      "w-full p-1 mt-1 bg-white text-center text-black border-2 border-blue-300 rounded-md",
+                      mixedView ? "text-xs" : "text-sm",
+                    )}
+                    value={quantumStateName}
                     onChange={(e) => handleStateChange(e, "quantumStateName")}
                   >
                     <option value="Bell State φ+">
@@ -750,10 +755,48 @@ export const StatePreparationNode = memo((node: Node) => {
                   />
                   <div className="flex flex-col items-center w-full leading-tight">
                     <span className="text-black text-sm">
-                      {node.data.inputs[0]?.outputIdentifier || "Value"}
+                      {isMatrix
+                        ? matrixInput?.outputIdentifier || "Matrix"
+                        : node.data.inputs[0]?.outputIdentifier || "Value"}
                     </span>
                     <span className="text-[10px] text-gray-600">
                       type: {node.data.inputTypes[0]?.toLowerCase() ?? "number"}
+                    </span>
+                  </div>
+                </div>
+              )}
+              {isMatrix && (
+                <div
+                  className="relative p-2 mb-1"
+                  style={{
+                    backgroundColor: quantumConstructColor,
+                    width: "120px",
+                    border: "1px dashed #6b7280",
+                    borderLeft: "none",
+                  }}
+                >
+                  <Handle
+                    type="target"
+                    id={matrixRegisterHandle(node.id)}
+                    position={Position.Left}
+                    className={cn(
+                      "z-10 circle-port-op -left-[8px]",
+                      isRegisterConnected
+                        ? "!bg-blue-300 !border-black"
+                        : "!bg-gray-200 !border-dashed !border-gray-500",
+                    )}
+                    style={{ top: "50%", transform: "translateY(-50%)" }}
+                  />
+                  <div className="flex flex-col items-center w-full leading-tight">
+                    <span className="text-black text-sm">
+                      {mixedView ? (
+                        <span className="text-xs">Qubits / Register</span>
+                      ) : (
+                        <ExperienceLabel expert="Register" beginner="Qubits" />
+                      )}
+                    </span>
+                    <span className="text-[10px] text-gray-600">
+                      type: quantum register
                     </span>
                   </div>
                 </div>
