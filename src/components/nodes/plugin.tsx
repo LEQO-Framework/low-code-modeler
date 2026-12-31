@@ -10,6 +10,14 @@ import {
 import { classicalConstructColor, quantumConstructColor } from "@/constants";
 import OutputPort from "../utils/outputPort";
 import { awareness } from "@/yjs";
+import { SelectField } from "./blockFields";
+
+const QUANTUM_VARIANTS = [
+  { value: "destructive_interference", label: "Destructive Interference" },
+  { value: "positive_correlation", label: "Positive Correlation" },
+  { value: "negative_rotation", label: "Negative Rotation" },
+  { value: "state_preparation", label: "State Preparation" },
+];
 
 // Plugin metadata types
 interface PluginInputMetadata {
@@ -137,24 +145,6 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
       return dataType?.trim() ? dataType.trim() : "undefined";
     }
   };
-
-  const isKMedoids = data.clusteringAlgorithm === "k-medoids";
-  const isOptics = data.clusteringAlgorithm === "optics";
-  const kMedoidsExtraHeight = isKMedoids ? 102 : 0;
-  const opticsExtraHeight = isOptics ? 250 : 0;
-
-  // Calculate dynamic height
-  const baseHeight = 200;
-  const inputHeight = 40;
-  const outputHeight = 130;
-  const dropdownHeight = isClusteringNode ? 60 : 0;
-  const dynamicHeight =
-    baseHeight +
-    dataInputs.length * inputHeight +
-    (dataOutputs.length > 0 ? outputHeight : 0) +
-    dropdownHeight +
-    kMedoidsExtraHeight +
-    opticsExtraHeight;
 
   // Render lucide icon based on plugin name
   const renderIcon = () => {
@@ -343,13 +333,14 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
   }, [id]); // Re-run if node ID changes
 
   return (
-    <div className="grand-parent" style={{ width: 320, height: dynamicHeight }}>
+    <div className="grand-parent">
       <div
-        className={
-          "w-[320px] bg-white border border-solid border-gray-700 shadow-md overflow-hidden"
-        }
+        className={cn(
+          "w-[320px] bg-white border border-solid border-gray-700 shadow-md",
+          // rounded corners need more space below the output port
+          isQuantumPlugin ? "pb-1" : "pb-3",
+        )}
         style={{
-          height: `${dynamicHeight}px`,
           borderRadius: isQuantumPlugin ? "0px" : "40px",
           borderColor: remoteHighlightColor
             ? remoteHighlightColor
@@ -370,8 +361,8 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
             )}
             style={{
               height: "inherit",
-              borderTopLeftRadius: isQuantumPlugin ? "0px" : "28px",
-              borderTopRightRadius: isQuantumPlugin ? "0px" : "28px",
+              borderTopLeftRadius: isQuantumPlugin ? "0px" : "39px",
+              borderTopRightRadius: isQuantumPlugin ? "0px" : "39px",
               overflow: "hidden",
               paddingLeft: "25px",
             }}
@@ -786,37 +777,19 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
         {isClusteringNode &&
           data.clusteringAlgorithm === "k-means" &&
           node.data.label.includes("Quantum") && (
-            <div className="px-3 py-1 mb-2 space-y-2">
-              <div>
-                <label className="text-sm text-black">Variant:</label>
-                <select
-                  className={cn(
-                    "w-full p-1 mt-1 bg-white text-center text-lg text-black border-2",
-                    isQuantumPlugin
-                      ? "border-blue-300 rounded-none"
-                      : "border-orange-300 rounded-full",
-                  )}
-                  value={node.data.variant || "negative_rotation"}
-                  onChange={(e) => {
-                    updateNodeValue(node.id, "variant", e.target.value);
-                  }}
-                >
-                  <option value="destructive_interference">
-                    Destructive Interference
-                  </option>
-                  <option value="positive_correlation">
-                    Positive Correlation
-                  </option>
-                  <option value="negative_rotation">Negative Rotation</option>
-                  <option value="state_preparation">State Preparation</option>
-                </select>
-              </div>
+            <div className="px-4 py-2">
+              <SelectField
+                label="Variant:"
+                value={node.data.variant || "negative_rotation"}
+                options={QUANTUM_VARIANTS}
+                onChange={(value) => updateNodeValue(node.id, "variant", value)}
+              />
             </div>
           )}
 
         {/* Input Handles */}
-        <div className="custom-node-port-in mb-3 mt-2">
-          <div className="absolute flex flex-col overflow-visible">
+        <div className="custom-node-port-in mt-2">
+          <div className="flex flex-col overflow-visible">
             {dataInputs.map((input, index) => {
               const inputHandleId = `classicalHandlePluginInput${index}${node.id}`;
               const isInputConnected = edges.some(
