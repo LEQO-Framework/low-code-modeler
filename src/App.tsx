@@ -67,12 +67,13 @@ import Modal, { NewDiagramModal } from "./Modal";
 import "./index.css";
 import {
   BackendJobFailedError,
+  ModelTranslationError,
+  buildCompileRequest,
   cuMatrixFormatError,
   measurementBasisError,
   failedJobError,
   isPythonImplementation,
   isZeroIterations,
-  buildCompileRequest,
   startCompile,
 } from "./backend";
 import {
@@ -170,6 +171,7 @@ import ShortcutHelpModal from "./components/modals/shortcutHelpModal";
 import CanvasSearch from "./components/canvasSearch";
 import { openQasmToFlow } from "./qasmConverter";
 import { TestingModal } from "./components/modals/testingModal";
+import { expandGroups } from "./lib/expandGroups";
 import { validateModelStructure } from "./lib/modelValidation";
 import { validateFileContents } from "./lib/fileValidation";
 import { UNARY_OPERATORS } from "./lib/nodeSpecs";
@@ -1847,129 +1849,18 @@ If none apply, return { "algorithms": [] }.
 
     return false; // No node with multiple mappings found
   }
-  // Nodes and edges as they are sent to the backend, without the groups.
-  const getCompileInput = (): { nodes: Node[]; edges: Edge[] } => {
-    const nodes = reactFlowInstance
-      .getNodes()
-      .map((n) => ({
-        ...n,
-        parentNode: undefined,
-        extent: undefined,
-        position: n.positionAbsolute ?? n.position,
-      }))
-      .filter((n) => n.type !== "groupNode");
-
-    const allNodes = reactFlowInstance.getNodes();
-    const allEdges = reactFlowInstance.getEdges();
-    const expandedEdges: typeof allEdges = [];
-
-    const findNodeFromHandle = (
-      handleId: string | null,
-      groupId: string,
-    ): Node | undefined => {
-      if (!handleId) return undefined;
-      const children = allNodes.filter(
-        (n) => n.parentNode === groupId && n.type !== "groupNode",
-      );
-      // the handle ID ends with the ID of the node it belongs to, which can also
-      // sit in a nested group
-      const isInside = (n: Node) => {
-        let parentId = n.parentNode;
-        while (parentId) {
-          if (parentId === groupId) return true;
-          parentId = allNodes.find((p) => p.id === parentId)?.parentNode;
-        }
-        return false;
-      };
-      const match = allNodes
-        .filter(
-          (n) =>
-            n.type !== "groupNode" &&
-            handleId.endsWith(n.id) &&
-            isInside(n),
-        )
-        .toSorted((a, b) => b.id.length - a.id.length)[0];
-      if (match) return match;
-      // fallback: for a group handle (groupInput/groupOutput),
-      // take the first or last child node
-      if (handleId.includes("groupInput")) {
-        // take the first child node with a free input
-        return (
-          children.find(
-            (n) => n.type === "gateNode" && n.data?.inputs?.length > 0,
-          ) ?? children[0]
-        );
-      }
-      if (handleId.includes("groupOutput")) {
-        // take the last child node (output)
-        return children[children.length - 1];
-      }
-      return children[0];
-    };
-
-    for (const edge of allEdges) {
-      const srcNode = allNodes.find((n) => n.id === edge.source);
-      const tgtNode = allNodes.find((n) => n.id === edge.target);
-
-      if (
-        srcNode?.type === "groupNode" ||
-        tgtNode?.type === "groupNode"
-      ) {
-        const realSrc =
-          srcNode?.type === "groupNode"
-            ? (findNodeFromHandle(edge.sourceHandle, srcNode.id) ??
-              allNodes.filter(
-                (n) =>
-                  n.parentNode === srcNode.id && n.type !== "groupNode",
-              )[0])
-            : srcNode;
-        const realTgt =
-          tgtNode?.type === "groupNode"
-            ? (findNodeFromHandle(edge.targetHandle, tgtNode.id) ??
-              allNodes.filter(
-                (n) =>
-                  n.parentNode === tgtNode.id && n.type !== "groupNode",
-              )[0])
-            : tgtNode;
-
-        if (realSrc && realTgt) {
-          // build the correct handle IDs if these were group handles
-          const newSourceHandle = edge.sourceHandle?.includes(
-            "groupOutput",
-          )
-            ? `quantumHandleGateOutput0${realSrc.id}`
-            : edge.sourceHandle;
-          const newTargetHandle = edge.targetHandle?.includes(
-            "groupInput",
-          )
-            ? `quantumHandleGateInput0${realTgt.id}`
-            : edge.targetHandle;
-
-          expandedEdges.push({
-            ...edge,
-            id: `expanded-${edge.id}`,
-            source: realSrc.id,
-            target: realTgt.id,
-            sourceHandle: newSourceHandle,
-            targetHandle: newTargetHandle,
-          });
-        }
-      } else {
-        expandedEdges.push(edge);
-      }
-    }
-    return { nodes, edges: expandedEdges };
-  };
-
   // Blocks that prevent the transformation into Qiskit code.
   const getQiskitProblems = (): { name: string | null; reason: string }[] => {
     try {
-      const { nodes, edges } = getCompileInput();
+      const model = expandGroups(
+        reactFlowInstance.getNodes(),
+        reactFlowInstance.getEdges(),
+      );
       return findQiskitProblems(
         buildCompileRequest(
           metadata,
-          nodes,
-          edges,
+          model.nodes,
+          model.edges,
           "qiskit",
           profileAlgorithms(useStore.getState()),
         ),
@@ -1978,6 +1869,12 @@ If none apply, return { "algorithms": [] }.
         reason,
       }));
     } catch (error) {
+      if (error instanceof ModelTranslationError) {
+        return error.issues.map(({ nodeId, description }) => ({
+          name: nodeId && getValidationNodeName(nodeId),
+          reason: description,
+        }));
+      }
       // the model cannot be sent to the backend at all
       return [
         {
@@ -1990,8 +1887,10 @@ If none apply, return { "algorithms": [] }.
 
   // Returns the compiled OpenQASM, or null when the compilation failed. Qiskit code is
   // shown in its own dialog, since it can neither be edited nor executed as OpenQASM.
+  // With `showErrors`, errors of the backend are listed in the validation dialog.
   const sendToBackend = async (
     target: string = compilationTarget,
+    showErrors = false,
   ): Promise<string | null> => {
     if (target === "qiskit" && getQiskitProblems().length > 0) {
       showToast(
@@ -2036,12 +1935,15 @@ If none apply, return { "algorithms": [] }.
       console.log(validMetadata);
       console.log(metadata);
 
-      const compileInput = getCompileInput();
+      const model = expandGroups(
+        reactFlowInstance.getNodes(),
+        reactFlowInstance.getEdges(),
+      );
       const response = await startCompile(
         lowcodeBackendEndpoint,
         validMetadata,
-        compileInput.nodes,
-        compileInput.edges,
+        model.nodes,
+        model.edges,
         target,
         profileAlgorithms(useStore.getState()),
       );
@@ -2148,9 +2050,14 @@ If none apply, return { "algorithms": [] }.
       return target === "qiskit" ? null : openqasmCode;
     } catch (error) {
       console.error("Error sending data:", error);
+      const showInDialog = showErrors && error instanceof BackendJobFailedError;
+      if (showInDialog) {
+        setValidationResult({ errors: error.issues, warnings: [] });
+        setIsValidationOpen(true);
+      }
       showToast(
         error instanceof BackendJobFailedError
-          ? `Transformation of model ${id} failed: ${error.message}`
+          ? `Transformation of model ${id} failed${showInDialog ? "." : `: ${error.message}`}`
           : error instanceof Error
             ? `Error during result generation for model ${id}: ${error.message}`
             : "Error during result generation for model " + id + ".",
@@ -3053,11 +2960,36 @@ If none apply, return { "algorithms": [] }.
     setQuantumAlgorithmModalStep(1);
   };
 
+  /** Blocks and connections that cannot be translated into a request for the backend. */
+  const translationIssues = (): ValidationItem[] => {
+    const model = expandGroups(
+      reactFlowInstance.getNodes(),
+      reactFlowInstance.getEdges(),
+    );
+    try {
+      buildCompileRequest(
+        metadata,
+        model.nodes,
+        model.edges,
+        compilationTarget,
+      );
+      return [];
+    } catch (error) {
+      if (error instanceof ModelTranslationError) return error.issues;
+      const description = error instanceof Error ? error.message : String(error);
+      return [{ nodeId: null, nodeType: "flow", description }];
+    }
+  };
+
   const handleOpenValidation = () => {
     if (!reactFlowInstance) return;
 
     const flow = reactFlowInstance.toObject();
     const result = validateFlow(flow);
+    const reported = new Set(result.errors.map((e) => e.nodeId));
+    result.errors.push(
+      ...translationIssues().filter((e) => !e.nodeId || !reported.has(e.nodeId)),
+    );
     console.log(flow);
     setContainsWorkflowNodes(checkContainsWorkflowNodes(flow));
     setContainsPythonNodes(flow.nodes?.some(isPythonImplementation) ?? false);
@@ -6460,7 +6392,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         containsPythonNodes={containsPythonNodes}
         qiskitProblems={qiskitProblems}
         setCompilationTarget={setCompilationTarget}
-        sendToBackend={() => sendToBackend()}
+        sendToBackend={() => sendToBackend(compilationTarget, true)}
       />
       <QiskitModal
         code={qiskitCode}

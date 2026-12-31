@@ -1,6 +1,8 @@
 import type { Edge, Node } from "reactflow";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  buildCompileRequest,
+  ModelTranslationError,
   cuMatrixFormatError,
   isZeroIterations,
   measurementBasisError,
@@ -55,6 +57,7 @@ describe("startCompile", () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
+    fetchMock.mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "log").mockImplementation(() => {});
   });
@@ -466,6 +469,41 @@ describe("startCompile", () => {
       maxIterations: null,
       outputIdentifier: "qubo_reg",
     };
+
+    test("reports an invalid matrix only once", () => {
+      let error: unknown;
+      try {
+        buildCompileRequest(
+          {},
+          [
+            array("matrix", "[1,2],[3]"),
+            node(consts.QUBONode, { outputs: [{}] }, "qubo"),
+            node(consts.MeasurementNode, {}, "m"),
+          ],
+          [
+            toQubo,
+            {
+              id: "e1",
+              source: "qubo",
+              sourceHandle: "quantumHandlequboOutput0qubo",
+              target: "m",
+              targetHandle: "quantumHandleMeasurementInput0m",
+            },
+          ],
+          "qasm",
+        );
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(ModelTranslationError);
+      expect((error as ModelTranslationError).issues).toEqual([
+        {
+          nodeId: "qubo",
+          nodeType: consts.QUBONode,
+          description: expect.stringContaining("must be square"),
+        },
+      ]);
+    });
 
     test("leaves the selection of the algorithm to the backend", async () => {
       const request = await quboRequest({});

@@ -7,10 +7,12 @@ import {
   normalizeApiConnector,
   toBackendApiConnector,
 } from "./lib/apiConnector";
+import { failedJobIssues, rejectedRequestIssues } from "./lib/backendErrors";
 import { expandZeroControls } from "./lib/controlValue";
 import { maxErrorForBackend } from "./lib/encodingError";
 import { timeForBackend } from "./lib/matrixEncoding";
 import { evaluateAngle, gateAngleInRadians } from "./lib/gateAngles";
+import type { ModelValidationItem } from "./lib/modelValidation";
 import { graphQubits, isHamiltonian, normalizeOperator } from "./lib/nodeSpecs";
 import { coefficientsFirst } from "./lib/pauliSum";
 import { parseQubo, quboHandle, selectableAlgorithms } from "./lib/qubo";
@@ -20,8 +22,28 @@ type BackendNode = CompileRequest["nodes"][0];
 type BackendEdge = CompileRequest["edges"][0];
 export type StatusResult = components["schemas"]["StatusBody"];
 
+function summarizeIssues(issues: ModelValidationItem[]): string {
+  const more = issues.length > 1 ? ` (and ${issues.length - 1} more)` : "";
+  return `${issues[0]?.description ?? "Unknown error"}${more}`;
+}
+
 /** Raised when the low-code backend reports a job with status "failed". */
-export class BackendJobFailedError extends Error {}
+export class BackendJobFailedError extends Error {
+  constructor(
+    readonly issues: ModelValidationItem[],
+    /** HTTP status code if the request was rejected. */
+    readonly httpStatus?: number,
+  ) {
+    super(summarizeIssues(issues));
+  }
+}
+
+/** Raised when parts of the model cannot be translated for the backend. */
+export class ModelTranslationError extends Error {
+  constructor(readonly issues: ModelValidationItem[]) {
+    super(summarizeIssues(issues));
+  }
+}
 
 /**
  * Returns a BackendJobFailedError if the status response of the low-code backend
@@ -30,12 +52,7 @@ export class BackendJobFailedError extends Error {}
  */
 export function failedJobError(statusData: any): BackendJobFailedError | null {
   if (statusData?.status !== "failed") return null;
-  const problem = statusData.result;
-  const message =
-    (typeof problem === "object" && (problem?.detail || problem?.title)) ||
-    (typeof problem === "string" && problem) ||
-    "The backend reported that the job failed.";
-  return new BackendJobFailedError(message);
+  return new BackendJobFailedError(failedJobIssues(statusData.result));
 }
 
 /**
@@ -81,31 +98,11 @@ export function isPythonImplementation(node: Node): boolean {
   );
 }
 
-export const startCompile = async (
-  baseUrl: string,
-  metadata: any,
-  rawNodes: Node[],
-  rawEdges: Edge[],
-  compilation_target: string,
-  /** Algorithms of the domain profile for QUBO blocks, all if empty. */
-  profileAlgorithms?: string[],
-): Promise<Response> => {
-  return await fetch(new URL("/compile", baseUrl), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(
-      buildCompileRequest(
-        metadata,
-        rawNodes,
-        rawEdges,
-        compilation_target,
-        profileAlgorithms,
-      ),
-    ),
-  });
-};
-
-/** Maps the model to the request of the low-code backend. */
+/**
+ * Translates the model into the request for the low-code backend, without sending it.
+ *
+ * @throws ModelTranslationError with all blocks and connections that cannot be translated
+ */
 export const buildCompileRequest = (
   metadata: any,
   rawNodes: Node[],
@@ -198,29 +195,70 @@ export const buildCompileRequest = (
     return resolveRegisterSize(sourceNode.id, visited);
   }
 
-  return {
+  const issues: ModelValidationItem[] = [];
+  const request = {
     metadata: {
       id: `flow-${Date.now()}`,
       ...metadata,
     },
-    nodes: nodes.filter((x) => !x.parentNode).map(mapNode),
-    edges: edges
-      .filter((e) => !isNestedEdge(e))
-      .filter((e) => {
-        const targetNode = nodes.find((n) => n.id === e.target);
-        if (
-          targetNode &&
-          (targetNode.type === consts.QAOANode ||
-            targetNode.type === consts.VQENode ||
-            targetNode.type === consts.QUBONode)
-        ) {
-          return false;
-        }
-        return true;
-      })
-      .map(mapEdge),
+    nodes: mapNodes(nodes.filter((x) => !x.parentNode)),
+    edges: mapEdges(
+      edges
+        .filter((e) => !isNestedEdge(e))
+        .filter((e) => {
+          const targetNode = nodes.find((n) => n.id === e.target);
+          if (
+            targetNode &&
+            (targetNode.type === consts.QAOANode ||
+              targetNode.type === consts.VQENode ||
+              targetNode.type === consts.QUBONode)
+          ) {
+            return false;
+          }
+          return true;
+        }),
+    ),
     compilation_target: compilation_target,
   } satisfies CompileRequest;
+  if (issues.length > 0) throw new ModelTranslationError(issues);
+  return request;
+
+  /** Translates the items and collects the errors of those that cannot be translated. */
+  function translate<T, R>(
+    items: T[],
+    mapItem: (item: T) => R,
+    affectedNode: (item: T) => Node | undefined,
+  ): R[] {
+    return items.flatMap((item) => {
+      try {
+        return [mapItem(item)];
+      } catch (error) {
+        const node = affectedNode(item);
+        const nodeId = node?.id ?? null;
+        const description =
+          error instanceof Error ? error.message : String(error);
+        // a block and its connections can fail for the same reason
+        if (
+          !issues.some(
+            (i) => i.nodeId === nodeId && i.description === description,
+          )
+        ) {
+          issues.push({ nodeId, nodeType: node?.type ?? "flow", description });
+        }
+        return [];
+      }
+    });
+  }
+
+  function mapNodes(items: Node[]): BackendNode[] {
+    return translate(items, mapNode, (node) => node);
+  }
+
+  function mapEdges(items: Edge[]): BackendEdge[] {
+    return translate(items, mapEdge, (edge) =>
+      nodes.find((n) => n.id === edge.source),
+    );
+  }
 
   /** Value of the data block connected to an input, undefined if there is none. */
   function connectedValue(
@@ -728,12 +766,10 @@ export const buildCompileRequest = (
             ? { iterations: parseInt(condition, 10) }
             : { condition }),
           block: {
-            nodes: nodes
-              .filter((x) => x.parentNode === node.id)
-              .map((x) => mapNode(x)) as any,
-            edges: edges
-              .filter((x) => isEdgeWithin(x, node.id))
-              .map((x) => mapEdge(x)),
+            nodes: mapNodes(
+              nodes.filter((x) => x.parentNode === node.id),
+            ) as any,
+            edges: mapEdges(edges.filter((x) => isEdgeWithin(x, node.id))),
           },
         };
       }
@@ -750,26 +786,26 @@ export const buildCompileRequest = (
           type: "if-then-else",
           condition: node.data?.condition || "true",
           thenBlock: {
-            nodes: thenNodes.map(mapNode) as any,
-            edges: edges
-              .filter(
+            nodes: mapNodes(thenNodes) as any,
+            edges: mapEdges(
+              edges.filter(
                 (e) =>
                   e.source &&
                   e.target &&
                   (thenNodeIds.has(e.source) || thenNodeIds.has(e.target)),
-              )
-              .map(mapEdge),
+              ),
+            ),
           },
           elseBlock: {
-            nodes: elseNodes.map(mapNode) as any,
-            edges: edges
-              .filter(
+            nodes: mapNodes(elseNodes) as any,
+            edges: mapEdges(
+              edges.filter(
                 (e) =>
                   e.source &&
                   e.target &&
                   (elseNodeIds.has(e.source) || elseNodeIds.has(e.target)),
-              )
-              .map(mapEdge),
+              ),
+            ),
           },
         };
       }
@@ -863,7 +899,9 @@ export const buildCompileRequest = (
         };
       }
     }
-    throw new Error(`Unsupported node ${node.type} (${node.data.label})`);
+    throw new Error(
+      `"${node.data.label ?? node.type}" cannot be transformed without an implementation.`,
+    );
   }
 
   function isNestedEdge(edge: Edge): boolean {
@@ -1098,6 +1136,46 @@ export const buildCompileRequest = (
       size: Number.isNaN(parsedSize) ? null : parsedSize,
     };
   }
+};
+
+/**
+ * Sends the model to the low-code backend.
+ *
+ * @throws BackendJobFailedError if the backend rejects the request
+ */
+export const startCompile = async (
+  baseUrl: string,
+  metadata: any,
+  rawNodes: Node[],
+  rawEdges: Edge[],
+  compilation_target: string,
+  /** Algorithms of the domain profile for QUBO blocks, all if empty. */
+  profileAlgorithms?: string[],
+): Promise<Response> => {
+  const request = buildCompileRequest(
+    metadata,
+    rawNodes,
+    rawEdges,
+    compilation_target,
+    profileAlgorithms,
+  );
+
+  const response = await fetch(new URL("/compile", baseUrl), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  }).catch(() => {
+    throw new Error(`No answer from the backend at ${baseUrl}. Is it running?`);
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    console.error("Backend rejected the request:", response.status, body);
+    throw new BackendJobFailedError(
+      rejectedRequestIssues(response.status, body, request),
+      response.status,
+    );
+  }
+  return response;
 };
 
 /**

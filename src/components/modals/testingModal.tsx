@@ -19,6 +19,7 @@ import {
   mulberry32,
 } from "./testingErrors";
 import {
+  BackendJobFailedError,
   failedJobError,
   isPythonImplementation,
   startCompile,
@@ -467,6 +468,15 @@ function compilationTargetFor(model: TestModel): string {
   return needsWorkflow ? "workflow" : "qasm";
 }
 
+/** All reasons why the backend rejected a request, in one line for the report. */
+function rejectionMessage(error: BackendJobFailedError): string {
+  const reasons = error.issues.map(({ nodeId, nodeType, description }) => {
+    const block = nodeId ? `${nodeType} (${nodeId}): ` : "";
+    return block + description.replaceAll("\n", ", ");
+  });
+  return `Request rejected (HTTP ${error.httpStatus}): ${reasons.join("; ")}`;
+}
+
 async function compileOnBackend(
   endpoint: string,
   model: TestModel,
@@ -478,13 +488,6 @@ async function compileOnBackend(
     model.edges,
     compilationTargetFor(model),
   );
-  if (!response.ok) {
-    const text = await response.text();
-    return {
-      accepted: false,
-      message: `HTTP ${response.status}: ${text.slice(0, 500)}`,
-    };
-  }
   const { uuid } = await response.json();
   for (let attempt = 0; attempt < 60; attempt++) {
     const statusResponse = await fetch(`${endpoint}/status/${uuid}`);
@@ -692,7 +695,10 @@ export const TestingModal = ({
         } catch (e) {
           backend = {
             accepted: false,
-            message: `Backend not reachable: ${(e as Error).message}`,
+            message:
+              e instanceof BackendJobFailedError
+                ? rejectionMessage(e)
+                : `Backend not reachable: ${(e as Error).message}`,
           };
         }
       }

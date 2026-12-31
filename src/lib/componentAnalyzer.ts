@@ -543,8 +543,6 @@ export async function analyzeComponents(
           profileAlgorithms,
         );
 
-        if (!response.ok) throw new Error(`Backend error: ${response.status}`);
-
         const data = await response.json();
         const uuid = data.uuid;
         if (!uuid) throw new Error("No UUID from backend");
@@ -663,9 +661,9 @@ async function pollForResult(
       status === "ERROR" ||
       status === "error"
     ) {
-      // the reason of the backend, e.g. an input with the wrong size
       throw (
-        failedJobError(statusData) ?? new Error(`Backend job failed: ${status}`)
+        failedJobError(statusData) ??
+        new Error(`Backend job failed: ${status}`)
       );
     }
   }
