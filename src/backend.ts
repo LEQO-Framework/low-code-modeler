@@ -86,6 +86,22 @@ export const startCompile = async (
   rawEdges: Edge[],
   compilation_target: string,
 ): Promise<Response> => {
+  return await fetch(new URL("/compile", baseUrl), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(
+      buildCompileRequest(metadata, rawNodes, rawEdges, compilation_target),
+    ),
+  });
+};
+
+/** Maps the model to the request of the low-code backend. */
+export const buildCompileRequest = (
+  metadata: any,
+  rawNodes: Node[],
+  rawEdges: Edge[],
+  compilation_target: string,
+): CompileRequest => {
   // 1. Deep clone nodes to safely inject missing parentNodes based on visual geometry
   let nodes = rawNodes.map((n) => ({ ...n, data: { ...n.data } }));
 
@@ -170,32 +186,28 @@ export const startCompile = async (
     return resolveRegisterSize(sourceNode.id, visited);
   }
 
-  return await fetch(new URL("/compile", baseUrl), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      metadata: {
-        id: `flow-${Date.now()}`,
-        ...metadata,
-      },
-      nodes: nodes.filter((x) => !x.parentNode).map(mapNode),
-      edges: edges
-        .filter((e) => !isNestedEdge(e))
-        .filter((e) => {
-          const targetNode = nodes.find((n) => n.id === e.target);
-          if (
-            targetNode &&
-            (targetNode.type === consts.QAOANode ||
-              targetNode.type === consts.VQENode)
-          ) {
-            return false;
-          }
-          return true;
-        })
-        .map(mapEdge),
-      compilation_target: compilation_target,
-    } satisfies CompileRequest),
-  });
+  return {
+    metadata: {
+      id: `flow-${Date.now()}`,
+      ...metadata,
+    },
+    nodes: nodes.filter((x) => !x.parentNode).map(mapNode),
+    edges: edges
+      .filter((e) => !isNestedEdge(e))
+      .filter((e) => {
+        const targetNode = nodes.find((n) => n.id === e.target);
+        if (
+          targetNode &&
+          (targetNode.type === consts.QAOANode ||
+            targetNode.type === consts.VQENode)
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .map(mapEdge),
+    compilation_target: compilation_target,
+  } satisfies CompileRequest;
 
   /** Value of the data block connected to an input, undefined if there is none. */
   function connectedValue(
