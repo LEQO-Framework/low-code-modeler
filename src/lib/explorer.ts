@@ -165,8 +165,8 @@ const rotation = (axis: string): SimpleExplanation => ({
 });
 
 const controlled = (action: string): SimpleExplanation => ({
-  hint: "Acts only if the control is 1",
-  text: `Works on two qubits, the control and the target. If the control is 1, ${action} the target. If it is 0, nothing happens. If the control is in a superposition, the two qubits can become entangled, so their results depend on each other.`,
+  hint: `If the top qubit is 1, ${action} the bottom one. If it is 0, nothing happens.`,
+  text: `Works on two qubits, the control (top) and the target (bottom). If the control is 1, ${action} the target. If it is 0, nothing happens. If the control is in a superposition, the two qubits can become entangled, so their results depend on each other.`,
 });
 
 /** Explanations for beginners, by the label of the block. */
@@ -216,8 +216,8 @@ const SIMPLE_EXPLANATIONS: Record<string, SimpleExplanation> = {
     text: `Turns the qubit around the Z-axis by the angle you enter. How likely 0 and 1 are stays the same, only the phase changes. ${PHASE_NOTE}`,
   },
   CNOT: {
-    hint: "Flips the target if the control is 1",
-    text: "Works on two qubits, the control and the target. If the control is 1, the target is flipped. If you put an H on the control first, the two qubits become entangled: when both start as 0, their measurement results are always equal.",
+    hint: "If the top qubit is 1, the bottom one flips. If it is 0, nothing happens.",
+    text: "Works on two qubits, the control (top) and the target (bottom). If the control is 1, the target is flipped: 0 becomes 1 and 1 becomes 0. If it is 0, nothing happens. If you put an H on the control first, the two qubits become entangled: when both start as 0, their measurement results are always equal.",
   },
   CY: controlled("the Y block is applied to"),
   CZ: controlled("the Z block is applied to"),
@@ -231,12 +231,12 @@ const SIMPLE_EXPLANATIONS: Record<string, SimpleExplanation> = {
     text: "Exchanges the states of two qubits: afterwards, the first one has the state of the second one and the other way round.",
   },
   Toffoli: {
-    hint: "Flips the target if both controls are 1",
-    text: "Works on three qubits, two controls and a target. The target is only flipped if both controls are 1, like an AND in classical computing.",
+    hint: "If the top and middle qubits are 1, the bottom one flips. Otherwise, nothing happens.",
+    text: "Works on three qubits, two controls (top and middle) and a target (bottom). The target is only flipped if both controls are 1, like an AND in classical computing. Otherwise, nothing happens.",
   },
   CSWAP: {
-    hint: "Exchanges two qubits if the control is 1",
-    text: "Works on three qubits, a control and two targets. The two targets are only exchanged if the control is 1.",
+    hint: "If the top qubit is 1, the two lower ones are exchanged. If it is 0, nothing happens.",
+    text: "Works on three qubits, a control (top) and two targets (below). The two targets are only exchanged if the control is 1. If it is 0, nothing happens.",
   },
   Measurement: {
     hint: "Reads out the result as 0 or 1",
