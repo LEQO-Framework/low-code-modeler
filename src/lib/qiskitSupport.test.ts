@@ -134,7 +134,7 @@ test.each([
 });
 
 test("checks the request of a model", () => {
-  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
   const node = (id: string, type: string, data: object) =>
     ({ id, type, position: { x: 0, y: 0 }, data }) as Node;
   const nodes = [

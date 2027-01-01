@@ -51,6 +51,15 @@ import {
   selectsQpu,
 } from "./lib/qubo";
 import { buildTemplateInsertion } from "./lib/templateInsert";
+import {
+  withProfileBlockFields,
+  withProfileBlockFiles,
+} from "./lib/domainBlockFields";
+import {
+  profileOfModel,
+  rememberModelProfile,
+  withResultsForm,
+} from "./lib/resultsForm";
 import { useShallow } from "zustand/react/shallow";
 import { findNodeDefinition, handleDragOver } from "./lib/utils";
 import useKeyBindings from "./hooks/useKeyBindings";
@@ -1755,7 +1764,7 @@ If none apply, return { "algorithms": [] }.
       overwriteFlow(structuredClone(tutorial));
       await waitFor(
         `.react-flow__node[data-id="${EXAMPLE_NUMBER_ID}"]`,
-      ).catch(() => {});
+      ).catch(() => undefined);
     },
     completeExample: async () => {
       const { nodes, updateNodeValues } = useStore.getState();
@@ -2038,7 +2047,11 @@ If none apply, return { "algorithms": [] }.
       const response = await startCompile(
         lowcodeBackendEndpoint,
         validMetadata,
-        compileInput.nodes,
+        // implementations get the files of their block in the domain profile
+        withProfileBlockFiles(
+          compileInput.nodes,
+          allDomainProfiles.find((p) => p.name === domainProfile),
+        ),
         compileInput.edges,
         target,
         profileAlgorithms(useStore.getState()),
@@ -2049,6 +2062,10 @@ If none apply, return { "algorithms": [] }.
       const uuid = jsonData["uuid"];
       let location = jsonData["result"];
       const statusUrl = `${lowcodeBackendEndpoint}/status/${uuid}`;
+      // the workflow is deployed later, with the results form of this profile
+      if (target === "workflow" && uuid) {
+        rememberModelProfile(uuid, domainProfile);
+      }
 
       console.log("Initial compile response:", jsonData);
 
@@ -4056,16 +4073,22 @@ If none apply, return { "algorithms": [] }.
         [grover]: grover_algorithm,
         [quantum_k_means]: quantum_k_means_algorithm,
       };
-      let templateFlow = builtInTemplates[label];
+      // user templates and templates of domain profiles bring their model along, they
+      // can have the name of a built-in template
+      const rawTemplateFlow = event.dataTransfer.getData(
+        "application/reactflow/templateFlowData",
+      );
+      let templateFlow = rawTemplateFlow
+        ? JSON.parse(rawTemplateFlow)
+        : builtInTemplates[label];
+      // blocks of the template use the implementations of the active domain profile
+      templateFlow = withProfileBlockFields(
+        templateFlow,
+        allDomainProfiles.find((p) => p.name === domainProfile),
+      );
       if (!templateFlow && label.startsWith(custom_template)) {
-        const raw = event.dataTransfer.getData(
-          "application/reactflow/templateFlowData",
-        );
-        templateFlow = raw ? JSON.parse(raw) : null;
-        if (!templateFlow) {
-          console.error(`User Template ${label} not found.`);
-          return;
-        }
+        console.error(`User Template ${label} not found.`);
+        return;
       }
       if (templateFlow) {
         if (!reactFlowInstance || !reactFlowWrapper?.current) return;
@@ -4165,6 +4188,8 @@ If none apply, return { "algorithms": [] }.
       cursors,
       setTypeError,
       addNodeToCanvas,
+      allDomainProfiles,
+      domainProfile,
     ],
   );
 
@@ -5811,7 +5836,11 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
     }
   }, [reactFlowInstance, showToast]);
 
-  async function deployWorkflowToCamunda(workflowName, workflowXml) {
+  async function deployWorkflowToCamunda(
+    workflowName: string,
+    workflowXml: string,
+    resultsForm?: string,
+  ) {
     console.log("Deploying workflow to Camunda Engine");
 
     // add required form data fields
@@ -5827,9 +5856,16 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
     }
     console.log(workflowXml);
 
+    // the "Analyze Results" task uses the form of the domain profile, if it has one
+    const { xml: deployedXml, formFile } = withResultsForm(
+      workflowXml,
+      resultsForm,
+    );
+
     // add diagram to the body
-    const bpmnFile = new File([workflowXml], fileName, { type: "text/xml" });
+    const bpmnFile = new File([deployedXml], fileName, { type: "text/xml" });
     form.append("data", bpmnFile);
+    if (formFile) form.append(formFile.name, formFile);
 
     // make the request and wait for the response of the deployment endpoint
     try {
@@ -6530,6 +6566,7 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
         }
         onSaveProfiles={handleSaveDomainProfileList}
         onDuplicateProfile={handleDuplicateDomainProfile}
+        getCurrentModel={() => ({ ...reactFlowInstance?.toObject(), metadata })}
         showExample={isProfileExample}
       />
 
@@ -6613,7 +6650,12 @@ VALUES ('${ids.fileId}', '${ids.fileImplementationId}');
                 );
                 return;
               }
-              await deployWorkflowToCamunda("process-workflow", boundWorkflow);
+              await deployWorkflowToCamunda(
+                "process-workflow",
+                boundWorkflow,
+                profileOfModel(item.uuid, allDomainProfiles, domainProfile)
+                  ?.resultsForm,
+              );
               return;
             }
 

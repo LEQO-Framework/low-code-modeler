@@ -73,6 +73,64 @@ export function implementationLanguage(node: Node): "openqasm" | "python" {
   return language === "python" ? "python" : "openqasm";
 }
 
+/** Value of a property of a domain profile block, converted to its type. */
+function typedPropertyValue(type: string | undefined, value: unknown): unknown {
+  const text = String(value ?? "").trim();
+  switch ((type ?? "").toLowerCase()) {
+    case "int":
+    case "integer":
+    case "long":
+    case "number":
+    case "float":
+    case "double":
+      return text !== "" && Number.isFinite(Number(text)) ? Number(text) : text;
+    case "boolean":
+      return text.toLowerCase() === "true";
+    default:
+      return text;
+  }
+}
+
+/**
+ * The literal a data type block of a domain profile is compiled to (its literalType):
+ * the value of its (first) property as int or float, or all property values as JSON
+ * text. In the workflow the literal becomes a process variable named after the
+ * output identifier of the block.
+ */
+export function editableLiteral(node: Node): BackendNode {
+  const properties: { name: string; type?: string }[] =
+    node.data.properties ?? [];
+  const values = node.data.propertyValues ?? {};
+  const first = properties[0];
+  switch (node.data.literalType) {
+    case "int":
+      return {
+        id: node.id,
+        type: "int",
+        value: Math.trunc(Number(values[first?.name])),
+      } as BackendNode;
+    case "float":
+      return {
+        id: node.id,
+        type: "float",
+        value: Number(values[first?.name]),
+      } as BackendNode;
+    default:
+      return {
+        id: node.id,
+        type: "string",
+        value: JSON.stringify(
+          Object.fromEntries(
+            properties.map((p) => [
+              p.name,
+              typedPropertyValue(p.type, values[p.name]),
+            ]),
+          ),
+        ),
+      } as BackendNode;
+  }
+}
+
 /** Python implementations cannot be transformed into OpenQASM, only into a workflow. */
 export function isPythonImplementation(node: Node): boolean {
   return (
@@ -272,6 +330,12 @@ export const buildCompileRequest = (
         language,
         // pip requirements of a python implementation (uploaded or entered)
         ...(isPython && requirements ? { requirements } : {}),
+        // files of the implementation (name -> base64), put next to its code
+        ...(isPython &&
+        node.data.files &&
+        Object.keys(node.data.files).length > 0
+          ? { files: node.data.files }
+          : {}),
         // environment variables of the service container (.env lines)
         ...(isPython && environment ? { environment } : {}),
         // values of the @property variables, the others become workflow variables
@@ -284,6 +348,10 @@ export const buildCompileRequest = (
     switch (node.type) {
       // Boundary Nodes
       case consts.EditableNode:
+        // data types of a domain profile that map to a literal (e.g. Iteration -> int)
+        if (node.data.isDataType && node.data.literalType) {
+          return editableLiteral(node);
+        }
         return {
           id: node.id,
           type: "editableNode",

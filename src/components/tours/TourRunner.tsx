@@ -16,7 +16,7 @@ const stepsFor = (id: TourId, mainSteps: TourStep[]) =>
 /** Scrolls the target of a step into view and marks it. */
 const showTarget = async (step: TourStep, timeout: number) => {
   const selector = String(step.target);
-  await waitFor(selector, timeout).catch(() => {});
+  await waitFor(selector, timeout).catch(() => undefined);
   if (step.placement !== "center") {
     document
       .querySelector(selector)

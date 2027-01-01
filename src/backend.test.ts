@@ -56,7 +56,7 @@ describe("startCompile", () => {
 
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
-    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -392,7 +392,7 @@ describe("startCompile", () => {
       [{ problem: "MaxCut" }, "", null],
       [{ problem: "MaxCut" }, "[[0,1", null],
     ])("computes the qubits of %j on %j", async (data, edges, size) => {
-      vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
       const request = await requestFor(
         [
           array("graph", edges),

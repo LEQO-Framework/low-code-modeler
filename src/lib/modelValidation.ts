@@ -15,6 +15,7 @@ import {
 } from "./apiConnector";
 import { evaluateAngle } from "./gateAngles";
 import { propertyErrors } from "./propertyConstraints";
+import { computeValues } from "./computedValues";
 import {
   CONTENT_TYPE_EXTENSIONS,
   DATA_TYPE_NODE_TYPE,
@@ -607,6 +608,23 @@ export function validateModelStructure(flow: any): ModelValidationResult {
           );
         },
       );
+
+      // Computed values of the domain profile (e.g. the qubits of the phase
+      // retrieval MPS): their warnings, and errors in their formulas.
+      if (node.data?.computedValues) {
+        const result = computeValues(
+          node.data.computedValues,
+          node.id,
+          nodes,
+          validEdges,
+        );
+        result.warnings.forEach((problem) =>
+          warn(node, `${nodeName(node)}: ${problem}`),
+        );
+        result.errors.forEach((problem) =>
+          warn(node, `${nodeName(node)}: invalid formula of the domain profile, ${problem}`),
+        );
+      }
     }
 
     // Custom operators: requirements file or API connector.

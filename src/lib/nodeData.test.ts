@@ -45,6 +45,22 @@ describe("createNodeData", () => {
     expect(data).toMatchObject(optional);
   });
 
+  it("copies the implementation of a domain block, python by default", () => {
+    const fields = {
+      implementation: "# @output y\ny = 1",
+      requirements: "numpy",
+      literalType: "int",
+      computedValues: { values: [] },
+    };
+    expect(
+      createNodeData(
+        { label: "Optimizer", type: consts.EditableNode, ...fields },
+        null,
+        "degree",
+      ),
+    ).toMatchObject({ ...fields, implementationLanguage: "python" });
+  });
+
   it("gives only gates with an angle the preferred unit", () => {
     const gate = (label: string) =>
       createNodeData({ label, type: consts.GateNode }, null, "radian");

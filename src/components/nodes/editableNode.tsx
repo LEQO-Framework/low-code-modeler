@@ -8,6 +8,10 @@ import { cn } from "@/lib/utils";
 import { classicalConstructColor, quantumConstructColor } from "@/constants";
 import { awareness } from "@/yjs";
 import { propertyErrors as propertyErrorsOf } from "@/lib/propertyConstraints";
+import {
+  ComputedValuesDefinition,
+  computeValues,
+} from "@/lib/computedValues";
 
 const selector = (state: any) => ({
   selectedNode: state.selectedNode,
@@ -427,6 +431,16 @@ export const EditableNode = memo((node: Node) => {
           </div>
         )}
 
+        {/* values computed by formulas of the domain profile */}
+        {data.computedValues && (
+          <ComputedValuesPanel
+            definition={data.computedValues}
+            nodeId={node.id}
+            nodes={nodes}
+            edges={edges}
+          />
+        )}
+
         {/* Outputs */}
         <div className="mt-2 flex flex-col">
           {outputPorts.map((port, index) => (
@@ -441,3 +455,67 @@ export const EditableNode = memo((node: Node) => {
 });
 
 EditableNode.displayName = "EditableNode";
+
+/**
+ * Computed values of the block, defined by its domain profile (e.g. the qubits needed
+ * for the configured image size and bond dimension), with the warnings of the profile.
+ */
+function ComputedValuesPanel({
+  definition,
+  nodeId,
+  nodes,
+  edges,
+}: {
+  definition: ComputedValuesDefinition;
+  nodeId: string;
+  nodes: any[];
+  edges: any[];
+}) {
+  const result = computeValues(definition, nodeId, nodes, edges);
+
+  if (result.missing.length > 0 || result.errors.length > 0) {
+    const sources = Object.entries(definition.inputs ?? {})
+      .filter(([name]) => result.missing.includes(name))
+      .map(([, input]) =>
+        input.block === "self" ? `"${input.property}"` : input.block,
+      );
+    return (
+      <div className="mx-4 mt-3 rounded-md border border-dashed border-gray-400 px-3 py-2 text-xs text-gray-600">
+        {result.errors.length > 0
+          ? `Error in the domain profile: ${result.errors.join("; ")}`
+          : `Connect ${[...new Set(sources)].join(" and ")} to see the ${(
+              definition.title ?? "computed values"
+            ).toLowerCase()}.`}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        "mx-4 mt-3 rounded-md border px-3 py-2 text-xs leading-relaxed",
+        result.warnings.length > 0
+          ? "border-amber-400 bg-amber-50 text-amber-900"
+          : "border-gray-300 bg-gray-50 text-gray-800",
+      )}
+    >
+      {definition.title && (
+        <div className="font-semibold">{definition.title}</div>
+      )}
+      {result.lines.map((line, index) => (
+        <div key={index}>
+          {line
+            .split(/\*\*(.*?)\*\*/g)
+            .map((part, i) =>
+              i % 2 === 1 ? <strong key={i}>{part}</strong> : part,
+            )}
+        </div>
+      ))}
+      {result.warnings.map((warning) => (
+        <div key={warning} className="mt-1">
+          ⚠ {warning}
+        </div>
+      ))}
+    </div>
+  );
+}
