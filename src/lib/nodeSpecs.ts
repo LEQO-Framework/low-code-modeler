@@ -697,7 +697,13 @@ interface PluginInput {
 
 function pluginSpec(
   label: string,
-  outputs: { identifier: string; outputType: string; dataOutput: any },
+  outputs: {
+    identifier: string;
+    outputType: string;
+    dataOutput: any;
+    /** A second result without a port on the block. */
+    plot?: any;
+  },
   inputs: PluginInput[],
   options: TestableOption[] = [],
   extraData: Record<string, any> = {},
@@ -720,7 +726,10 @@ function pluginSpec(
         content_type: i.content_type,
         required: i.required,
       })),
-      dataOutputs: [outputs.dataOutput],
+      dataOutputs: [
+        outputs.dataOutput,
+        ...(outputs.plot ? [outputs.plot] : []),
+      ],
     },
     width: 320,
     height,
@@ -805,6 +814,16 @@ const labelsOutput = (name = "Predicted Labels") => ({
     required: true,
   },
 });
+
+const K_MEANS_OUTPUT = {
+  ...labelsOutput("Cluster Labels"),
+  plot: {
+    name: "Visualization",
+    data_type: "plot",
+    content_type: ["text/html"],
+    required: false,
+  },
+};
 
 // --- Operators ---
 
@@ -1086,7 +1105,7 @@ function classicalClusteringSpec(
   const algorithms = ["k-means", "k-medoids", "optics"];
   const spec = pluginSpec(
     "Classical Clustering",
-    labelsOutput("Cluster Labels"),
+    algorithm === "k-means" ? K_MEANS_OUTPUT : labelsOutput("Cluster Labels"),
     [fileInput("entityPointsUrl", "Entity Points"), ...inputs],
     [
       {
@@ -1996,7 +2015,7 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
   // ===== Machine Learning: Quantum =====
   pluginSpec(
     "Quantum Clustering",
-    labelsOutput("Cluster Labels"),
+    K_MEANS_OUTPUT,
     [
       fileInput("entityPointsUrl", "Entity Points"),
       scalarInput("numberOfClusters", "Number of Clusters", "int", "number"),
@@ -2257,4 +2276,16 @@ export function findNodeSpec(node: any): TestableNodeSpec | undefined {
     byPluginName ??
     (candidates.length === 1 ? candidates[0] : undefined)
   );
+}
+
+/** The ports of a new machine learning block. */
+export function pluginPorts(pluginName: string, clusteringAlgorithm?: string) {
+  const spec = findNodeSpec({
+    type: PLUGIN_NODE_TYPE,
+    data: { pluginName, clusteringAlgorithm },
+  });
+  return {
+    dataInputs: spec?.defaultData.dataInputs ?? [],
+    dataOutputs: spec?.defaultData.dataOutputs ?? [],
+  };
 }

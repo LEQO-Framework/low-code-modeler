@@ -1,11 +1,14 @@
 import { expect, test } from "vitest";
 import { buildCanvasFlow } from "@/components/modals/testingModal";
+import { categories } from "@/components/panels/categories";
+import * as consts from "@/constants";
 import { validateModelStructure } from "./modelValidation";
 import {
   checkSchmidtStateVector,
   encodingKind,
   findNodeSpec,
   normalizeOperator,
+  pluginPorts,
   resolvePool,
 } from "./nodeSpecs";
 
@@ -101,6 +104,43 @@ test.each([
     expect(validateModelStructure(flowObj).errors).toEqual([]);
   },
 );
+
+const paletteEntries = (content: any): any[] =>
+  Array.isArray(content)
+    ? content
+    : Object.values(content ?? {}).flatMap(paletteEntries);
+const mlBlocks: string[] = Object.values(categories)
+  .flatMap((category) => paletteEntries(category.content))
+  .filter((entry) => entry.type === consts.PluginNode)
+  .map((entry) => entry.label);
+
+test("the palette has ten machine learning blocks", () => {
+  expect(mlBlocks).toHaveLength(10);
+});
+
+test.each(mlBlocks)("%s has ports with unique names", (label) => {
+  const { dataInputs, dataOutputs } = pluginPorts(label);
+  const names = dataInputs.map((input: any) => input.parameter);
+  expect(names).not.toEqual([]);
+  expect(names).toEqual([...new Set(names.map((n: string) => n.trim()))]);
+  expect(dataOutputs).not.toEqual([]);
+});
+
+test("the ports of k-means are the same after switching the algorithm", () => {
+  expect(pluginPorts("Classical Clustering", "k-means")).toEqual(
+    pluginPorts("Classical Clustering"),
+  );
+});
+
+test.each([
+  ["Quantum Clustering", "k-means", ["Cluster Labels", "Visualization"]],
+  ["Classical Clustering", "k-means", ["Cluster Labels", "Visualization"]],
+  ["Classical Clustering", "k-medoids", ["Cluster Labels"]],
+  ["Classical Clustering", "optics", ["Cluster Labels"]],
+])("the outputs of %s (%s) are %j", (label, algorithm, outputs) => {
+  const { dataOutputs } = pluginPorts(label, algorithm);
+  expect(dataOutputs.map((output: any) => output.name)).toEqual(outputs);
+});
 
 test("normalizeOperator replaces the old comparison operator", () => {
   expect(normalizeOperator("=")).toBe("==");

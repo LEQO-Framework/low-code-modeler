@@ -8,6 +8,7 @@ import {
   correctClusteringBlock,
   missingClusteringSettings,
 } from "@/lib/clustering";
+import { pluginPorts } from "@/lib/nodeSpecs";
 import { classicalConstructColor, quantumConstructColor } from "@/constants";
 import OutputPort from "../utils/outputPort";
 import { awareness } from "@/yjs";
@@ -396,140 +397,10 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
               onChange={(e) => {
                 const newAlgorithm = e.target.value;
 
-                // Full input/output specs per algorithm
-                const algorithmInputs: Record<string, PluginInputMetadata[]> = {
-                  "k-means": [
-                    {
-                      parameter: "entityPointsUrl",
-                      data_type: "entity/vector",
-                      content_type: ["application/json", "text/csv"],
-                      required: true,
-                    },
-                    {
-                      parameter: "numberOfClusters",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "maxIterations",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "relativeResidual",
-                      data_type: "float",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                  ],
-                  "k-medoids": [
-                    {
-                      parameter: "entityPointsUrl",
-                      data_type: "entity/vector",
-                      content_type: ["application/json", "text/csv"],
-                      required: true,
-                    },
-                    {
-                      parameter: "numberOfClusters",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "maxIterations",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                  ],
-                  optics: [
-                    {
-                      parameter: "entityPointsUrl",
-                      data_type: "entity/vector",
-                      content_type: ["application/json", "text/csv"],
-                      required: true,
-                    },
-                    {
-                      parameter: "minClusterSize",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "leafSize",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-
-                    {
-                      parameter: "minSteepness",
-                      data_type: "float",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "minSamples",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "maxDistance",
-                      data_type: "float",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "epsilon",
-                      data_type: "float",
-                      content_type: ["text/plain"],
-                      required: false,
-                    },
-                  ],
-                };
-                const algorithmOutputs: Record<string, PluginOutputMetadata[]> =
-                  {
-                    "k-means": [
-                      {
-                        name: "Cluster Labels",
-                        data_type: "entity/label",
-                        content_type: ["application/json"],
-                        required: true,
-                      },
-                      {
-                        name: "Visualization",
-                        data_type: "plot",
-                        content_type: ["text/html"],
-                        required: false,
-                      },
-                    ],
-                    "k-medoids": [
-                      {
-                        name: "Cluster Labels",
-                        data_type: "entity/label",
-                        content_type: ["application/json"],
-                        required: true,
-                      },
-                    ],
-                    optics: [
-                      {
-                        name: "Cluster Labels",
-                        data_type: "entity/label",
-                        content_type: ["application/json"],
-                        required: true,
-                      },
-                    ],
-                  };
-
                 const oldInputs: PluginInputMetadata[] =
                   node.data.dataInputs || [];
-                const oldOutputs: PluginOutputMetadata[] =
-                  node.data.dataOutputs || [];
-                const newInputs = algorithmInputs[newAlgorithm] || oldInputs;
-                const newOutputs = algorithmOutputs[newAlgorithm] || oldOutputs;
+                const { dataInputs: newInputs, dataOutputs: newOutputs } =
+                  pluginPorts("Classical Clustering", newAlgorithm);
 
                 // Build parameter-name to old/new index maps
                 const oldParamToIndex: Record<string, number> = {};
