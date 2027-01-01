@@ -44,6 +44,8 @@ export interface RepositoryDomainProfile {
   version: string;
   domainBlocks: Record<string, DomainProfileBlock[]>;
   domainEnums?: Record<string, string[]>;
+  /** HTML of the results form, see lib/resultsForm.ts. */
+  resultsForm?: string;
 }
 
 /** One domain as listed in the repository index. */

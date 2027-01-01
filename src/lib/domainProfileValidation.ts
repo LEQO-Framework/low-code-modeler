@@ -6,6 +6,7 @@
  * so that the editor can mark the offending fields, plus flat lists of errors and
  * warnings for the summaries above the tables.
  */
+import type { ComputedValuesDefinition } from "./computedValues";
 
 import { INTEGER_TYPES, NUMBER_TYPES } from "./propertyConstraints";
 
@@ -58,6 +59,16 @@ export interface EditableNodeProfile {
   properties: NodeProfileProperty[];
   constraints: NodeProfileConstraint[];
   mapping: string[][];
+  /** Values computed from the model by formulas, shown on the block (computedValues.ts). */
+  computedValues?: ComputedValuesDefinition;
+  /** Data types: literal the block compiles to ("int", "float", "json"). */
+  literalType?: string;
+  /** Operators: code run as a service of the workflow, with its pip requirements. */
+  implementation?: string;
+  implementationLanguage?: string;
+  requirements?: string;
+  /** Files of the implementation (file name -> base64 content), e.g. its data. */
+  files?: Record<string, string>;
 
   originalLabel: string;
   originalDescription: string;

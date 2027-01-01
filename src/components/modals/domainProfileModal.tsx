@@ -15,12 +15,18 @@ import {
   Boxes,
   ListPlus,
 } from "lucide-react";
-import { EditableNode } from "@/constants";
+import { EditableNode, templates } from "@/constants";
 import {
   domainBlockHeaderIcon,
   uploadedHeaderIcon,
 } from "@/lib/domainBlockIcon";
 import { DomainProfileRepositoryPicker } from "./domainProfileRepositoryPicker";
+import { BlockImplementationEditor } from "./blockImplementationEditor";
+import { ResultsFormEditor } from "./resultsFormEditor";
+import { ProfileTemplatesEditor } from "./profileTemplatesEditor";
+import type { ProfileTemplate } from "@/lib/profileTemplates";
+import { flowSchematic } from "@/lib/templatePreview";
+import { DOMAIN_BLOCK_FIELDS } from "@/lib/domainBlockFields";
 import { RepositoryDomainProfile } from "../../services/domainProfileRepository";
 import { createPortal } from "react-dom";
 import { v4 as uuid } from "uuid";
@@ -128,7 +134,12 @@ export type DomainProfile = {
   name: string;
   domainBlocks: Record<string, CategoryEntry>;
   domainEnums: Record<string, string[]>;
+  /** HTML of the form that shows the results of a workflow, see lib/resultsForm.ts. */
+  resultsForm?: string;
 };
+
+/** Fields of a block that the editor keeps (the implementation is edited in its own column). */
+const PASSTHROUGH_BLOCK_FIELDS = [...DOMAIN_BLOCK_FIELDS, "files"] as const;
 
 const defaultPortKind = (category: string): PortKind =>
   category === QUANTUM_OPERATORS_CATEGORY ? "quantum" : "classical";
@@ -200,6 +211,13 @@ function toEditableNode(raw: any, fallbackCategory = ""): EditableNodeProfile {
     properties: raw?.properties ?? [],
     constraints: raw?.constraints ?? [],
     mapping: raw?.mapping ?? [[]],
+    // not edited here, but kept when the profile is saved
+    ...Object.fromEntries(
+      PASSTHROUGH_BLOCK_FIELDS.filter((key) => raw?.[key]).map((key) => [
+        key,
+        raw[key],
+      ]),
+    ),
 
     originalLabel: raw?.originalLabel || raw?.label || "",
     originalDescription: raw?.originalDescription || raw?.description || "",
@@ -222,11 +240,41 @@ function toEditableNodes(
   );
 }
 
+/** Templates of a saved profile or of an imported (exported) profile file. */
+function toProfileTemplates(content: any): ProfileTemplate[] {
+  return (Array.isArray(content) ? content : [])
+    .filter((t: any) => t?.label && t?.flowData)
+    .map((t: any) => ({
+      label: t.label,
+      description: t.description ?? "",
+      flowData: t.flowData,
+    }));
+}
+
+function toTemplateCategoryEntry(
+  profileTemplates: ProfileTemplate[],
+): CategoryEntry {
+  return {
+    description: "Ready-made models of the domain.",
+    content: profileTemplates.map((t) => ({
+      label: t.label,
+      type: templates,
+      icon: flowSchematic(t.flowData) ?? "Templates.png",
+      description: t.description,
+      completionGuaranteed: true,
+      compactOptions: [true, false],
+      flowData: t.flowData,
+    })) as any,
+  };
+}
+
 function toEditableNodesFromDomainProfile(
   profile: DomainProfile,
 ): EditableNodeProfile[] {
   return Object.entries(profile.domainBlocks ?? {}).flatMap(
     ([category, entry]: any) => {
+      // templates of a profile are models, not blocks
+      if (category === templates) return [];
       const content = entry?.content ?? [];
 
       return (Array.isArray(content) ? content : []).map((node: any) =>
@@ -1336,6 +1384,7 @@ export default function DomainProfileTableModal({
   onEditProfile,
   onSaveProfiles,
   onDuplicateProfile,
+  getCurrentModel,
   showExample = false,
 }: {
   open: boolean;
@@ -1348,12 +1397,18 @@ export default function DomainProfileTableModal({
   /** Persists the saved-profile list after deleting / reordering */
   onSaveProfiles: (profiles: DomainProfile[]) => void;
   onDuplicateProfile: (index: number) => void;
+  /** The model on the canvas, to add it to the templates of the profile. */
+  getCurrentModel: () => any;
   /** Shows an example instead of the entered profile (tutorial). The input itself is kept. */
   showExample?: boolean;
 }) {
   const [ownNodes, setLocalNodes] = useState<EditableNodeProfile[]>([]);
 
   const [ownEnums, setLocalEnums] = useState<EditableEnumProfile[]>([]);
+  // models offered as templates in the palette
+  const [ownTemplates, setLocalTemplates] = useState<ProfileTemplate[]>([]);
+  // UI of the "Analyze Results" task of the workflows
+  const [ownResultsForm, setResultsForm] = useState<string | undefined>();
 
   const [ownRemovedEnumNames, setRemovedEnumNames] = useState<string[]>([]);
 
@@ -1361,6 +1416,8 @@ export default function DomainProfileTableModal({
 
   const localNodes = showExample ? EXAMPLE_NODES : ownNodes;
   const localEnums = showExample ? EXAMPLE_ENUMS : ownEnums;
+  const localTemplates = showExample ? [] : ownTemplates;
+  const resultsForm = showExample ? undefined : ownResultsForm;
   const removedEnumNames = showExample ? [] : ownRemovedEnumNames;
   const profileName = showExample ? EXAMPLE_PROFILE.name : ownProfileName;
 
@@ -1401,6 +1458,11 @@ export default function DomainProfileTableModal({
   useEffect(() => {
     setRemovedEnumNames([]);
     setDraftProfiles(null);
+
+    setLocalTemplates(
+      toProfileTemplates(initialProfile?.domainBlocks?.[templates]?.content),
+    );
+    setResultsForm(initialProfile?.resultsForm);
 
     if (!open) {
       setLocalNodes([]);
@@ -1480,6 +1542,12 @@ export default function DomainProfileTableModal({
           ...(isOperator && {
             operatorKind: defaultPortKind(node.category),
           }),
+          ...Object.fromEntries(
+            PASSTHROUGH_BLOCK_FIELDS.filter((key) => node[key]).map((key) => [
+              key,
+              node[key],
+            ]),
+          ),
         };
 
         (acc[cat].content as any[]).push(nodeData);
@@ -1489,10 +1557,15 @@ export default function DomainProfileTableModal({
       {} as Record<string, CategoryEntry>,
     );
 
+    if (localTemplates.length > 0) {
+      domainBlocks[templates] = toTemplateCategoryEntry(localTemplates);
+    }
+
     const newProfile: DomainProfile = {
       name: finalName,
       domainBlocks,
       domainEnums,
+      ...(resultsForm && { resultsForm }),
     };
 
     onSave(newProfile);
@@ -1720,6 +1793,10 @@ export default function DomainProfileTableModal({
         name: profile.name,
         nodes,
         domainEnums: profile.domainEnums ?? {},
+        templates: toProfileTemplates(
+          profile.domainBlocks?.[templates]?.content,
+        ),
+        resultsForm: profile.resultsForm,
       },
       null,
       2,
@@ -2068,6 +2145,10 @@ export default function DomainProfileTableModal({
 
                         setLocalNodes(toEditableNodes(profile));
                         setLocalEnums(toEditableEnums(profile.domainEnums));
+                        setLocalTemplates(
+                          toProfileTemplates((profile as any).templates),
+                        );
+                        setResultsForm(profile.resultsForm);
                         setRemovedEnumNames([]);
 
                         setDuplicateWarning(null);
@@ -2110,6 +2191,16 @@ export default function DomainProfileTableModal({
                                 toEditableEnums(json.domainEnums),
                               );
 
+                              setLocalTemplates(
+                                toProfileTemplates(json.templates),
+                              );
+
+                              setResultsForm(
+                                typeof json.resultsForm === "string"
+                                  ? json.resultsForm
+                                  : undefined,
+                              );
+
                               setRemovedEnumNames([]);
 
                               setDuplicateWarning(null);
@@ -2135,6 +2226,8 @@ export default function DomainProfileTableModal({
                             name: profileName,
                             nodes: localNodes,
                             domainEnums: toDomainEnums(localEnums),
+                            templates: localTemplates,
+                            resultsForm,
                           },
                           null,
                           2,
@@ -2269,6 +2362,13 @@ export default function DomainProfileTableModal({
 
                         <th className="p-2 border min-w-[220px]">Mapping</th>
 
+                        <th
+                          className="p-2 border min-w-[200px]"
+                          title="Python code of an operator, executed as a service when the model is transformed into a workflow"
+                        >
+                          Implementation
+                        </th>
+
                         <th className="p-2 border w-10" aria-label="Delete" />
                       </tr>
                     </thead>
@@ -2277,7 +2377,7 @@ export default function DomainProfileTableModal({
                       {localNodes.length === 0 ? (
                         <tr>
                           <td
-                            colSpan={9}
+                            colSpan={10}
                             className="p-12 text-center text-gray-400 italic"
                           >
                             No blocks added yet. Click &quot;Add Domain Block&quot; to
@@ -2470,6 +2570,27 @@ export default function DomainProfileTableModal({
                               />
                             </td>
 
+                            {/* Implementation */}
+                            <td className="p-2 border">
+                              <BlockImplementationEditor
+                                node={node}
+                                isOperator={isOperatorCategory(node.category)}
+                                isDataType={
+                                  node.category === DATA_TYPES_CATEGORY
+                                }
+                                onChange={(fields) =>
+                                  Object.entries(fields).forEach(
+                                    ([field, value]) =>
+                                      updateNode(
+                                        idx,
+                                        field as keyof EditableNodeProfile,
+                                        value,
+                                      ),
+                                  )
+                                }
+                              />
+                            </td>
+
                             {/* Delete */}
                             <td className="p-2 border text-center">
                               <button
@@ -2599,8 +2720,18 @@ export default function DomainProfileTableModal({
                   </table>
                 </div>
               </section>
-        
-            
+
+              <ResultsFormEditor
+                value={resultsForm}
+                onChange={setResultsForm}
+              />
+
+              <ProfileTemplatesEditor
+                value={localTemplates}
+                blocks={localNodes}
+                getCurrentModel={getCurrentModel}
+                onChange={setLocalTemplates}
+              />
             </div>
           )}
         </div>

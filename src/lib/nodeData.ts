@@ -53,5 +53,16 @@ export function createNodeData(
     ...(def?.outputPorts && { outputPorts: def.outputPorts }),
     ...(def?.enumValues && { enumValues: def.enumValues }),
     ...(def?.operatorKind && { operatorKind: def.operatorKind }),
+
+    // values computed by formulas of the domain profile (lib/computedValues.ts)
+    ...(def?.computedValues && { computedValues: def.computedValues }),
+    // domain profile blocks: the literal a data type compiles to, or the code of an
+    // operator that runs as a service of the workflow
+    ...(def?.literalType && { literalType: def.literalType }),
+    ...(def?.implementation && {
+      implementation: def.implementation,
+      implementationLanguage: def.implementationLanguage ?? "python",
+    }),
+    ...(def?.requirements && { requirements: def.requirements }),
   };
 }
