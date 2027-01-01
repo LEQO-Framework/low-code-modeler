@@ -1,6 +1,6 @@
 import { useStore } from "@/config/store";
 import { BlockTitle } from "./experienceLabel";
-import { normalizeOperator } from "@/lib/nodeSpecs";
+import { DEFAULT_OPERATORS, normalizeOperator } from "@/lib/nodeSpecs";
 import { cn } from "@/lib/utils";
 import React, { memo, useEffect, useState } from "react";
 import {
@@ -138,29 +138,11 @@ export const ClassicalOperationNode = memo((node: Node) => {
 
   useEffect(() => {
     updateNodeInternals(node.id);
-    if (node.data.operator === undefined) {
-      if (
-        node.data.label ===
-        consts.classicalLabel + consts.arithmeticOperatorLabel
-      ) {
-        updateNodeValue(node.id, "operator", "+");
-      } else if (
-        node.data.label ===
-        consts.classicalLabel + consts.bitwiseOperatorLabel
-      ) {
-        updateNodeValue(node.id, "operator", "OR");
-      }
-      if (
-        node.data.label ===
-        consts.classicalLabel + consts.comparisonOperatorLabel
-      ) {
-        updateNodeValue(node.id, "operator", "<");
-      } else {
-        updateNodeValue(node.id, "operator", "min");
-      }
-    } else {
-      updateNodeValue(node.id, "operator", node.data.operator);
-    }
+    updateNodeValue(
+      node.id,
+      "operator",
+      node.data.operator ?? DEFAULT_OPERATORS[node.data.label],
+    );
   }, []);
 
   const baseHeight = 400;

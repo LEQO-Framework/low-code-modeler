@@ -571,12 +571,12 @@ const ControlBox = ({
   x,
   y,
   value,
-  isActive = true,
+  isActive,
 }: {
   x: number;
   y: number;
   value: string;
-  isActive?: boolean;
+  isActive: boolean;
 }) => (
   <>
     <rect
@@ -622,10 +622,39 @@ const Lines = ({
   </>
 );
 
-/** Arrow from the value of the control into the box with the action. */
-const ActionArrow = ({ from, to }: { from: number; to: number }) => (
+/** Left edge of the box of each control value: 0 is always on the left, 1 on the right. */
+const VALUE_X = { "0": 4, "1": 54 };
+
+/** Both values of a control at their fixed places, the one the gate acts on stands out. */
+const ControlChoice = ({ y, active }: { y: number; active: string }) => (
+  <>
+    {(["0", "1"] as const).map((value) => (
+      <ControlBox
+        key={value}
+        x={VALUE_X[value]}
+        y={y}
+        value={value}
+        isActive={value === active}
+      />
+    ))}
+    <text x={40} y={y + 18} fontSize={11}>
+      or
+    </text>
+  </>
+);
+
+/** Arrow from the value of the control into the box with the action, centered at x. */
+const ActionArrow = ({
+  x,
+  from,
+  to,
+}: {
+  x: number;
+  from: number;
+  to: number;
+}) => (
   <path
-    d={`M13,${from} h4 V${to - 11} h5 l-7,11 l-7,-11 h5 z`}
+    d={`M${x - 2},${from} h4 V${to - 11} h5 l-7,11 l-7,-11 h5 z`}
     fill={BLUE}
   />
 );
@@ -649,7 +678,8 @@ const SwapLines = ({ top, bottom }: { top: number; bottom: number }) => {
 /**
  * Picture of a controlled gate, read as a sentence: "If top is 1, only bottom flips". The
  * value the gate acts on has an arrow into the box with the action, for the other one
- * nothing happens. "only" tells that the control itself does not change.
+ * nothing happens. "only" tells that the control itself does not change. 0 is always on
+ * the left and 1 on the right, so the side of the arrow alone tells the control value.
  */
 export const ControlledGateIcon = ({
   data,
@@ -668,6 +698,8 @@ export const ControlledGateIcon = ({
   // top of the box with the action, whose middle is next to the port of the target
   const boxY = label === "CSWAP" ? 139 : label === "Toffoli" ? 194 : 116;
   const boxHeight = label === "CSWAP" ? 105 : 78;
+  // the arrow starts at the last control, the text is on the free side next to it
+  const isOnLeft = values[values.length - 1] === "0";
 
   return (
     <svg
@@ -692,13 +724,13 @@ export const ControlledGateIcon = ({
       <text x={40} y={valueY - 6} fontSize={13}>
         If top is
       </text>
-      <ControlBox x={4} y={valueY} value={values[0]} />
+      <ControlChoice y={valueY} active={values[0]} />
       {values.length > 1 ? (
         <>
           <text x={40} y={128} fontSize={12}>
             and middle is
           </text>
-          <ControlBox x={4} y={136} value={values[1]} />
+          <ControlChoice y={136} active={values[1]} />
           {/* below everything else, so that it does not seem to belong to one value */}
           <Lines
             x={40}
@@ -710,32 +742,22 @@ export const ControlledGateIcon = ({
           />
         </>
       ) : (
-        <>
-          <text x={38} y={valueY + 18} fontSize={11}>
-            or
-          </text>
-          <ControlBox
-            x={50}
-            y={valueY}
-            value={values[0] === "0" ? "1" : "0"}
-            isActive={false}
-          />
-          <Lines
-            x={61}
-            y={valueY + 39}
-            distance={10}
-            lines={["nothing", "happens"]}
-            fontSize={10}
-            fill={GRAY}
-          />
-        </>
+        <Lines
+          x={isOnLeft ? 65 : 15}
+          y={valueY + 39}
+          distance={10}
+          lines={["nothing", "happens"]}
+          fontSize={10}
+          fill={GRAY}
+        />
       )}
       <ActionArrow
+        x={isOnLeft ? 15 : 65}
         from={values.length > 1 ? 165 : valueY + 29}
         to={boxY - 1}
       />
       <Lines
-        x={55}
+        x={isOnLeft ? 55 : 25}
         y={boxY - 18}
         distance={12}
         lines={action}

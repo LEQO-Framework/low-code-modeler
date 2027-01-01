@@ -172,7 +172,6 @@ function retypeDataNode(node: any, dataType: string, value: string) {
   node.data.outputTypes = [dataType];
   node.data.value = value;
   node.data.description = `${capitalize(dataType)} input value`;
-  node.data.icon = `PaletteIcon_${capitalize(dataType)}.png`;
 }
 
 function newDataNode(

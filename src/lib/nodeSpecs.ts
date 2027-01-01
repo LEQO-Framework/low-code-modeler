@@ -832,6 +832,18 @@ const BITWISE_OPERATORS = ["|", "&", "~", "^"];
 const COMPARISON_OPERATORS = ["<", ">", "<=", ">=", "==", "!="];
 const MIN_MAX_OPERATORS = ["min", "max"];
 
+/** Operator of a new operator block, by the label of the block. */
+export const DEFAULT_OPERATORS: Record<string, string> = {
+  "Quantum Arithmetic Operator": "+",
+  "Quantum Bitwise Operator": "~",
+  "Quantum Comparison Operator": "<",
+  "Quantum Min & Max Operator": "min",
+  "Classical Arithmetic Operator": "+",
+  "Classical Bitwise Operator": "|",
+  "Classical Comparison Operator": "<",
+  "Classical Min & Max Operator": "min",
+};
+
 /** Older models can store "=" for the comparison operator "==". */
 export function normalizeOperator(operator: any) {
   return operator === "=" ? "==" : operator;

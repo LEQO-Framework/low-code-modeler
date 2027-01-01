@@ -201,7 +201,6 @@ export function collapseStatePreparationGroup(
         compactOptions: [true, false],
         description:
           "Integer value (whole number) or floating-point number (decimal).",
-        icon: "PaletteIcon_Number.png",
         identifiers: [],
         dataType: "number",
         value: String(info.value ?? 0),
@@ -239,10 +238,6 @@ export function collapseStatePreparationGroup(
         compactOptions: [false],
         description:
           "Encodes classical bits into computational basis quantum states.",
-        icon: [
-          "PaletteIcon_BasisEncoding.png",
-          "PaletteIcon_Ancilla_BasisEncoding.png",
-        ],
         identifiers,
         inputTypes: ["number"],
         outputTypes: ["quantum register"],
@@ -265,7 +260,6 @@ export function collapseStatePreparationGroup(
         outputs: [{ identifier: "", size: String(info.size) }],
         compactOptions: [true, false],
         description: "Initializes qubits into a specific quantum state.",
-        icon: ["PaletteIcon_PrepareState.png", "PrepareState.png"],
         identifiers,
         quantumStateName: info.quantumStateName,
         size: String(info.size),

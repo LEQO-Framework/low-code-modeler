@@ -21,6 +21,7 @@ import {
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { nodesConfig } from "./site";
+import { supportStaticRendering } from "./staticState";
 import { v4 as uuid } from "uuid";
 import * as consts from "../constants";
 import {
@@ -305,7 +306,7 @@ function getMeaningfulHistoryData(item) {
 
 // Zustand store with undo/redo logic
 export const useStore = create<RFState>()(
-  persist(
+  supportStaticRendering(persist(
     (set, get) => ({
       nodes: nodesConfig.initialNodes,
       edges: nodesConfig.initialEdges,
@@ -2317,5 +2318,5 @@ export const useStore = create<RFState>()(
         autoConnectOnSameLine: state.autoConnectOnSameLine,
       }),
     },
-  ),
+  )),
 );

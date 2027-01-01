@@ -9,7 +9,7 @@
  * Blocks on the canvas (.react-flow__node) keep their light colours on purpose: their
  * colours encode the kind of block (quantum, classical, control flow), and their
  * contents are designed for a light background. Every rule below therefore excludes
- * elements inside a block via :not(.react-flow__node *).
+ * elements inside a block via :not(.react-flow__node *, .node-preview *).
  */
 
 html.dark {
@@ -31,67 +31,67 @@ html.dark body {
 }
 
 /* ---- backgrounds ---- */
-html.dark .bg-white:not(.react-flow__node *),
-html.dark .bg-gray-50:not(.react-flow__node *) {
+html.dark .bg-white:not(.react-flow__node *, .node-preview *),
+html.dark .bg-gray-50:not(.react-flow__node *, .node-preview *) {
   background-color: var(--dm-raised);
 }
 
-html.dark .bg-gray-100:not(.react-flow__node *) {
+html.dark .bg-gray-100:not(.react-flow__node *, .node-preview *) {
   background-color: var(--dm-surface);
 }
 
-html.dark .bg-gray-200:not(.react-flow__node *) {
+html.dark .bg-gray-200:not(.react-flow__node *, .node-preview *) {
   background-color: var(--dm-hover);
 }
 
-html.dark .bg-gray-300:not(.react-flow__node *) {
+html.dark .bg-gray-300:not(.react-flow__node *, .node-preview *) {
   background-color: var(--dm-border-strong);
 }
 
 /* grey "off" state with white text: panel handles, Experience Mode bar, switches.
    :where keeps the specificity low, so hover:bg-gray-600 still shows. */
-html.dark :where(.bg-gray-400:not(.react-flow__node *)) {
+html.dark :where(.bg-gray-400:not(.react-flow__node *, .node-preview *)) {
   background-color: var(--dm-hover);
 }
 
-html.dark .hover\:bg-gray-50:hover:not(.react-flow__node *),
-html.dark .hover\:bg-gray-100:hover:not(.react-flow__node *),
-html.dark .hover\:bg-gray-200:hover:not(.react-flow__node *),
-html.dark .hover\:bg-gray-300:hover:not(.react-flow__node *),
-html.dark .hover\:bg-gray-400:hover:not(.react-flow__node *),
-html.dark .hover\:bg-white:hover:not(.react-flow__node *),
-html.dark .hover\:bg-slate-100:hover:not(.react-flow__node *) {
+html.dark .hover\:bg-gray-50:hover:not(.react-flow__node *, .node-preview *),
+html.dark .hover\:bg-gray-100:hover:not(.react-flow__node *, .node-preview *),
+html.dark .hover\:bg-gray-200:hover:not(.react-flow__node *, .node-preview *),
+html.dark .hover\:bg-gray-300:hover:not(.react-flow__node *, .node-preview *),
+html.dark .hover\:bg-gray-400:hover:not(.react-flow__node *, .node-preview *),
+html.dark .hover\:bg-white:hover:not(.react-flow__node *, .node-preview *),
+html.dark .hover\:bg-slate-100:hover:not(.react-flow__node *, .node-preview *) {
   background-color: var(--dm-hover);
 }
 
 /* ---- text ---- */
-html.dark .text-black:not(.react-flow__node *),
-html.dark .text-gray-900:not(.react-flow__node *),
-html.dark .text-gray-800:not(.react-flow__node *),
-html.dark .text-gray-700:not(.react-flow__node *) {
+html.dark .text-black:not(.react-flow__node *, .node-preview *),
+html.dark .text-gray-900:not(.react-flow__node *, .node-preview *),
+html.dark .text-gray-800:not(.react-flow__node *, .node-preview *),
+html.dark .text-gray-700:not(.react-flow__node *, .node-preview *) {
   color: var(--dm-text);
 }
 
-html.dark .text-gray-600:not(.react-flow__node *),
-html.dark .text-gray-500:not(.react-flow__node *),
-html.dark .text-slate-600:not(.react-flow__node *),
-html.dark .text-slate-500:not(.react-flow__node *) {
+html.dark .text-gray-600:not(.react-flow__node *, .node-preview *),
+html.dark .text-gray-500:not(.react-flow__node *, .node-preview *),
+html.dark .text-slate-600:not(.react-flow__node *, .node-preview *),
+html.dark .text-slate-500:not(.react-flow__node *, .node-preview *) {
   color: var(--dm-text-muted);
 }
 
-html.dark .text-gray-400:not(.react-flow__node *) {
+html.dark .text-gray-400:not(.react-flow__node *, .node-preview *) {
   color: var(--dm-text-faint);
 }
 
-html.dark .hover\:text-gray-600:hover:not(.react-flow__node *),
-html.dark .hover\:text-gray-700:hover:not(.react-flow__node *),
-html.dark .hover\:text-gray-800:hover:not(.react-flow__node *),
-html.dark .hover\:text-gray-900:hover:not(.react-flow__node *),
-html.dark .hover\:text-black:hover:not(.react-flow__node *) {
+html.dark .hover\:text-gray-600:hover:not(.react-flow__node *, .node-preview *),
+html.dark .hover\:text-gray-700:hover:not(.react-flow__node *, .node-preview *),
+html.dark .hover\:text-gray-800:hover:not(.react-flow__node *, .node-preview *),
+html.dark .hover\:text-gray-900:hover:not(.react-flow__node *, .node-preview *),
+html.dark .hover\:text-black:hover:not(.react-flow__node *, .node-preview *) {
   color: #ffffff;
 }
 
-html.dark .text-blue-700:not(.react-flow__node *) {
+html.dark .text-blue-700:not(.react-flow__node *, .node-preview *) {
   color: #93c5fd;
 }
 
@@ -100,27 +100,27 @@ html.dark .text-blue-700:not(.react-flow__node *) {
    variants such as focus:border-blue-400 or hover:border-gray-400 still win. */
 html.dark
   :where(
-    .border-gray-50:not(.react-flow__node *),
-    .border-gray-100:not(.react-flow__node *),
-    .border-gray-200:not(.react-flow__node *),
-    .border-gray-300:not(.react-flow__node *),
-    .border-slate-300:not(.react-flow__node *)
+    .border-gray-50:not(.react-flow__node *, .node-preview *),
+    .border-gray-100:not(.react-flow__node *, .node-preview *),
+    .border-gray-200:not(.react-flow__node *, .node-preview *),
+    .border-gray-300:not(.react-flow__node *, .node-preview *),
+    .border-slate-300:not(.react-flow__node *, .node-preview *)
   ) {
   border-color: var(--dm-border);
 }
 
 html.dark
   :where(
-    .border-gray-400:not(.react-flow__node *),
-    .border-black:not(.react-flow__node *)
+    .border-gray-400:not(.react-flow__node *, .node-preview *),
+    .border-black:not(.react-flow__node *, .node-preview *)
   ) {
   border-color: var(--dm-border-strong);
 }
 
 /* ---- form fields ---- */
-html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(.react-flow__node *),
-html.dark textarea:not(.react-flow__node *),
-html.dark select:not(.react-flow__node *) {
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(.react-flow__node *, .node-preview *),
+html.dark textarea:not(.react-flow__node *, .node-preview *),
+html.dark select:not(.react-flow__node *, .node-preview *) {
   background-color: var(--dm-bg);
   color: var(--dm-text);
 }
@@ -131,15 +131,15 @@ html.dark select:not(.react-flow__node *) {
   html.dark
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
       [type="color"]
-    ):not(.react-flow__node *),
-  html.dark textarea:not(.react-flow__node *),
-  html.dark select:not(.react-flow__node *)
+    ):not(.react-flow__node *, .node-preview *),
+  html.dark textarea:not(.react-flow__node *, .node-preview *),
+  html.dark select:not(.react-flow__node *, .node-preview *)
 ) {
   border-color: var(--dm-border-strong);
 }
 
-html.dark input:not(.react-flow__node *)::placeholder,
-html.dark textarea:not(.react-flow__node *)::placeholder {
+html.dark input:not(.react-flow__node *, .node-preview *)::placeholder,
+html.dark textarea:not(.react-flow__node *, .node-preview *)::placeholder {
   color: var(--dm-text-faint);
 }
 
@@ -195,7 +195,8 @@ html.dark .react-flow {
 
 /* blocks stay light (see top of this file): give them the light text colour and
    light native form controls back instead of inheriting the dark page's */
-html.dark .react-flow__node {
+html.dark .react-flow__node,
+html.dark .node-preview {
   color: hsl(222.2 47.4% 11.2%); /* --foreground in light mode */
   color-scheme: light;
 }
