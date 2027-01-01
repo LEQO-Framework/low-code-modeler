@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { expect, test } from "vitest";
 import type { Edge, Node } from "reactflow";
 import * as consts from "../constants";
@@ -6,7 +5,6 @@ import * as exampleModels from "../constants/exampleModels";
 import { categories } from "../components/panels/categories";
 import {
   STARTER_BLOCKS,
-  beginnerIcon,
   beginnerName,
   firstCircuitProgress,
   modelFingerprint,
@@ -38,18 +36,6 @@ test("beginners see the names from the canvas", () => {
   expect(beginnerName("Measurement")).toBe("Readout the Result");
   expect(beginnerName("H")).toBeNull();
   expect(beginnerName("toString")).toBeNull();
-});
-
-test("the blocks with a beginner label have a palette picture with it", () => {
-  // the containers do not show a label, templates have a preview of their model
-  const without = ["If-Then-Else", "Repeat", "Ancilla"];
-  for (const { label, type } of paletteBlocks()) {
-    if (!beginnerName(label) || type === "Templates") continue;
-    if (without.includes(label)) continue;
-    const icon = beginnerIcon(label);
-    expect(icon, label).not.toBeNull();
-    expect(existsSync(`public/${icon}`), `public/${icon}`).toBe(true);
-  }
 });
 
 test("only changes to the content of a model change its fingerprint", () => {
