@@ -245,3 +245,38 @@ describe("QUBO", () => {
     ).toContain('"QUBO matrix" must be connected to an Array block.');
   });
 });
+
+describe("computed values of a domain block", () => {
+  const warningsOf = (expression: string) =>
+    validateModelStructure({
+      nodes: [
+        {
+          id: "node",
+          type: "editableNode",
+          data: {
+            label: "MPS Sampler",
+            propertyValues: { size: "60" },
+            computedValues: {
+              inputs: { n: { block: "self", property: "size" } },
+              values: [{ name: "qubits", expression }],
+              warnings: [{ when: "qubits > 54", message: "needs {qubits} qubits" }],
+            },
+          },
+        },
+      ],
+      edges: [],
+    })
+      .warnings.map((w) => w.description)
+      .join("\n");
+
+  test("reports the warnings of the profile", () => {
+    expect(warningsOf("n")).toContain("needs 60 qubits");
+    expect(warningsOf("n / 2")).not.toContain("qubits");
+  });
+
+  test("reports invalid formulas of the profile", () => {
+    expect(warningsOf("n + x")).toContain(
+      'invalid formula of the domain profile, value "qubits": Unknown variable "x"',
+    );
+  });
+});

@@ -5,7 +5,7 @@ import { DEFAULT_OPERATORS } from "@/lib/nodeSpecs";
 import { categories } from "./categories";
 import { nodePreviewHtml } from "./nodePreview";
 
-vi.spyOn(console, "log").mockImplementation(() => {});
+vi.spyOn(console, "log").mockImplementation(() => undefined);
 const initialLevel = useStore.getState().experienceLevel;
 afterAll(() => useStore.setState({ experienceLevel: initialLevel }));
 

@@ -142,7 +142,6 @@ export const NodePreview = ({
   const html = useMemo(
     () => nodePreviewHtml(def, pluginData, angleUnit),
     // the blocks read the level and the mixed view themselves
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, angleUnit, experienceLevel, mixedView],
   );
 
@@ -172,7 +171,7 @@ export const NodePreview = ({
       content.removeEventListener("load", update, true);
       observer.disconnect();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // onMeasure is left out: a new callback alone does not change the size
   }, [html]);
 
   const scale = !area

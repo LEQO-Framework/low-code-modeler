@@ -105,7 +105,7 @@ const showSendDialog = async (env: TourEnv) => {
   if (findTarget("mt-send")) return;
   if (!findTarget("mt-continue")) {
     env.openModal("modelTransformation");
-    await waitFor(tourTarget("mt-continue")).catch(() => {});
+    await waitFor(tourTarget("mt-continue")).catch(() => undefined);
   }
   await clickTarget("mt-continue");
 };

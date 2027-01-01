@@ -17,7 +17,7 @@ type Node =
   | { kind: "variable"; name: string }
   | { kind: "unary"; op: string; arg: Node }
   | { kind: "binary"; op: string; left: Node; right: Node }
-  | { kind: "conditional"; test: Node; then: Node; otherwise: Node }
+  | { kind: "conditional"; test: Node; whenTrue: Node; whenFalse: Node }
   | { kind: "call"; name: string; args: Node[] };
 
 const FUNCTIONS: Record<string, (...args: number[]) => number> = {
@@ -152,9 +152,9 @@ export function parseExpression(source: string): Node {
     const test = or();
     if (peek() !== "?") return test;
     next();
-    const then = conditional();
+    const whenTrue = conditional();
     expect(":");
-    return { kind: "conditional", test, then, otherwise: conditional() };
+    return { kind: "conditional", test, whenTrue, whenFalse: conditional() };
   };
 
   const tree = conditional();
@@ -181,8 +181,8 @@ function evaluateNode(node: Node, scope: Record<string, number>): number {
     }
     case "conditional":
       return evaluateNode(node.test, scope)
-        ? evaluateNode(node.then, scope)
-        : evaluateNode(node.otherwise, scope);
+        ? evaluateNode(node.whenTrue, scope)
+        : evaluateNode(node.whenFalse, scope);
     case "binary": {
       if (node.op === "&&") {
         return evaluateNode(node.left, scope) && evaluateNode(node.right, scope)
@@ -269,8 +269,8 @@ export function expressionVariables(source: string): string[] {
         break;
       case "conditional":
         walk(node.test, bound);
-        walk(node.then, bound);
-        walk(node.otherwise, bound);
+        walk(node.whenTrue, bound);
+        walk(node.whenFalse, bound);
         break;
       case "call":
         if (node.name === "sum") {

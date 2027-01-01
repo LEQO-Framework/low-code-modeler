@@ -1764,7 +1764,7 @@ If none apply, return { "algorithms": [] }.
       overwriteFlow(structuredClone(tutorial));
       await waitFor(
         `.react-flow__node[data-id="${EXAMPLE_NUMBER_ID}"]`,
-      ).catch(() => {});
+      ).catch(() => undefined);
     },
     completeExample: async () => {
       const { nodes, updateNodeValues } = useStore.getState();
