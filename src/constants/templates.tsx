@@ -90,7 +90,6 @@ export const quantum_k_means_algorithm = {
         ],
         description:
           "Performs clustering using a quantum-enhanced clustering algorithm.",
-        icon: "PaletteIcon_QuantumClustering.png",
         identifiers: ["q909487"],
         inputTypes: ["file", "number", "number", "number"],
         outputTypes: {
@@ -129,7 +128,6 @@ export const quantum_k_means_algorithm = {
         completionGuaranteed: true,
         compactOptions: [true, false],
         description: "URL or file path to data.",
-        icon: "PaletteIcon_File.png",
         identifiers: ["q998055"],
         dataType: "file",
         value: "",
@@ -168,7 +166,6 @@ export const quantum_k_means_algorithm = {
         compactOptions: [true, false],
         description:
           "Integer value (whole number) or floating-point number (decimal).",
-        icon: "PaletteIcon_Number.png",
         identifiers: ["q909487"],
         dataType: "number",
         value: "",

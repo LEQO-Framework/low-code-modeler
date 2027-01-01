@@ -1,6 +1,10 @@
 import { useStore } from "@/config/store";
 import { BlockTitle } from "./experienceLabel";
-import { availableOperators, normalizeOperator } from "@/lib/nodeSpecs";
+import {
+  availableOperators,
+  DEFAULT_OPERATORS,
+  normalizeOperator,
+} from "@/lib/nodeSpecs";
 import React, { memo, useEffect, useState } from "react";
 import { Edge, Handle, Node, Position } from "reactflow";
 import { shallow } from "zustand/shallow";
@@ -69,21 +73,11 @@ export const OperationNode = memo((node: Node) => {
   // Only run operator initialization once
   useEffect(() => {
     if (!operatorInitialized && node.data.operator === undefined) {
-      let defaultOperator = "+";
-      if (node.data.label === consts.quantumLabel + consts.bitwiseOperatorLabel)
-        defaultOperator = "~";
-      else if (
-        node.data.label ===
-        consts.quantumLabel + consts.comparisonOperatorLabel
-      )
-        defaultOperator = "<";
-      else if (
-        node.data.label !==
-        consts.quantumLabel + consts.arithmeticOperatorLabel
-      )
-        defaultOperator = "min";
-
-      updateNodeValue(node.id, "operator", defaultOperator);
+      updateNodeValue(
+        node.id,
+        "operator",
+        DEFAULT_OPERATORS[node.data.label],
+      );
       setOperatorInitialized(true);
       //updateNodeInternals(node.id);
     }

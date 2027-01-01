@@ -20,9 +20,10 @@ import { useMixedView } from "@/lib/mixedView";
 import {
   STARTER_BLOCKS,
   beginnerName,
-  beginnerIcon,
   simpleExplanation,
 } from "@/lib/explorer";
+import { NodePreview } from "./nodePreview";
+import { loadPreferredAngleUnit } from "@/lib/gateAngles";
 import { templateIconSrc } from "@/lib/templatePreview";
 import { EXAMPLE_TEMPLATE, type PaletteView } from "../tours/exampleData";
 
@@ -858,19 +859,29 @@ export const AddNodePanel = ({
     onPointerCancel: endTouchGesture,
   });
 
+  /** Picture of a block that is not drawn by NodePreview. */
   const iconSrc = (node: any): string | undefined => {
-    if (!node.icon) return undefined;
-    if (node.type === consts.EditableNode) return domainBlockIcon(node as any);
-    const simpleIcon =
-      experienceLevel === "explorer" && beginnerIcon(node.label);
-    if (simpleIcon) return simpleIcon;
-    if (Array.isArray(node.icon)) {
-      return node.type === consts.GateNode || node.type === consts.QubitNode
-        ? node.icon[experienceLevel === "explorer" ? 1 : 0]
-        : node.icon[0];
-    }
-    return node.icon;
+    if (node.type === consts.EditableNode) return domainBlockIcon(node);
+    return Array.isArray(node.icon) ? node.icon[0] : node.icon;
   };
+
+  const angleUnit = loadPreferredAngleUnit();
+  const nodePreview = (
+    node: any,
+    options?: { fitHeight?: boolean; onMeasure?: (aspect: number) => void },
+  ) => (
+    <NodePreview
+      def={node}
+      pluginData={
+        node.type === consts.PluginNode
+          ? JSON.parse(getDragData(node)["application/reactflow/pluginData"])
+          : undefined
+      }
+      angleUnit={angleUnit}
+      fallback={nodeName(node)}
+      {...options}
+    />
+  );
 
   const isNodeVisible = (node: Node) =>
     node.type !== "ancillaNode" &&
@@ -979,6 +990,11 @@ export const AddNodePanel = ({
   /** One block of the palette: a small preview with its name below. */
   const renderTile = (node: Node) => {
     const src = iconSrc(node);
+    const pictureKey = src ?? `${node.type}|${node.label}|${experienceLevel}`;
+    const setAspect = (aspect: number) =>
+      setIconAspects((prev) =>
+        prev[pictureKey] === aspect ? prev : { ...prev, [pictureKey]: aspect },
+      );
     const name = nodeName(node);
     const isExplorer = experienceLevel === "explorer";
     const simpleName = (isExplorer || mixedView) && beginnerName(node.label);
@@ -989,13 +1005,12 @@ export const AddNodePanel = ({
     const isTourBlock = !!tourView?.block && node.label === tourView.block;
     // multi-qubit gates (CNOT, SWAP, Toffoli, ...) are tall and narrow pictures: give
     // them a taller preview so they are not shrunk to a sliver
-    const aspect = src ? iconAspects[src] : undefined;
+    const aspect = iconAspects[pictureKey];
     // only symbols share a row; pictures of whole blocks, and wide pictures such as
     // the qubit array, get the full width
     const large =
-      !!src &&
-      (!COMPACT_TILE_TYPES.has(node.type) ||
-        (aspect !== undefined && aspect < 0.6));
+      !COMPACT_TILE_TYPES.has(node.type) ||
+      (aspect !== undefined && aspect < 0.6);
     // large blocks: same width for all, the height follows the picture
     const previewHeight = large
       ? ""
@@ -1035,11 +1050,7 @@ export const AddNodePanel = ({
               draggable={false}
               onLoad={(event) => {
                 const { naturalWidth, naturalHeight } = event.currentTarget;
-                if (!naturalWidth || iconAspects[src] !== undefined) return;
-                setIconAspects((prev) => ({
-                  ...prev,
-                  [src]: naturalHeight / naturalWidth,
-                }));
+                if (naturalWidth) setAspect(naturalHeight / naturalWidth);
               }}
               className={
                 large
@@ -1048,9 +1059,7 @@ export const AddNodePanel = ({
               }
             />
           ) : (
-            <span className="text-xs font-semibold text-gray-700">
-              {name}
-            </span>
+            nodePreview(node, { fitHeight: !large, onMeasure: setAspect })
           )}
         </div>
         <span className="w-full text-xs leading-tight text-gray-700 text-center line-clamp-2 break-words">
@@ -1344,9 +1353,7 @@ export const AddNodePanel = ({
               className="max-h-full max-w-full object-contain"
             />
           ) : (
-            <span className="text-xs font-semibold">
-              {nodeName(touchGhost.node)}
-            </span>
+            nodePreview(touchGhost.node, { fitHeight: true })
           )}
         </div>
       )}

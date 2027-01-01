@@ -23,7 +23,8 @@ const isMixed = () =>
   hasMixedRoles((awareness?.getStates().values() ?? []) as Iterable<UserState>);
 
 /** Mixed view: all users see the terms of beginners and experts, so they can talk about them. */
-export const useMixedView = () => useSyncExternalStore(subscribe, isMixed);
+export const useMixedView = () => 
+  useSyncExternalStore(subscribe, isMixed, isMixed);
 
 const withoutNote = (text: string) =>
   text.replace(/:$/, "").replace(/\s*\([^()]*\)$/, "");

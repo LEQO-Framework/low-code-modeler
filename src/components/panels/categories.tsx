@@ -65,7 +65,6 @@ const controlledOnZero = (
   description: string,
   controlValue = "0",
 ): Node => {
-  const name = gate.replace("(θ)", "");
   return {
     label: `${gate} (Control 0)`,
     displayName,
@@ -77,7 +76,6 @@ const controlledOnZero = (
       gate,
     ],
     type: consts.GateNode,
-    icon: [`${name}_0_palette.png`, `PaletteIcon_${name}_0_Beginner.png`],
     description,
     completionGuaranteed: true,
     compactOptions: [true, false],
@@ -94,10 +92,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Encode Value",
           type: consts.StatePreparationNode,
-          icon: [
-            "PaletteIcon_EncodeValue.png",
-            "PaletteIcon_Ancilla_EncodeValue.png",
-          ],
           description: "Encodes a classical value into a quantum state.",
           completionGuaranteed: true,
           compactOptions: [true],
@@ -105,10 +99,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Basis Encoding",
           type: consts.StatePreparationNode,
-          icon: [
-            "PaletteIcon_BasisEncoding.png",
-            "PaletteIcon_Ancilla_BasisEncoding.png",
-          ],
           description:
             "Encodes classical bits into computational basis quantum states.",
           completionGuaranteed: true,
@@ -117,10 +107,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Custom Encoding",
           type: consts.StatePreparationNode,
-          icon: [
-            "PaletteIcon_CustomEncoding.png",
-            "PaletteIcon_Ancilla_CustomEncoding.png",
-          ],
           description:
             "Encodes classical bits into quantum states using a custom encoding.",
           completionGuaranteed: true,
@@ -129,10 +115,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Angle Encoding",
           type: consts.StatePreparationNode,
-          icon: [
-            "PaletteIcon_AngleEncoding.png",
-            "PaletteIcon_Ancilla_AngleEncoding.png",
-          ],
           description: "Encodes classical data into qubit rotation angles.",
           completionGuaranteed: true,
           compactOptions: [false],
@@ -140,10 +122,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Amplitude Encoding",
           type: consts.StatePreparationNode,
-          icon: [
-            "PaletteIcon_AmplitudeEncoding.png",
-            "PaletteIcon_Ancilla_AmplitudeEncoding.png",
-          ],
           description:
             "Encodes a normalized classical vector into quantum state amplitudes.",
           completionGuaranteed: true,
@@ -152,10 +130,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Matrix Encoding",
           type: consts.StatePreparationNode,
-          icon: [
-            "PaletteIcon_MatrixEncoding.png",
-            "PaletteIcon_Ancilla_MatrixEncoding.png",
-          ],
           description: "Represents a matrix as a quantum operation.",
           completionGuaranteed: true,
           compactOptions: [false],
@@ -163,10 +137,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Schmidt Decomposition",
           type: consts.StatePreparationNode,
-          icon: [
-            "PaletteIcon_SchmidtDecomposition.png",
-            "PaletteIcon_Ancilla_SchmidtDecomposition.png",
-          ],
           description:
             "Encodes a normalized classical vector into quantum state amplitudes.",
           completionGuaranteed: true,
@@ -175,7 +145,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Prepare State",
           type: consts.StatePreparationNode,
-          icon: ["PaletteIcon_PrepareState.png", "PrepareState.png"],
           description: "Initializes qubits into a specific quantum state.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -185,7 +154,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Measurement",
           type: consts.MeasurementNode,
-          icon: "PaletteIcon_Measurement.png",
           description:
             "Measures a quantum state and returns its classical information and collapsed quantum state.",
           completionGuaranteed: true,
@@ -202,7 +170,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Qubit Circuit",
           type: consts.GateNode,
-          icon: ["qubit.png", "PaletteIcon_Qubit_Beginner.png"],
           description: "Represents a single qubit used in the circuit.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -215,7 +182,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Identity (I)",
           aliases: ["Identity", "Pauli-I", "ID"],
           type: consts.GateNode,
-          icon: ["identity.svg", "PaletteIcon_I_Beginner.png"],
           description: "Identity gate: leaves the state unchanged.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -225,7 +191,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Pauli-X",
           aliases: ["Pauli-X", "NOT"],
           type: consts.GateNode,
-          icon: ["pauliX.png", "PaletteIcon_X_Beginner.png"],
           description: "Pauli-X gate: flips the state.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -235,7 +200,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Pauli-Y",
           aliases: ["Pauli-Y"],
           type: consts.GateNode,
-          icon: ["pauliY.png", "PaletteIcon_Y_Beginner.png"],
           description: "Pauli-Y gate: flips and phases the qubit state.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -245,7 +209,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Pauli-Z",
           aliases: ["Pauli-Z"],
           type: consts.GateNode,
-          icon: ["pauliZ.png", "PaletteIcon_Z_Beginner.png"],
           description: "Pauli-Z gate: adds phase to |1⟩ state.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -258,7 +221,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Hadamard (H)",
           aliases: ["Hadamard"],
           type: consts.GateNode,
-          icon: ["hadamard.png", "PaletteIcon_Hadamard_Beginner.png"],
           description: "Creates superposition.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -271,7 +233,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "S (π/2 Phase)",
           aliases: ["π/2 Phase"],
           type: consts.GateNode,
-          icon: ["S_palette.png", "PaletteIcon_S_Beginner.png"],
           description: "S gate phase shift.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -281,7 +242,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "S† (S-Dagger)",
           aliases: ["S†"],
           type: consts.GateNode,
-          icon: ["SDG_palette.png", "PaletteIcon_SDG_Beginner.png"],
           description: "Inverse S gate.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -291,7 +251,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "T (π/4 Phase)",
           aliases: ["π/4 Phase"],
           type: consts.GateNode,
-          icon: ["t.png", "PaletteIcon_T_Beginner.png"],
           description: "T gate phase shift.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -301,7 +260,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "T† (T-Dagger)",
           aliases: ["T†"],
           type: consts.GateNode,
-          icon: ["TDG_palette.png", "PaletteIcon_TDG_Beginner.png"],
           description: "Inverse T gate.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -313,7 +271,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "RX(θ)",
           displayName: "X-Rotation RX(θ)",
           type: consts.GateNode,
-          icon: ["RX_palette.png", "PaletteIcon_RotateX_Beginner.png"],
           description: "X-axis rotation.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -322,7 +279,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "RY(θ)",
           displayName: "Y-Rotation RY(θ)",
           type: consts.GateNode,
-          icon: ["RY_palette.png", "PaletteIcon_RotateY_Beginner.png"],
           description: "Y-axis rotation.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -331,7 +287,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "RZ(θ)",
           displayName: "Z-Rotation RZ(θ)",
           type: consts.GateNode,
-          icon: ["RZ_palette.png", "PaletteIcon_RotateZ_Beginner.png"],
           description: "Z-axis rotation.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -340,7 +295,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "P(λ)",
           displayName: "Phase P(λ)",
           aliases: ["Phase"],
-          icon: ["PaletteIcon_Phase.png", "PaletteIcon_Phase_Beginner.png"],
           type: consts.GateNode,
           description: "Phase shift of the |1⟩ state by λ.",
           completionGuaranteed: true,
@@ -352,7 +306,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "U1(λ)",
           aliases: ["U1"],
-          icon: ["PaletteIcon_U1.png", "PaletteIcon_U1_Beginner.png"],
           type: consts.GateNode,
           description: "Universal gate with one angle (phase λ).",
           completionGuaranteed: true,
@@ -362,7 +315,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "U2(φ,λ)",
           aliases: ["U2"],
           type: consts.GateNode,
-          icon: ["PaletteIcon_U2.png", "PaletteIcon_U2_Beginner.png"],
           description: "Universal gate with two angles φ and λ.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -370,7 +322,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "U3(θ,φ,λ)",
           aliases: ["U3"],
-          icon: ["PaletteIcon_U3.png", "PaletteIcon_U3_Beginner.png"],
           type: consts.GateNode,
           description: "General single-qubit rotation with angles θ, φ and λ.",
           completionGuaranteed: true,
@@ -384,7 +335,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "CNOT (Controlled-X)",
           aliases: ["Controlled-X"],
           type: consts.GateNode,
-          icon: ["CNOT_palette.png", "PaletteIcon_CNOT_Beginner.png"],
           description: "Controlled NOT.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -394,7 +344,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Controlled-Y (CY)",
           aliases: ["Controlled-Y"],
           type: consts.GateNode,
-          icon: ["CY_palette.png", "PaletteIcon_CY_Beginner.png"],
           description: "Controlled Y gate.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -404,7 +353,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Controlled-Z (CZ)",
           aliases: ["Controlled-Z"],
           type: consts.GateNode,
-          icon: ["CZ_palette.png", "PaletteIcon_CZ_Beginner.png"],
           description: "Controlled Z gate.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -412,7 +360,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "SWAP",
           type: consts.GateNode,
-          icon: ["SWAP_palette.png", "PaletteIcon_SWAP_Beginner.png"],
           description: "Swaps qubits.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -422,7 +369,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Controlled-H (CH)",
           aliases: ["Controlled-H"],
           type: consts.GateNode,
-          icon: ["CH_palette.png", "PaletteIcon_CH_Beginner.png"],
           description: "Controlled Hadamard.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -432,7 +378,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Controlled-RX(θ)",
           aliases: ["Controlled-RX(θ)"],
           type: consts.GateNode,
-          icon: ["CRX_palette.png", "PaletteIcon_CRX_Beginner.png"],
           description: "Controlled rotation by θ around X-axis.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -442,7 +387,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Controlled-RY(θ)",
           aliases: ["Controlled-RY(θ)"],
           type: consts.GateNode,
-          icon: ["CRY_palette.png", "PaletteIcon_CRY_Beginner.png"],
           description: "Controlled rotation by θ around Y-axis.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -452,7 +396,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Controlled-RZ(θ)",
           aliases: ["Controlled-RZ(θ)"],
           type: consts.GateNode,
-          icon: ["CRZ_palette.png", "PaletteIcon_CRZ_Beginner.png"],
           description: "Controlled rotation by θ around Z-axis.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -462,7 +405,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Controlled-U (CU)",
           aliases: ["Controlled-U", "Controlled-0"],
           type: consts.GateNode,
-          icon: ["CU_palette.png", "PaletteIcon_CU_Beginner.png"],
           description:
             "Controlled U: applies U if the control has the selected value (0 or 1).",
           completionGuaranteed: true,
@@ -523,7 +465,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Toffoli (CCNOT)",
           aliases: ["CCNOT", "Controlled-Controlled-NOT"],
           type: consts.GateNode,
-          icon: ["Toffoli_palette.png", "PaletteIcon_Toffoli_Beginner.png"],
           description: "CCNOT: flips target if both controls are |1⟩.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -533,7 +474,6 @@ export const categories: Record<string, CategoryEntry> = {
           displayName: "Fredkin (CSWAP)",
           aliases: ["Fredkin"],
           type: consts.GateNode,
-          icon: ["CSWAP_palette.png", "PaletteIcon_CSWAP_Beginner.png"],
           description: "Controlled SWAP: swaps two qubits if control is |1⟩.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -541,7 +481,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "MCMT Gate",
           type: consts.MCMTGateNode,
-          icon: "PaletteIcon_MCMT.png",
           description:
             "Multi-Controlled Multi-Target Gate. Applies a base gate to multiple targets using multiple controls.",
           completionGuaranteed: true,
@@ -560,7 +499,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "QFT",
           aliases: ["Quantum Fourier Transform"],
           type: consts.QFTNode,
-          icon: ["QFT_palette.png"],
           description: "Quantum Fourier Transform.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -569,7 +507,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "Inverse QFT",
           aliases: ["IQFT"],
           type: consts.InverseQFTNode,
-          icon: ["InverseQFT_palette.png"],
           description: "Inverse QFT.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -580,7 +517,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Splitter",
           type: consts.SplitterNode,
-          icon: "Splitter_palette.png",
           description: "Splits register.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -588,7 +524,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Merger",
           type: consts.MergerNode,
-          icon: "Merger_palette.png",
           description: "Merges qubits.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -609,7 +544,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "bit",
           dataType: "bit",
           type: consts.DataTypeNode,
-          icon: "PaletteIcon_Bit.png",
           description: "A binary value (0 or 1).",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -618,7 +552,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "boolean",
           dataType: "boolean",
           type: consts.DataTypeNode,
-          icon: "PaletteIcon_Boolean.png",
           description: "True/false value used for logic.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -630,7 +563,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "Number",
           dataType: "float",
           type: consts.DataTypeNode,
-          icon: "PaletteIcon_Number.png",
           description:
             "Integer value (whole number) or floating-point number (decimal).",
           completionGuaranteed: true,
@@ -640,7 +572,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "Array",
           dataType: "Array",
           type: consts.DataTypeNode,
-          icon: "PaletteIcon_Array.png",
           description: "A list of values, possibly of varying length.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -649,7 +580,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "File",
           dataType: "file",
           type: consts.DataTypeNode,
-          icon: "PaletteIcon_File.png",
           description: "URL or file path to data.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -658,7 +588,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "String",
           dataType: "string",
           type: consts.DataTypeNode,
-          icon: "PaletteIcon_String.png",
           description: "Text value, possibly of varying length.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -669,7 +598,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "Ancilla",
           dataType: consts.AncillaNode,
           type: consts.AncillaNode,
-          icon: "PaletteIcon_Ancilla.png",
           description: "Helper qubit used temporarily in a computation.",
           completionGuaranteed: false,
           compactOptions: [true, false],
@@ -678,10 +606,6 @@ export const categories: Record<string, CategoryEntry> = {
           label: "Qubit Array",
           dataType: consts.QubitNode,
           type: consts.QubitNode,
-          icon: [
-            "PaletteIcon_QuantumRegister.png",
-            "PaletteIcon_QubitArray.png",
-          ],
           description: "Basic unit of quantum information.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -701,7 +625,6 @@ export const categories: Record<string, CategoryEntry> = {
           {
             label: "Deutsch-Jozsa",
             type: consts.DeutschJozsaNode,
-            icon: "PaletteIcon_DeutschJozsa.png",
             description:
               "Evaluates if a hidden boolean function is constant or balanced.",
             completionGuaranteed: true,
@@ -710,7 +633,6 @@ export const categories: Record<string, CategoryEntry> = {
           {
             label: "Grover Oracle",
             type: consts.UniversalOracleNode,
-            icon: "PaletteIcon_Oracle.png",
             description:
               "Arbitrary Oracle defined by a Truth Table for Boolean or Phase evaluation.",
             completionGuaranteed: true,
@@ -719,7 +641,6 @@ export const categories: Record<string, CategoryEntry> = {
           {
             label: "Grover Diffuser",
             type: consts.GroverDiffuserNode,
-            icon: "PaletteIcon_GroverDiffuser.png",
             description:
               "Applies inversion about the mean for amplitude amplification.",
             completionGuaranteed: true,
@@ -728,7 +649,6 @@ export const categories: Record<string, CategoryEntry> = {
           {
             label: "Grover's Search Algorithm",
             type: consts.GroverNode,
-            icon: "PaletteIcon_GroverAlg.png",
             description:
               "Complete Grover search with integrated Oracle and Diffuser.",
             completionGuaranteed: true,
@@ -737,7 +657,6 @@ export const categories: Record<string, CategoryEntry> = {
           {
             label: "QAOA Ansatz",
             type: consts.QAOANode,
-            icon: "PaletteIcon_QAOA.png",
             description:
               "Generates a parameterized Quantum Approximate Optimization Algorithm (QAOA) circuit for a given graph.",
             completionGuaranteed: true,
@@ -753,7 +672,6 @@ export const categories: Record<string, CategoryEntry> = {
           {
             label: "VQE Ansatz",
             type: consts.VQENode,
-            icon: "PaletteIcon_VQE.png",
             description:
               "Generates a parameterized circuit for the Variational Quantum Eigensolver (VQE) to find the lowest energy of a Hamiltonian or solve a graph problem.",
             completionGuaranteed: true,
@@ -762,7 +680,6 @@ export const categories: Record<string, CategoryEntry> = {
           {
             label: "QUBO Solver",
             type: consts.QUBONode,
-            icon: "PaletteIcon_QUBO.png",
             description:
               "Solves a quadratic unconstrained binary optimization (QUBO) problem. LEQO selects the algorithm (QAOA or VQE) and its number of layers.",
             completionGuaranteed: true,
@@ -773,10 +690,6 @@ export const categories: Record<string, CategoryEntry> = {
           {
             label: consts.quantumLabel + consts.arithmeticOperatorLabel,
             type: consts.OperatorNode,
-            icon: [
-              "PaletteIcon_ArithmeticOperator.png",
-              "PaletteIcon_Ancilla_ArithmeticOperator.png",
-            ],
             description: "Performs quantum arithmetic (add, subtract, etc.).",
             completionGuaranteed: true,
             compactOptions: [true, false],
@@ -784,10 +697,6 @@ export const categories: Record<string, CategoryEntry> = {
           {
             label: consts.quantumLabel + consts.bitwiseOperatorLabel,
             type: consts.OperatorNode,
-            icon: [
-              "PaletteIcon_BitwiseOperator.png",
-              "PaletteIcon_Ancilla_BitwiseOperator.png",
-            ],
             description: "Applies quantum bitwise operations.",
             completionGuaranteed: true,
             compactOptions: [true, false],
@@ -795,10 +704,6 @@ export const categories: Record<string, CategoryEntry> = {
           {
             label: consts.quantumLabel + consts.comparisonOperatorLabel,
             type: consts.OperatorNode,
-            icon: [
-              "PaletteIcon_ComparisonOperator.png",
-              "PaletteIcon_Ancilla_ComparisonOperator.png",
-            ],
             description: "Performs quantum comparisons (e.g., equality).",
             completionGuaranteed: false,
             compactOptions: [true, false],
@@ -806,10 +711,6 @@ export const categories: Record<string, CategoryEntry> = {
           {
             label: consts.quantumLabel + consts.minMaxOperatorLabel,
             type: consts.OperatorNode,
-            icon: [
-              "PaletteIcon_MinMaxOperator.png",
-              "PaletteIcon_Ancilla_MinMaxOperator.png",
-            ],
             description: "Finds min or max between quantum values.",
             completionGuaranteed: false,
             compactOptions: [true, false],
@@ -824,7 +725,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: consts.classicalLabel + consts.arithmeticOperatorLabel,
           type: consts.ClassicalOperatorNode,
-          icon: "PaletteIcon_Classical_ArithmeticOperator.png",
           description: "Performs classical arithmetic operations.",
           completionGuaranteed: false,
           compactOptions: [true, false],
@@ -832,7 +732,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: consts.classicalLabel + consts.bitwiseOperatorLabel,
           type: consts.ClassicalOperatorNode,
-          icon: "PaletteIcon_Classical_BitwiseOperator.png",
           description: "Applies classical bitwise logic (AND, OR, etc.).",
           completionGuaranteed: false,
           compactOptions: [true, false],
@@ -840,7 +739,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: consts.classicalLabel + consts.comparisonOperatorLabel,
           type: consts.ClassicalOperatorNode,
-          icon: "PaletteIcon_Classical_ComparisonOperator.png",
           description: "Compares classical values.",
           completionGuaranteed: false,
           compactOptions: [true, false],
@@ -848,7 +746,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: consts.classicalLabel + consts.minMaxOperatorLabel,
           type: consts.ClassicalOperatorNode,
-          icon: "PaletteIcon_Classical_MinMaxOperator.png",
           description: "Finds min or max between classical values.",
           completionGuaranteed: false,
           compactOptions: [true, false],
@@ -864,7 +761,6 @@ export const categories: Record<string, CategoryEntry> = {
       {
         label: "If-Then-Else",
         type: consts.IfElseNode,
-        icon: "PaletteIcon_IfElse.png",
         description:
           "Conditional block that branches based on a boolean input.",
         completionGuaranteed: true,
@@ -873,7 +769,6 @@ export const categories: Record<string, CategoryEntry> = {
       {
         label: "Repeat",
         type: consts.ControlStructureNode,
-        icon: "PaletteIcon_Repeat.png",
         description: "Repeats a block of operations a fixed number of times.",
         completionGuaranteed: true,
         compactOptions: [true, false],
@@ -888,10 +783,6 @@ export const categories: Record<string, CategoryEntry> = {
       {
         label: "Custom Quantum Operator",
         type: consts.AlgorithmNode,
-        icon: [
-          "PaletteIcon_CustomQuantumOperator.png",
-          "PaletteIcon_Ancilla_CustomQuantumOperator.png",
-        ],
         description:
           "Encapsulates a reusable quantum operation defined by the user.",
         completionGuaranteed: true,
@@ -900,7 +791,6 @@ export const categories: Record<string, CategoryEntry> = {
       {
         label: "Custom Classical Operator",
         type: consts.ClassicalAlgorithmNode,
-        icon: "PaletteIcon_CustomClassicalOperator.png",
         description:
           "Encapsulates a reusable classical computation defined by the user.",
         completionGuaranteed: true,
@@ -917,7 +807,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Quantum Clustering",
           type: consts.PluginNode,
-          icon: "PaletteIcon_QuantumClustering.png",
           description:
             "Performs clustering using a quantum-enhanced clustering algorithm.",
           completionGuaranteed: true,
@@ -926,7 +815,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Quantum Neural Network",
           type: consts.PluginNode,
-          icon: "PaletteIcon_qnn.png",
           description:
             "Classifies data using a quantum neural network model (QNN).",
           completionGuaranteed: false,
@@ -935,7 +823,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Quantum K-Nearest Neighbours",
           type: consts.PluginNode,
-          icon: "PaletteIcon_quantum-k-nearest-neighbours.png",
           description:
             "Performs classification using a quantum k-nearest neighbours (QkNN) algorithm.",
           completionGuaranteed: false,
@@ -944,7 +831,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Quantum Parzen Windows",
           type: consts.PluginNode,
-          icon: "PaletteIcon_quantum-parzen-window.png",
           description:
             "Performs classification using a quantum-enhanced Parzen window approach.",
           completionGuaranteed: false,
@@ -953,7 +839,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Quantum Kernel Estimator",
           type: consts.PluginNode,
-          icon: "PaletteIcon_quantum-kernel-estimation.png",
           description:
             "Generates a kernel matrix using a quantum kernel for use in downstream algorithms such as support vector machines.",
           completionGuaranteed: false,
@@ -962,7 +847,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Variational Quantum Classifier",
           type: consts.PluginNode,
-          icon: "PaletteIcon_vqc.png",
           description:
             "Implements a variational quantum classifier (VQC) using parameterized quantum circuits for supervised learning tasks.",
           completionGuaranteed: false,
@@ -971,7 +855,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Hybrid Autoencoder",
           type: consts.PluginNode,
-          icon: "PaletteIcon_hybrid-autoencoder.png",
           description:
             "Reduces data dimensionality using a combination of classical and quantum components.",
           completionGuaranteed: false,
@@ -983,7 +866,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Classical Clustering",
           type: consts.PluginNode,
-          icon: "PaletteIcon_ClassicalClustering.png",
           description: "Clusters data using standard algorithms.",
           completionGuaranteed: true,
           compactOptions: [true, false],
@@ -991,7 +873,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Support Vector Machine",
           type: consts.PluginNode,
-          icon: "PaletteIcon_svm.png",
           description: "Classifies data with a support vector machine.",
           completionGuaranteed: false,
           compactOptions: [true, false],
@@ -999,7 +880,6 @@ export const categories: Record<string, CategoryEntry> = {
         {
           label: "Neural Network",
           type: consts.PluginNode,
-          icon: "PaletteIcon_neural-network.png",
           description:
             "A classical neural network for general-purpose learning tasks such as classification and regression.",
           completionGuaranteed: false,

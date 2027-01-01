@@ -127,7 +127,6 @@ export function buildCanvasFlow(
           completionGuaranteed: true,
           compactOptions: [true, false],
           description: "Basic unit of quantum information.",
-          icon: "PaletteIcon_Qubit.png",
           identifiers,
           inputTypes: [],
           outputTypes: ["quantum register"],
@@ -204,7 +203,6 @@ export function buildCanvasFlow(
         completionGuaranteed: true,
         compactOptions: [true, false],
         description: `${capitalizedType} input value`,
-        icon: `PaletteIcon_${capitalizedType}.png`,
         identifiers: inputNodeIdentifiers,
         inputTypes: [],
         outputTypes: [actualDataType],
@@ -253,7 +251,6 @@ export function buildCanvasFlow(
     data: {
       label: defaultData.label || spec.label,
       description: defaultData.description || spec.label,
-      icon: defaultData.icon || `PaletteIcon_${spec.id.toUpperCase()}.png`,
       children: [],
       implementation: "",
       implementationType: "",
