@@ -131,7 +131,6 @@ function buildBlocks(
       outputs: [{ identifier: "", size: String(numQubits) }],
       compactOptions: [true, false],
       description: "Initializes qubits into a specific quantum state.",
-      icon: ["PaletteIcon_PrepareState.png", "PrepareState.png"],
       identifiers,
       quantumStateName: "Uniform Superposition",
       size: numQubits,
@@ -173,7 +172,6 @@ function buildBlocks(
         compactOptions: [false, true],
         description:
           "Arbitrary Oracle defined by a Truth Table for Boolean or Phase evaluation.",
-        icon: "PaletteIcon_Oracle.png",
         identifiers,
         inputTypes: ["quantum register"],
         outputTypes: { "0": "quantum register" },
@@ -192,7 +190,6 @@ function buildBlocks(
         compactOptions: [false, true],
         description:
           "Applies inversion about the mean for amplitude amplification.",
-        icon: "PaletteIcon_GroverDiffuser.png",
         identifiers,
         inputTypes: ["quantum register"],
         outputTypes: { "0": "quantum register" },

@@ -85,65 +85,6 @@ const BEGINNER_NAMES: Record<string, string> = {
 export const beginnerName = (label: string): string | null =>
   Object.hasOwn(BEGINNER_NAMES, label) ? BEGINNER_NAMES[label] : null;
 
-/** Palette pictures that show the blocks with their beginner labels, in public/. */
-const BEGINNER_ICONS: Record<string, string> = {
-  "Encode Value": "PaletteIcon_Beginner_EncodeValue.png",
-  "Basis Encoding": "PaletteIcon_Beginner_BasisEncoding.png",
-  "Custom Encoding": "PaletteIcon_Beginner_CustomEncoding.png",
-  "Angle Encoding": "PaletteIcon_Beginner_AngleEncoding.png",
-  "Amplitude Encoding": "PaletteIcon_Beginner_AmplitudeEncoding.png",
-  "Matrix Encoding": "PaletteIcon_Beginner_MatrixEncoding.png",
-  "Schmidt Decomposition": "PaletteIcon_Beginner_SchmidtDecomposition.png",
-  "Prepare State": "PaletteIcon_Beginner_PrepareState.png",
-  Measurement: "PaletteIcon_Beginner_Measurement.png",
-  QFT: "PaletteIcon_Beginner_QFT.png",
-  "Inverse QFT": "PaletteIcon_Beginner_InverseQFT.png",
-  Splitter: "PaletteIcon_Beginner_Splitter.png",
-  Merger: "PaletteIcon_Beginner_Merger.png",
-  "Qubit Array": "PaletteIcon_Beginner_QubitArray.png",
-  "Deutsch-Jozsa": "PaletteIcon_Beginner_DJ.png",
-  "Grover Oracle": "PaletteIcon_Beginner_Oracle.png",
-  "Grover Diffuser": "PaletteIcon_Beginner_Diffuser.png",
-  "Grover's Search Algorithm": "PaletteIcon_Beginner_Grover.png",
-  "QAOA Ansatz": "PaletteIcon_Beginner_QAOAAnsatz.png",
-  "VQE Ansatz": "PaletteIcon_Beginner_VQEAnsatz.png",
-  "QUBO Solver": "PaletteIcon_Beginner_QUBOSolver.png",
-  "Quantum Arithmetic Operator":
-    "PaletteIcon_Beginner_QuantumArithmeticOperator.png",
-  "Quantum Bitwise Operator": "PaletteIcon_Beginner_QuantumBitwiseOperator.png",
-  "Quantum Comparison Operator":
-    "PaletteIcon_Beginner_QuantumComparisonOperator.png",
-  "Quantum Min & Max Operator":
-    "PaletteIcon_Beginner_QuantumMinMaxOperator.png",
-  "Classical Arithmetic Operator":
-    "PaletteIcon_Beginner_ClassicalArithmeticOperator.png",
-  "Classical Bitwise Operator":
-    "PaletteIcon_Beginner_ClassicalBitwiseOperator.png",
-  "Classical Comparison Operator":
-    "PaletteIcon_Beginner_ClassicalComparisonOperator.png",
-  "Classical Min & Max Operator":
-    "PaletteIcon_Beginner_ClassicalMinMaxOperator.png",
-  "Custom Quantum Operator": "PaletteIcon_Beginner_CustomQuantumOperator.png",
-  "Custom Classical Operator":
-    "PaletteIcon_Beginner_CustomClassicalOperator.png",
-  "Quantum Clustering": "PaletteIcon_Beginner_QuantumClustering.png",
-  "Quantum Neural Network": "PaletteIcon_Beginner_QuantumNeuralNetwork.png",
-  "Quantum K-Nearest Neighbours":
-    "PaletteIcon_Beginner_QuantumKNearestNeighbours.png",
-  "Quantum Parzen Windows": "PaletteIcon_Beginner_QuantumParzenWindows.png",
-  "Quantum Kernel Estimator": "PaletteIcon_Beginner_QuantumKernelEstimator.png",
-  "Variational Quantum Classifier":
-    "PaletteIcon_Beginner_VariationalQuantumClassifier.png",
-  "Hybrid Autoencoder": "PaletteIcon_Beginner_HybridAutoencoder.png",
-  "Classical Clustering": "PaletteIcon_Beginner_ClassicalClustering.png",
-  "Support Vector Machine": "PaletteIcon_Beginner_SupportVectorMachine.png",
-  "Neural Network": "PaletteIcon_Beginner_NeuralNetwork.png",
-};
-
-/** Palette picture of a block for beginners, null if there is no separate one. */
-export const beginnerIcon = (label: string): string | null =>
-  Object.hasOwn(BEGINNER_ICONS, label) ? BEGINNER_ICONS[label] : null;
-
 interface SimpleExplanation {
   /** A few words, shown below the block in the palette. */
   hint: string;

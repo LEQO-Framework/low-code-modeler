@@ -36,6 +36,7 @@ import {
 import { ContextMenu, CustomPanel, Palette } from "./components";
 import Toolbar from "./components/toolbar";
 import { nodesConfig, tutorial } from "./config/site";
+import { createNodeData } from "./lib/nodeData";
 import { appendHistory, useStore } from "./config/store";
 import { expandsWithoutQasm, openBlock } from "./lib/circuitLevel";
 import { circuitBlockedReason } from "./lib/circuitReadiness";
@@ -89,7 +90,6 @@ import {
   quantum_k_means,
   custom_template,
   templates,
-  PluginNode,
   GateNode,
   MCMTGateNode,
   QFTNode,
@@ -97,8 +97,6 @@ import {
   SplitterNode,
   MergerNode,
   DataTypeNode,
-  parameterized_one_qubit,
-  parameterized_two_qubit,
   boundaryNodes,
   dataTypes,
 } from "./constants";
@@ -3980,8 +3978,6 @@ If none apply, return { "algorithms": [] }.
           y: reactFlowWrapper.current.clientHeight / 2,
         });
 
-      const compactOptions = def?.compactOptions ?? [];
-
       const newNode = {
         id: getId(),
         type: def.type,
@@ -3991,86 +3987,7 @@ If none apply, return { "algorithms": [] }.
         selectable: true,
         draggable: true,
 
-        data: {
-          label: def.label,
-
-          inputs: [],
-          outputs: [],
-
-          children: [],
-
-          implementation: "",
-          implementationType: "",
-          uncomputeImplementationType: "",
-          uncomputeImplementation: "",
-
-          completionGuaranteed: def?.completionGuaranteed ?? false,
-
-          compactOptions,
-
-          ...(def.type === GateNode &&
-            [...parameterized_one_qubit, ...parameterized_two_qubit].includes(
-              def.data?.label ?? def.label,
-            ) && { parameterType: preferredAngleUnit }),
-
-          // e.g. the label and control value of a controlled-0 gate
-          ...(def.type === GateNode && def.data),
-
-          // =====================================
-          // PLUGIN NODE DATA
-          // =====================================
-          ...(def.type === PluginNode && {
-            pluginName: pluginData?.name,
-
-            dataInputs: pluginData?.mockDataInputs ?? [],
-
-            dataOutputs: pluginData?.mockDataOutputs ?? [],
-          }),
-
-          ...(def?.properties && {
-            properties: def.properties,
-          }),
-
-          ...(def?.constraints && {
-            constraints: def.constraints,
-          }),
-
-          ...(def?.mapping && {
-            mapping: def.mapping,
-          }),
-
-          ...(def?.description && {
-            description: def.description,
-          }),
-
-          ...(def?.outputType && {
-            outputType: def.outputType,
-          }),
-
-          ...(def?.icon && {
-            icon: def.icon,
-          }),
-
-          ...(def?.isDataType && {
-            isDataType: def.isDataType,
-          }),
-
-          ...(def?.inputPorts && {
-            inputPorts: def.inputPorts,
-          }),
-
-          ...(def?.outputPorts && {
-            outputPorts: def.outputPorts,
-          }),
-
-          ...(def?.enumValues && {
-            enumValues: def.enumValues,
-          }),
-
-          ...(def?.operatorKind && {
-            operatorKind: def.operatorKind,
-          }),
-        },
+        data: createNodeData(def, pluginData, preferredAngleUnit),
       };
 
       console.log("CREATED NODE", newNode);
