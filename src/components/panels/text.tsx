@@ -401,7 +401,10 @@ const INPUT_OUTPUT_EXPLANATIONS: Record<string, NodeInputOutputExplanation> = {
     output: CLASSIFIER_OUTPUT,
   },
   ["Variational Quantum Classifier"]: CLASSIFIER,
-  ["Support Vector Machine"]: CLASSIFIER,
+  ["Support Vector Machine"]: {
+    input: "Training data and test data, each with its labels.",
+    output: CLASSIFIER_OUTPUT,
+  },
 
   ["Quantum Kernel Estimator"]: {
     input: "A file with the data points, and optionally the feature map.",

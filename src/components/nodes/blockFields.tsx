@@ -14,16 +14,18 @@ export const SelectField = ({
   value,
   options,
   onChange,
+  className,
 }: {
   label: string;
   value: string;
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
+  className?: string;
 }) => (
   <label className="flex flex-col items-center w-full">
     <span className={LABEL_CLASS}>{label}</span>
     <select
-      className={FIELD_CLASS}
+      className={cn(FIELD_CLASS, className)}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     >
@@ -60,6 +62,45 @@ export const CountField = ({
           const text = e.target.value.replace(/\D/g, "");
           setDraft(text);
           if (Number(text) >= 1) onChange(Number(text));
+        }}
+        onBlur={() => setDraft(null)}
+      />
+    </label>
+  );
+};
+
+/** Text field that only passes on valid text and keeps the last valid one. */
+export const TextField = ({
+  label,
+  value,
+  isValid,
+  onChange,
+  className,
+}: {
+  label: string;
+  value: string;
+  isValid: (text: string) => boolean;
+  onChange: (value: string) => void;
+  className?: string;
+}) => {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  return (
+    <label className="flex flex-col items-center w-full">
+      <span className={LABEL_CLASS}>{label}</span>
+      <input
+        type="text"
+        className={cn(
+          FIELD_CLASS,
+          className,
+          draft !== null &&
+            !isValid(draft) &&
+            "border-red-500 focus:border-red-500",
+        )}
+        value={draft ?? value}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          if (isValid(e.target.value)) onChange(e.target.value);
         }}
         onBlur={() => setDraft(null)}
       />

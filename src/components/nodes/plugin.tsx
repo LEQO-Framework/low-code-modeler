@@ -13,6 +13,7 @@ import { classicalConstructColor, quantumConstructColor } from "@/constants";
 import OutputPort from "../utils/outputPort";
 import { awareness } from "@/yjs";
 import { SelectField } from "./blockFields";
+import { PluginSettings } from "./pluginSettings";
 
 const QUANTUM_VARIANTS = [
   { value: "destructive_interference", label: "Destructive Interference" },
@@ -70,6 +71,7 @@ interface PluginNodeData {
   minkowskiPValue: string;
   method: string;
   metric: string;
+  parameters?: Record<string, string | number | boolean>;
 }
 
 export const PluginNode = memo((node: Node<PluginNodeData>) => {
@@ -658,6 +660,13 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
               />
             </div>
           )}
+
+        <PluginSettings
+          nodeId={node.id}
+          pluginName={data.pluginName ?? ""}
+          parameters={data.parameters}
+          isQuantum={isQuantumPlugin}
+        />
 
         {/* Input Handles */}
         <div className="custom-node-port-in mt-2">

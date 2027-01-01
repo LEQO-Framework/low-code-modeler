@@ -848,6 +848,7 @@ export const buildCompileRequest = (
           algorithmEnum: algorithm,
           minkowskiP: minkowskiPValue,
           xi: minSteepness,
+          parameters: node.data.parameters,
           inputs:
             node.data.dataInputs?.map((input: any) => ({
               parameter: input.parameter,
