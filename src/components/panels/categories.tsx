@@ -853,6 +853,14 @@ export const categories: Record<string, CategoryEntry> = {
           compactOptions: [true, false],
         },
         {
+          label: "Quantum Support Vector Machine",
+          type: consts.PluginNode,
+          description:
+            "Classifies data with a support vector machine that uses a quantum kernel.",
+          completionGuaranteed: false,
+          compactOptions: [true, false],
+        },
+        {
           label: "Hybrid Autoencoder",
           type: consts.PluginNode,
           description:

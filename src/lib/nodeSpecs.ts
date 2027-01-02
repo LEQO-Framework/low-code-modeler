@@ -2130,6 +2130,19 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
     fileInput("testDataUrl", "Test Data"),
   ]),
   pluginSpec(
+    "Quantum Support Vector Machine",
+    labelsOutput(),
+    [
+      fileInput("trainingDataUrl", "Training Data"),
+      fileInput("trainingLabelsUrl", "Training Labels", "entity/label"),
+      fileInput("testDataUrl", "Test Data"),
+      fileInput("testLabelsUrl", "Test Labels", "entity/label"),
+    ],
+    [],
+    {},
+    620,
+  ),
+  pluginSpec(
     "Hybrid Autoencoder",
     {
       identifier: "Reduced Data",

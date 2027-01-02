@@ -202,6 +202,16 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
         />
       );
     }
+    if (name === "quantum support vector machine") {
+      return (
+        <img
+          src="quantumSupportVectorMachine.png"
+          alt="icon"
+          style={{ width: `${45}px`, height: `${45}px` }}
+          className="object-contain flex-shrink-0"
+        />
+      );
+    }
     if (
       name.includes("quantum k-nearest") ||
       name.includes("k-nearest-neighbour")
@@ -379,7 +389,13 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
               style={{ paddingLeft: "15px" }}
               onClick={() => setIsEditingLabel(true)}
             >
-              <BlockTitle label={editableLabel} />
+              <BlockTitle
+                label={editableLabel}
+                expert={editableLabel.replace(
+                  "Support Vector Machine",
+                  "Support\u00a0Vector\u00a0Machine",
+                )}
+              />
             </span>
           </div>
         </div>

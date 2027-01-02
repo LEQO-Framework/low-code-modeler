@@ -36,6 +36,7 @@ const OUTPUT_MEANINGS: Record<string, string> = {
   "Quantum Parzen Windows": CLASSES,
   "Variational Quantum Classifier": CLASSES,
   "Support Vector Machine": CLASSES,
+  "Quantum Support Vector Machine": CLASSES,
   "Neural Network": "The trained model",
   "Quantum Kernel Estimator": "How similar each pair of data points is",
   "Hybrid Autoencoder": "Your data with fewer values per entry",

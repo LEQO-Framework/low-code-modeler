@@ -8,6 +8,7 @@ import {
   toBackendApiConnector,
 } from "./lib/apiConnector";
 import { missingClusteringSettings } from "./lib/clustering";
+import { pluginRequest } from "./lib/pluginSettings";
 import { expandZeroControls } from "./lib/controlValue";
 import { maxErrorForBackend } from "./lib/encodingError";
 import { timeForBackend } from "./lib/matrixEncoding";
@@ -838,7 +839,7 @@ export const buildCompileRequest = (
           id: node.id,
           type: "plugin",
           pluginIdentifier: node.data.pluginIdentifier,
-          pluginName: effectivePluginName,
+          ...pluginRequest(effectivePluginName, node.data.parameters),
           clusteringAlgorithm: algo,
           variant: variant,
           initEnum: initEnum,
@@ -848,7 +849,6 @@ export const buildCompileRequest = (
           algorithmEnum: algorithm,
           minkowskiP: minkowskiPValue,
           xi: minSteepness,
-          parameters: node.data.parameters,
           inputs:
             node.data.dataInputs?.map((input: any) => ({
               parameter: input.parameter,

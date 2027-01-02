@@ -114,8 +114,8 @@ const mlBlocks: string[] = Object.values(categories)
   .filter((entry) => entry.type === consts.PluginNode)
   .map((entry) => entry.label);
 
-test("the palette has ten machine learning blocks", () => {
-  expect(mlBlocks).toHaveLength(10);
+test("the palette has eleven machine learning blocks", () => {
+  expect(mlBlocks).toHaveLength(11);
 });
 
 test.each(mlBlocks)("%s has ports with unique names", (label) => {

@@ -52,7 +52,19 @@ export const PluginSettings = ({
     );
   };
 
+  const advanced = settings.filter((setting) => setting.advanced);
+
   return (
-    <div className="px-4 py-2 flex flex-wrap gap-2">{settings.map(field)}</div>
+    <div className="px-4 py-2 flex flex-wrap gap-2">
+      {settings.filter((setting) => !setting.advanced).map(field)}
+      {advanced.length > 0 && (
+        <details className="basis-full">
+          <summary className="nodrag cursor-pointer text-xs font-semibold text-gray-700">
+            Advanced
+          </summary>
+          <div className="mt-2 flex flex-wrap gap-2">{advanced.map(field)}</div>
+        </details>
+      )}
+    </div>
   );
 };

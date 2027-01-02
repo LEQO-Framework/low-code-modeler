@@ -8,12 +8,11 @@ import {
 } from "./pluginSettings";
 
 const SVM = "Support Vector Machine";
-const keys = (kernelEnum?: string) =>
-  visibleSettings(SVM, kernelEnum ? { kernelEnum } : undefined).map(
+const QUANTUM_SVM = "Quantum Support Vector Machine";
+const keys = (pluginName: string, kernelEnum?: string) =>
+  visibleSettings(pluginName, kernelEnum ? { kernelEnum } : undefined).map(
     (setting) => setting.key,
   );
-const svmSetting = (key: string) =>
-  PLUGIN_SETTINGS[SVM].find((setting) => setting.key === key)!;
 
 const requestNode = (data: Record<string, unknown>) => {
   const block: any = {
@@ -33,12 +32,38 @@ test.each(allSettings)("the default of $key is valid", (setting) => {
   expect(parseSetting(setting, String(value))).toBe(value);
 });
 
+const QUANTUM = ["backend", "reps", "shots"];
 test.each([
-  [undefined, []],
-  ["rbf", []],
-  ["poly", ["degree"]],
-])("the kernel %s has the further settings %j", (kernel, further) => {
-  expect(keys(kernel)).toEqual(["kernelEnum", "regularizationC", ...further]);
+  [SVM, undefined, []],
+  [SVM, "rbf", []],
+  [SVM, "poly", ["degree"]],
+  [QUANTUM_SVM, undefined, ["dataMapsEnum", "entanglementPattern", ...QUANTUM]],
+  [QUANTUM_SVM, "z_kernel", ["dataMapsEnum", ...QUANTUM]],
+  [
+    QUANTUM_SVM,
+    "pauli_kernel",
+    ["dataMapsEnum", "entanglementPattern", "paulis", ...QUANTUM],
+  ],
+])(
+  "%s with the kernel %s has the further settings %j",
+  (name, kernel, more) => {
+    expect(keys(name, kernel)).toEqual([
+      "kernelEnum",
+      "regularizationC",
+      ...more,
+    ]);
+  },
+);
+
+test("only the quantum block offers quantum kernels", () => {
+  const kernels = (pluginName: string) =>
+    PLUGIN_SETTINGS[pluginName][0].options?.map((option) => option.value);
+  expect(kernels(SVM)).toEqual(["rbf", "linear", "poly", "sigmoid"]);
+  expect(kernels(QUANTUM_SVM)).toEqual([
+    "z_kernel",
+    "zz_kernel",
+    "pauli_kernel",
+  ]);
 });
 
 test.each([
@@ -50,8 +75,12 @@ test.each([
   ["degree", "0", undefined],
   ["degree", "1.5", undefined],
   ["degree", "", undefined],
+  ["paulis", "Z, XX", "Z, XX"],
+  ["paulis", "Z,", undefined],
+  ["paulis", "A", undefined],
 ])("%s with the text %j is stored as %j", (key, text, value) => {
-  expect(parseSetting(svmSetting(key), text)).toBe(value);
+  const setting = allSettings.find((setting) => setting.key === key)!;
+  expect(parseSetting(setting, text)).toBe(value);
 });
 
 test("the request contains the stored settings and the test labels", () => {
@@ -72,3 +101,14 @@ test.each([SVM, "Classical Clustering"])(
     expect(requestNode({ pluginName })).not.toHaveProperty("parameters");
   },
 );
+
+// without a kernel, the backend would use a classical one
+test.each([
+  [undefined, { kernelEnum: "zz_kernel" }],
+  [{ shots: 100 }, { kernelEnum: "zz_kernel", shots: 100 }],
+  [{ kernelEnum: "z_kernel" }, { kernelEnum: "z_kernel" }],
+])("the quantum block with the settings %j sends %j", (stored, parameters) => {
+  const node = requestNode({ pluginName: QUANTUM_SVM, parameters: stored });
+  expect(node.pluginName).toBe(SVM);
+  expect(node.parameters).toEqual(parameters);
+});
