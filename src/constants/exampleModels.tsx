@@ -5741,6 +5741,10 @@ export const swap_test = {
   },
 };
 
+/** Two groups of four points as an inline CSV file, so QHAna needs no download. */
+const clusteringPoints =
+  "data:text/csv,ID,href,x,y%0Ap1,,1,1%0Ap2,,8,9%0Ap3,,1,2%0Ap4,,9,8%0Ap5,,2,1%0Ap6,,9,9%0Ap7,,2,2%0Ap8,,10,10";
+
 export const classical_clustering = {
   metadata: {
     version: "1.0.0",
@@ -5777,8 +5781,7 @@ export const classical_clustering = {
         description: "URL or file path to data.",
         identifiers: ["q974807"],
         dataType: "file",
-        value:
-          "https://raw.githubusercontent.com/LaviniaStiliadou/bootstrap/4aa81fc91ff1c6b849ae2ed848eb472b62044e61/site/src/content/docs/about/overview.mdx",
+        value: clusteringPoints,
         outputIdentifier: "",
         inputTypes: [],
         outputTypes: ["file"],
@@ -6103,7 +6106,7 @@ export const quantum_clustering = {
     name: "Quantum Clustering",
     description: "Build a clustering model.",
     author: "",
-    containsPlaceholder: true,
+    containsPlaceholder: false,
     id: "flow-1790085456433",
     timestamp: "2026-09-22T13:57:36.433Z",
   },
@@ -6229,7 +6232,7 @@ export const quantum_clustering = {
         description: "URL or file path to data.",
         identifiers: ["q998055"],
         dataType: "file",
-        value: "https://raw.githubusercontent.com/",
+        value: clusteringPoints,
         outputIdentifier: "",
         inputTypes: [],
         outputTypes: ["file"],

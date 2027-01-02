@@ -13,6 +13,7 @@ import {
   getPayloadEntries,
   normalizeApiConnector,
 } from "./apiConnector";
+import { normalizeClusteringValue } from "./clustering";
 import { evaluateAngle } from "./gateAngles";
 import { propertyErrors } from "./propertyConstraints";
 import { computeValues } from "./computedValues";
@@ -103,7 +104,10 @@ function checkOptions(spec: TestableNodeSpec, node: any): string[] {
     if (spec.nodeType === DATA_TYPE_NODE_TYPE && opt.key === "value") return;
 
     const stored = node.data?.[opt.key];
-    const value = opt.key === "operator" ? normalizeOperator(stored) : stored;
+    const value =
+      opt.key === "operator"
+        ? normalizeOperator(stored)
+        : normalizeClusteringValue(stored);
     if (isEmpty(value)) {
       if (opt.required)
         errors.push(`Required setting "${opt.label}" is missing.`);
@@ -655,7 +659,12 @@ export function validateModelStructure(flow: any): ModelValidationResult {
 
     const handles = spec.targetHandles?.(node);
     spec.inputs.forEach((port, i) => {
-      const handle = port.targetHandle(node.id);
+      // The order of plugin ports depends on how the block was created.
+      const pluginPorts =
+        node.type === PLUGIN_NODE_TYPE && node.data?.dataInputs;
+      const handle = pluginPorts
+        ? `classicalHandlePluginInput${pluginPorts.findIndex((p: any) => p.parameter === port.key)}${node.id}`
+        : port.targetHandle(node.id);
       if (handles && !handles.includes(handle)) return;
       const edge = incoming.find((e) => e.targetHandle === handle);
 
@@ -682,7 +691,7 @@ export function validateModelStructure(flow: any): ModelValidationResult {
         );
       } else if (
         actual === "number" &&
-        (port.integer || port.min !== undefined)
+        (port.integer || port.min !== undefined || port.below !== undefined)
       ) {
         const n = Number(String(source.data?.value ?? "").trim());
         if (Number.isFinite(n) && port.integer && !Number.isInteger(n)) {
@@ -695,6 +704,12 @@ export function validateModelStructure(flow: any): ModelValidationResult {
           error(
             node,
             `Input "${port.label}" of ${nodeName(node)} must be at least ${port.min}, but is ${n}.`,
+          );
+        }
+        if (Number.isFinite(n) && port.below !== undefined && n >= port.below) {
+          error(
+            node,
+            `Input "${port.label}" of ${nodeName(node)} must be less than ${port.below}, but is ${n}.`,
           );
         }
       }

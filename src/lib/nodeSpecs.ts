@@ -175,6 +175,7 @@ export const dataTypeValuePools: Record<string, ValuePool> = {
   "array:matrix": ["2,1,1,3"], // matrix encoding: Hermitian, 2^n x 2^n
   "array:stateVector": ["1,0,0,1"], // Schmidt decomposition: Bell state, length 2^n
   number: ["1"],
+  "number:steepness": ["0.05"], // OPTICS: 0 <= xi < 1
   bit: ["1"],
   boolean: ["true"],
   string: ["<string_placeholder>"],
@@ -470,6 +471,8 @@ export interface TestableInputPort {
   /** Numeric constraints on the connected value (e.g. k >= 1 and integer). */
   integer?: boolean;
   min?: number;
+  /** Exclusive upper bound. */
+  below?: number;
   /** Register size of the qubit source in generated test models (default 1). */
   registerSize?: number;
 }
@@ -688,11 +691,19 @@ interface PluginInput {
   required: boolean;
   /** Data type of the connected data node. */
   dataTypeKey: string;
+  min?: number;
+  below?: number;
 }
 
 function pluginSpec(
   label: string,
-  outputs: { identifier: string; outputType: string; dataOutput: any },
+  outputs: {
+    identifier: string;
+    outputType: string;
+    dataOutput: any;
+    /** A second result without a port on the block. */
+    plot?: any;
+  },
   inputs: PluginInput[],
   options: TestableOption[] = [],
   extraData: Record<string, any> = {},
@@ -715,7 +726,10 @@ function pluginSpec(
         content_type: i.content_type,
         required: i.required,
       })),
-      dataOutputs: [outputs.dataOutput],
+      dataOutputs: [
+        outputs.dataOutput,
+        ...(outputs.plot ? [outputs.plot] : []),
+      ],
     },
     width: 320,
     height,
@@ -734,6 +748,8 @@ function pluginSpec(
       label: i.label,
       dataTypeKey: i.dataTypeKey,
       required: i.required,
+      min: i.min,
+      below: i.below,
       // Counts such as k, epochs or window sizes are positive integers.
       ...(["int", "integer"].includes(i.data_type) && {
         integer: true,
@@ -779,6 +795,15 @@ const scalarInput = (
   dataTypeKey,
 });
 
+const nonNegativeInput = (
+  key: string,
+  label: string,
+  required = true,
+): PluginInput => ({
+  ...scalarInput(key, label, "float", "number", required),
+  min: 0,
+});
+
 const labelsOutput = (name = "Predicted Labels") => ({
   identifier: name,
   outputType: "array",
@@ -789,6 +814,16 @@ const labelsOutput = (name = "Predicted Labels") => ({
     required: true,
   },
 });
+
+const K_MEANS_OUTPUT = {
+  ...labelsOutput("Cluster Labels"),
+  plot: {
+    name: "Visualization",
+    data_type: "plot",
+    content_type: ["text/html"],
+    required: false,
+  },
+};
 
 // --- Operators ---
 
@@ -1070,6 +1105,38 @@ function dataTypeSpec(
 }
 
 // --- Registry ---
+
+/** The ports of the classical clustering block depend on the selected algorithm. */
+function classicalClusteringSpec(
+  algorithm: string,
+  name: string,
+  inputs: PluginInput[],
+  options: TestableOption[] = [],
+  height = 520,
+): TestableNodeSpec {
+  const algorithms = ["k-means", "k-medoids", "optics"];
+  const spec = pluginSpec(
+    "Classical Clustering",
+    algorithm === "k-means" ? K_MEANS_OUTPUT : labelsOutput("Cluster Labels"),
+    [fileInput("entityPointsUrl", "Entity Points"), ...inputs],
+    [
+      {
+        key: "clusteringAlgorithm",
+        label: "Algorithm",
+        values: [algorithm, ...algorithms.filter((a) => a !== algorithm)],
+        allowed: algorithms,
+      },
+      ...options,
+    ],
+    { clusteringAlgorithm: algorithm },
+    height,
+  );
+  return {
+    ...spec,
+    id: `${spec.id}:${algorithm}`,
+    label: `Classical Clustering (${name})`,
+  };
+}
 
 export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
   // ===== Boundary Elements: Classical To Quantum =====
@@ -1960,25 +2027,12 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
   // ===== Machine Learning: Quantum =====
   pluginSpec(
     "Quantum Clustering",
-    {
-      identifier: "clusters",
-      outputType: "array",
-      dataOutput: {
-        name: "clusters",
-        data_type: "array",
-        content_type: ["application/json"],
-        required: true,
-      },
-    },
+    K_MEANS_OUTPUT,
     [
-      {
-        key: "data",
-        label: "Input Data",
-        data_type: "array",
-        content_type: ["text/csv"],
-        required: true,
-        dataTypeKey: "file",
-      },
+      fileInput("entityPointsUrl", "Entity Points"),
+      scalarInput("numberOfClusters", "Number of Clusters", "int", "number"),
+      nonNegativeInput("tolerance", "Tolerance", false),
+      scalarInput("maxIterations", "Max Iterations", "int", "number", false),
     ],
     [
       {
@@ -1988,7 +2042,13 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
           "negative_rotation",
           "destructive_interference",
           "positive_correlation",
-          "state_prepartion",
+          "state_preparation",
+        ],
+        allowed: [
+          "negative_rotation",
+          "destructive_interference",
+          "positive_correlation",
+          "state_preparation",
         ],
       },
     ],
@@ -2070,6 +2130,19 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
     fileInput("testDataUrl", "Test Data"),
   ]),
   pluginSpec(
+    "Quantum Support Vector Machine",
+    labelsOutput(),
+    [
+      fileInput("trainingDataUrl", "Training Data"),
+      fileInput("trainingLabelsUrl", "Training Labels", "entity/label"),
+      fileInput("testDataUrl", "Test Data"),
+      fileInput("testLabelsUrl", "Test Labels", "entity/label"),
+    ],
+    [],
+    {},
+    620,
+  ),
+  pluginSpec(
     "Hybrid Autoencoder",
     {
       identifier: "Reduced Data",
@@ -2095,41 +2168,45 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
   ),
 
   // ===== Machine Learning: Classical =====
-  pluginSpec(
-    "Classical Clustering",
-    {
-      identifier: "clusters",
-      outputType: "array",
-      dataOutput: {
-        name: "clusters",
-        data_type: "array",
-        content_type: ["application/json"],
-        required: true,
-      },
-    },
+  // The first one also describes blocks without a (valid) algorithm.
+  classicalClusteringSpec("k-means", "K-Means", [
+    scalarInput("numberOfClusters", "Number of Clusters", "int", "number"),
+    nonNegativeInput("relativeResidual", "Relative Residual"),
+    scalarInput("maxIterations", "Max Iterations", "int", "number"),
+  ]),
+  classicalClusteringSpec(
+    "k-medoids",
+    "K-Medoids",
     [
-      {
-        key: "data",
-        label: "Input Data",
-        data_type: "array",
-        content_type: ["text/csv"],
-        required: true,
-        dataTypeKey: "file",
-      },
+      scalarInput("numberOfClusters", "Number of Clusters", "int", "number"),
+      scalarInput("maxIterations", "Max Iterations", "int", "number"),
     ],
     [
       {
-        key: "clusteringAlgorithm",
-        label: "Algorithm",
-        values: ["k-medoids", "optics", "k-means"],
-        allowed: ["k-medoids", "optics", "k-means"],
-      },
-      {
         key: "initializationMethod",
         label: "Initialization Method",
-        values: ["random", "k-medoids++"],
-        allowed: ["build", "heuristic", "random", "k-medoids++"],
+        values: ["random", "k_medoids_pp"],
+        allowed: ["build", "heuristic", "random", "k_medoids_pp"],
       },
+    ],
+    580,
+  ),
+  classicalClusteringSpec(
+    "optics",
+    "OPTICS",
+    [
+      scalarInput("minClusterSize", "Min Cluster Size", "int", "number"),
+      scalarInput("leafSize", "Leaf Size", "int", "number"),
+      {
+        ...nonNegativeInput("minSteepness", "Min Steepness"),
+        dataTypeKey: "number:steepness",
+        below: 1,
+      },
+      scalarInput("minSamples", "Min Samples", "int", "number"),
+      scalarInput("maxDistance", "Max Distance", "float", "number"),
+      scalarInput("epsilon", "Epsilon", "float", "number", false),
+    ],
+    [
       {
         key: "metric",
         label: "Metric",
@@ -2162,18 +2239,21 @@ export const TESTABLE_NODE_REGISTRY: TestableNodeSpec[] = [
         ],
       },
     ],
-    {
-      clusteringAlgorithm: "k-medoids",
-      initializationMethod: "random",
-      algorithm: "pam",
-    },
-    520,
+    920,
   ),
-  pluginSpec("Support Vector Machine", labelsOutput(), [
-    fileInput("trainingDataUrl", "Training Data"),
-    fileInput("trainingLabelsUrl", "Training Labels", "entity/label"),
-    fileInput("testDataUrl", "Test Data"),
-  ]),
+  pluginSpec(
+    "Support Vector Machine",
+    labelsOutput(),
+    [
+      fileInput("trainingDataUrl", "Training Data"),
+      fileInput("trainingLabelsUrl", "Training Labels", "entity/label"),
+      fileInput("testDataUrl", "Test Data"),
+      fileInput("testLabelsUrl", "Test Labels", "entity/label"),
+    ],
+    [],
+    {},
+    620,
+  ),
   pluginSpec(
     "Neural Network",
     {
@@ -2207,19 +2287,38 @@ export function findNodeSpec(node: any): TestableNodeSpec | undefined {
   }
   const label = node.data?.label;
   const pluginName = node.data?.pluginName;
-  const byLabel = candidates.find(
-    (s) =>
-      s.defaultData.label === label ||
-      s.label === label ||
-      (s.aliases ?? []).includes(label),
+  // The classical clustering block has one spec per algorithm.
+  const algorithm = node.data?.clusteringAlgorithm;
+  const select = (specs: TestableNodeSpec[]) =>
+    specs.find((s) => s.defaultData.clusteringAlgorithm === algorithm) ??
+    specs[0];
+  const byLabel = select(
+    candidates.filter(
+      (s) =>
+        s.defaultData.label === label ||
+        s.label === label ||
+        (s.aliases ?? []).includes(label),
+    ),
   );
   const byPluginName =
     pluginName &&
-    candidates.find((s) => s.defaultData.pluginName === pluginName);
+    select(candidates.filter((s) => s.defaultData.pluginName === pluginName));
   // Node types with a single construct are matched even when relabeled.
   return (
     byLabel ??
     byPluginName ??
     (candidates.length === 1 ? candidates[0] : undefined)
   );
+}
+
+/** The ports of a new machine learning block. */
+export function pluginPorts(pluginName: string, clusteringAlgorithm?: string) {
+  const spec = findNodeSpec({
+    type: PLUGIN_NODE_TYPE,
+    data: { pluginName, clusteringAlgorithm },
+  });
+  return {
+    dataInputs: spec?.defaultData.dataInputs ?? [],
+    dataOutputs: spec?.defaultData.dataOutputs ?? [],
+  };
 }

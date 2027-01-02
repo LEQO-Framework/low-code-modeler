@@ -4,9 +4,23 @@ import { Handle, Position, Node, useUpdateNodeInternals } from "reactflow";
 import { useStore } from "@/config/store";
 import { shallow } from "zustand/shallow";
 import { cn } from "@/lib/utils";
+import {
+  correctClusteringBlock,
+  missingClusteringSettings,
+} from "@/lib/clustering";
+import { pluginPorts } from "@/lib/nodeSpecs";
 import { classicalConstructColor, quantumConstructColor } from "@/constants";
 import OutputPort from "../utils/outputPort";
 import { awareness } from "@/yjs";
+import { SelectField } from "./blockFields";
+import { PluginSettings } from "./pluginSettings";
+
+const QUANTUM_VARIANTS = [
+  { value: "destructive_interference", label: "Destructive Interference" },
+  { value: "positive_correlation", label: "Positive Correlation" },
+  { value: "negative_rotation", label: "Negative Rotation" },
+  { value: "state_preparation", label: "State Preparation" },
+];
 
 // Plugin metadata types
 interface PluginInputMetadata {
@@ -57,6 +71,7 @@ interface PluginNodeData {
   minkowskiPValue: string;
   method: string;
   metric: string;
+  parameters?: Record<string, string | number | boolean>;
 }
 
 export const PluginNode = memo((node: Node<PluginNodeData>) => {
@@ -80,31 +95,20 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
   useEffect(() => {
     updateNodeInternals(node.id);
 
-    if (
-      node.data.clusteringAlgorithm === "k-medoids" &&
-      (!node.data.initializationMethod || !node.data.algorithm)
-    ) {
-      if (!node.data.initializationMethod) {
-        updateNodeValue(node.id, "initializationMethod", "random");
-      }
-
-      if (!node.data.algorithm) {
-        updateNodeValue(node.id, "algorithm", "pam");
-      }
-    }
-
-    if (
-      (node.data.label === "Quantum Clustering" ||
-        node.data.label === "Classical Clustering") &&
-      !node.data.clusteringAlgorithm
-    ) {
-      updateNodeValue(node.id, "clusteringAlgorithm", "k-means");
+    // Store the displayed defaults, otherwise they would not be sent. This is no undo
+    // step: undoing it would bring back the old values, which are then corrected again.
+    if (Object.keys(missingClusteringSettings(node.data)).length > 0) {
+      useStore.setState((state) => correctClusteringBlock(state, node.id));
     }
   }, [
     node.id,
     node.data.clusteringAlgorithm,
     node.data.initializationMethod,
     node.data.algorithm,
+    node.data.variant,
+    node.data.method,
+    node.data.metric,
+    node.data.dataInputs,
   ]);
   // Check if this is a clustering node (k-means)
   const isClusteringNode =
@@ -145,24 +149,6 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
       return dataType?.trim() ? dataType.trim() : "undefined";
     }
   };
-
-  const isKMedoids = data.clusteringAlgorithm === "k-medoids";
-  const isOptics = data.clusteringAlgorithm === "optics";
-  const kMedoidsExtraHeight = isKMedoids ? 102 : 0;
-  const opticsExtraHeight = isOptics ? 250 : 0;
-
-  // Calculate dynamic height
-  const baseHeight = 200;
-  const inputHeight = 40;
-  const outputHeight = 130;
-  const dropdownHeight = isClusteringNode ? 60 : 0;
-  const dynamicHeight =
-    baseHeight +
-    dataInputs.length * inputHeight +
-    (dataOutputs.length > 0 ? outputHeight : 0) +
-    dropdownHeight +
-    kMedoidsExtraHeight +
-    opticsExtraHeight;
 
   // Render lucide icon based on plugin name
   const renderIcon = () => {
@@ -210,6 +196,16 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
       return (
         <img
           src="variationalQuantumClassifier.png"
+          alt="icon"
+          style={{ width: `${45}px`, height: `${45}px` }}
+          className="object-contain flex-shrink-0"
+        />
+      );
+    }
+    if (name === "quantum support vector machine") {
+      return (
+        <img
+          src="quantumSupportVectorMachine.png"
           alt="icon"
           style={{ width: `${45}px`, height: `${45}px` }}
           className="object-contain flex-shrink-0"
@@ -351,13 +347,14 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
   }, [id]); // Re-run if node ID changes
 
   return (
-    <div className="grand-parent" style={{ width: 320, height: dynamicHeight }}>
+    <div className="grand-parent">
       <div
-        className={
-          "w-[320px] bg-white border border-solid border-gray-700 shadow-md overflow-hidden"
-        }
+        className={cn(
+          "w-[320px] bg-white border border-solid border-gray-700 shadow-md",
+          // rounded corners need more space below the output port
+          isQuantumPlugin ? "pb-1" : "pb-3",
+        )}
         style={{
-          height: `${dynamicHeight}px`,
           borderRadius: isQuantumPlugin ? "0px" : "40px",
           borderColor: remoteHighlightColor
             ? remoteHighlightColor
@@ -378,8 +375,8 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
             )}
             style={{
               height: "inherit",
-              borderTopLeftRadius: isQuantumPlugin ? "0px" : "28px",
-              borderTopRightRadius: isQuantumPlugin ? "0px" : "28px",
+              borderTopLeftRadius: isQuantumPlugin ? "0px" : "39px",
+              borderTopRightRadius: isQuantumPlugin ? "0px" : "39px",
               overflow: "hidden",
               paddingLeft: "25px",
             }}
@@ -392,7 +389,13 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
               style={{ paddingLeft: "15px" }}
               onClick={() => setIsEditingLabel(true)}
             >
-              <BlockTitle label={editableLabel} />
+              <BlockTitle
+                label={editableLabel}
+                expert={editableLabel.replace(
+                  "Support Vector Machine",
+                  "Support\u00a0Vector\u00a0Machine",
+                )}
+              />
             </span>
           </div>
         </div>
@@ -412,152 +415,10 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
               onChange={(e) => {
                 const newAlgorithm = e.target.value;
 
-                // Full input/output specs per algorithm
-                const algorithmInputs: Record<string, PluginInputMetadata[]> = {
-                  "k-means": [
-                    {
-                      parameter: "entityPointsUrl",
-                      data_type: "entity/vector",
-                      content_type: ["application/json", "text/csv"],
-                      required: true,
-                    },
-                    {
-                      parameter: "numberOfClusters",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "maxIterations",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "relativeResidual",
-                      data_type: "float",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                  ],
-                  "k-medoids": [
-                    {
-                      parameter: "entityPointsUrl",
-                      data_type: "entity/vector",
-                      content_type: ["application/json", "text/csv"],
-                      required: true,
-                    },
-                    {
-                      parameter: "numberOfClusters",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "maxIterations",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "initializationMethod",
-                      data_type: "string",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "algorithm",
-                      data_type: "string",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                  ],
-                  optics: [
-                    {
-                      parameter: "entityPointsUrl",
-                      data_type: "entity/vector",
-                      content_type: ["application/json", "text/csv"],
-                      required: true,
-                    },
-                    {
-                      parameter: "minClusterSize",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "leafSize",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-
-                    {
-                      parameter: "minSteepness",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "minSamples",
-                      data_type: "int",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "maxDistance",
-                      data_type: "float",
-                      content_type: ["text/plain"],
-                      required: true,
-                    },
-                    {
-                      parameter: "epsilon",
-                      data_type: "float",
-                      content_type: ["text/plain"],
-                      required: false,
-                    },
-                  ],
-                };
-                const algorithmOutputs: Record<string, PluginOutputMetadata[]> =
-                  {
-                    "k-means": [
-                      {
-                        name: "Cluster Labels",
-                        data_type: "entity/label",
-                        content_type: ["application/json"],
-                        required: true,
-                      },
-                      {
-                        name: "Visualization",
-                        data_type: "plot",
-                        content_type: ["text/html"],
-                        required: false,
-                      },
-                    ],
-                    "k-medoids": [
-                      {
-                        name: "Cluster Labels",
-                        data_type: "entity/label",
-                        content_type: ["application/json"],
-                        required: true,
-                      },
-                    ],
-                    optics: [
-                      {
-                        name: "Cluster Labels",
-                        data_type: "entity/label",
-                        content_type: ["application/json"],
-                        required: true,
-                      },
-                    ],
-                  };
-
                 const oldInputs: PluginInputMetadata[] =
                   node.data.dataInputs || [];
-                const oldOutputs: PluginOutputMetadata[] =
-                  node.data.dataOutputs || [];
-                const newInputs = algorithmInputs[newAlgorithm] || oldInputs;
-                const newOutputs = algorithmOutputs[newAlgorithm] || oldOutputs;
+                const { dataInputs: newInputs, dataOutputs: newOutputs } =
+                  pluginPorts("Classical Clustering", newAlgorithm);
 
                 // Build parameter-name to old/new index maps
                 const oldParamToIndex: Record<string, number> = {};
@@ -633,10 +494,10 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
               <option value="k-means">K-Means</option>
 
               {data.pluginName === "Classical Clustering" && (
-                <div>
+                <>
                   <option value="k-medoids">K-Medoids</option>
                   <option value="optics">OPTICS</option>
-                </div>
+                </>
               )}
             </select>
           </div>
@@ -662,9 +523,9 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
                 <option value="dbscan">dbscan</option>
               </select>
             </div>
-            {/* Method dropdown */}
+            {/* Metric dropdown */}
             <div>
-              <label className="text-sm text-black">Method:</label>
+              <label className="text-sm text-black">Metric:</label>
               <select
                 className={cn(
                   "w-full p-1 mt-1 bg-white text-center text-lg text-black border-2",
@@ -672,7 +533,7 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
                     ? "border-blue-300 rounded-none"
                     : "border-orange-300 rounded-full",
                 )}
-                value={node.data.metric || "dice"}
+                value={node.data.metric || "euclidean"}
                 onChange={(e) => {
                   updateNodeValue(node.id, "metric", e.target.value);
                 }}
@@ -777,7 +638,7 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
                 <option value="build">Build</option>
                 <option value="heuristic">Heuristic</option>
                 <option value="random">Random</option>
-                <option value="k-medoids++">K-Medoids++</option>
+                <option value="k_medoids_pp">K-Medoids++</option>
               </select>
             </div>
 
@@ -806,37 +667,26 @@ export const PluginNode = memo((node: Node<PluginNodeData>) => {
         {isClusteringNode &&
           data.clusteringAlgorithm === "k-means" &&
           node.data.label.includes("Quantum") && (
-            <div className="px-3 py-1 mb-2 space-y-2">
-              <div>
-                <label className="text-sm text-black">Variant:</label>
-                <select
-                  className={cn(
-                    "w-full p-1 mt-1 bg-white text-center text-lg text-black border-2",
-                    isQuantumPlugin
-                      ? "border-blue-300 rounded-none"
-                      : "border-orange-300 rounded-full",
-                  )}
-                  value={node.data.variant || "negative_rotation"}
-                  onChange={(e) => {
-                    updateNodeValue(node.id, "variant", e.target.value);
-                  }}
-                >
-                  <option value="destructive_interference">
-                    Destructive Interference
-                  </option>
-                  <option value="positive_correlation">
-                    Positive Correlation
-                  </option>
-                  <option value="negative_rotation">Negative Rotation</option>
-                  <option value="state_prepartion">State Preparation</option>
-                </select>
-              </div>
+            <div className="px-4 py-2">
+              <SelectField
+                label="Variant:"
+                value={node.data.variant || "negative_rotation"}
+                options={QUANTUM_VARIANTS}
+                onChange={(value) => updateNodeValue(node.id, "variant", value)}
+              />
             </div>
           )}
 
+        <PluginSettings
+          nodeId={node.id}
+          pluginName={data.pluginName ?? ""}
+          parameters={data.parameters}
+          isQuantum={isQuantumPlugin}
+        />
+
         {/* Input Handles */}
-        <div className="custom-node-port-in mb-3 mt-2">
-          <div className="absolute flex flex-col overflow-visible">
+        <div className="custom-node-port-in mt-2">
+          <div className="flex flex-col overflow-visible">
             {dataInputs.map((input, index) => {
               const inputHandleId = `classicalHandlePluginInput${index}${node.id}`;
               const isInputConnected = edges.some(

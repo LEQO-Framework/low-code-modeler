@@ -420,6 +420,151 @@ describe("startCompile", () => {
     });
   });
 
+  describe("clustering", () => {
+    const clustering = (kind: string, data: Record<string, unknown> = {}) =>
+      backendNode(consts.PluginNode, {
+        label: `${kind} Clustering`,
+        pluginName: `${kind} Clustering`,
+        ...data,
+      });
+
+    // New blocks and models saved without these settings.
+    test.each([
+      [
+        "Quantum",
+        undefined,
+        { clusteringAlgorithm: "k-means", variant: "negative_rotation" },
+      ],
+      ["Classical", undefined, { clusteringAlgorithm: "k-means" }],
+      ["Classical", "k-medoids", { initEnum: "random", algorithmEnum: "pam" }],
+      [
+        "Classical",
+        "optics",
+        { methodEnum: "xi", metricEnum: "euclidean", algorithmEnum: "auto" },
+      ],
+    ])(
+      "%s Clustering (%s) sends the displayed defaults",
+      async (kind, clusteringAlgorithm, expected) => {
+        expect(await clustering(kind, { clusteringAlgorithm })).toMatchObject(
+          expected,
+        );
+      },
+    );
+
+    test.each([
+      ["optics", "pam", "auto"],
+      ["k-medoids", "kd_tree", "pam"],
+    ])(
+      "%s replaces the algorithm %s of another clustering algorithm",
+      async (clusteringAlgorithm, algorithm, expected) => {
+        expect(
+          await clustering("Classical", { clusteringAlgorithm, algorithm }),
+        ).toMatchObject({ algorithmEnum: expected });
+      },
+    );
+
+    test.each([
+      [
+        "Quantum",
+        { variant: "state_prepartion" },
+        { variant: "state_preparation" },
+      ],
+      [
+        "Quantum",
+        { clusteringAlgorithm: "quantum-k-means" },
+        { clusteringAlgorithm: "k-means", variant: "negative_rotation" },
+      ],
+      [
+        "Classical",
+        {
+          clusteringAlgorithm: "k-medoids",
+          initializationMethod: "k-medoids++",
+        },
+        { initEnum: "k_medoids_pp" },
+      ],
+    ])(
+      "%s Clustering replaces old values of saved models: %j",
+      async (kind, data, expected) => {
+        expect(await clustering(kind, data)).toMatchObject(expected);
+      },
+    );
+
+    const input = (parameter: string, data_type: string) => ({
+      parameter,
+      data_type,
+      content_type: ["text/plain"],
+      required: true,
+    });
+
+    test("k-medoids blocks of saved models have no ports for their dropdowns", async () => {
+      const { inputs, ...block } = await clustering("Classical", {
+        clusteringAlgorithm: "k-medoids",
+        initializationMethod: "build",
+        algorithm: "alternate",
+        dataInputs: [
+          input("numberOfClusters", "int"),
+          input("maxIterations", "int"),
+          input("initializationMethod", "string"),
+          input("algorithm", "string"),
+        ],
+      });
+      expect(inputs.map((i: any) => i.parameter)).toEqual([
+        "numberOfClusters",
+        "maxIterations",
+      ]);
+      expect(block).toMatchObject({
+        initEnum: "build",
+        algorithmEnum: "alternate",
+      });
+    });
+
+    test("OPTICS blocks of saved models send minSteepness as float", async () => {
+      const { inputs } = await clustering("Classical", {
+        clusteringAlgorithm: "optics",
+        dataInputs: [input("leafSize", "int"), input("minSteepness", "int")],
+      });
+      expect(inputs).toMatchObject([
+        { parameter: "leafSize", dataType: "int" },
+        { parameter: "minSteepness", dataType: "float" },
+      ]);
+    });
+
+    test("the Minkowski metric sends the displayed p-value", async () => {
+      expect(
+        await clustering("Classical", {
+          clusteringAlgorithm: "optics",
+          metric: "minkowski",
+        }),
+      ).toMatchObject({ metricEnum: "minkowski", minkowskiP: 2 });
+    });
+
+    test("keeps the selected settings", async () => {
+      expect(
+        await clustering("Classical", {
+          clusteringAlgorithm: "optics",
+          method: "dbscan",
+          metric: "minkowski",
+          minkowskiPValue: 3,
+          algorithm: "brute",
+        }),
+      ).toMatchObject({
+        methodEnum: "dbscan",
+        metricEnum: "minkowski",
+        minkowskiP: 3,
+        algorithmEnum: "brute",
+      });
+    });
+
+    test("other plugins get no clustering settings", async () => {
+      const plugin = await backendNode(consts.PluginNode, {
+        label: "Quantum Neural Network",
+        pluginName: "Quantum Neural Network",
+      });
+      expect(plugin).not.toHaveProperty("clusteringAlgorithm");
+      expect(plugin).not.toHaveProperty("variant");
+    });
+  });
+
   describe("QUBO Solver", () => {
     const MATRIX = "[-1,2,0],[0,-1,3],[0,0,1]";
 

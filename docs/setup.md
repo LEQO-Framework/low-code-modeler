@@ -4,6 +4,7 @@ The [Quick Start](../README.md#quick-start) is sufficient for modeling and for e
 
 - [Execute Qiskit code](#execute-qiskit-code)
 - [Execute workflows with Python services (OpenTOSCA)](#execute-workflows-with-python-services-opentosca)
+- [Execute workflows with clustering blocks (QHAna)](#execute-workflows-with-clustering-blocks-qhana)
 - [Pattern integration](#pattern-integration)
 - [Local Docker settings](#local-docker-settings)
 
@@ -55,6 +56,20 @@ docker compose --profile opentosca up --build
 | Winery              | http://localhost:8093/winery |
 | OpenTOSCA Container | http://localhost:1337        |
 | OpenTOSCA UI        | http://localhost:8088        |
+
+## Execute workflows with clustering blocks (QHAna)
+
+Workflows that contain clustering blocks require the [QHAna plugin runner](https://github.com/UST-QuAntiL/qhana-plugin-runner): a server and a worker with the clustering plugins. Start them with the `qhana` profile:
+
+```bash
+docker compose --profile qhana up --build
+```
+
+Camunda reaches QHAna through the published port of the host. Therefore, enter the IP address of your machine (not `localhost`) as `IP Adresse` when starting a workflow in Camunda, and keep the default plugin port `5005`.
+
+| Service       | URL                            |
+|---------------|--------------------------------|
+| QHAna plugins | http://localhost:5005/plugins/ |
 
 ## Pattern integration
 

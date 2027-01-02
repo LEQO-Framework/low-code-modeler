@@ -70,6 +70,7 @@ const BEGINNER_NAMES: Record<string, string> = {
   "Quantum Kernel Estimator": "Measure How Similar Data Is",
   "Variational Quantum Classifier": "Train a Quantum Classifier",
   "Support Vector Machine": "Separate Data into Classes",
+  "Quantum Support Vector Machine": "Separate Data into Classes (Quantum)",
   "Hybrid Autoencoder": "Shrink Data",
 
   // templates

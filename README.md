@@ -56,7 +56,7 @@ Click **Model Transformation**, select a target, and find the result in the **Hi
 |---|---|---|
 | **OpenQASM 3** | run a single quantum circuit | Qunicorn, included in the Quick Start |
 | **Qiskit** | run the circuit as Qiskit code, or continue in Python | Qunicorn, after [enabling Qiskit](docs/setup.md#execute-qiskit-code), or your own Python installation |
-| **Workflow** | combine circuits with classical tasks, e.g. Python or machine learning | Camunda; Python services also need [OpenTOSCA](docs/setup.md#execute-workflows-with-python-services-opentosca) |
+| **Workflow** | combine circuits with classical tasks, e.g. Python or machine learning | Camunda; Python services also need [OpenTOSCA](docs/setup.md#execute-workflows-with-python-services-opentosca), clustering blocks need [QHAna](docs/setup.md#execute-workflows-with-clustering-blocks-qhana) |
 
 Not every block can be transformed into every target. Targets that are not available for your model are disabled, with the reason shown in the dialog.
 
@@ -82,9 +82,9 @@ pnpm dev              # http://localhost:4242
 ├── src/                                 # Modeling logic and validation
 ├── public/                              # Public assets
 ├── backend/                             # Collaboration backend
-├── docker/                              # Winery with initial TOSCA definitions, Qunicorn settings
+├── docker/                              # Winery with initial TOSCA definitions, QHAna with plugins, Qunicorn settings
 ├── docs/                                # Advanced setup and domain profiles
-├── docker-compose.yml                   # Docker setup (OpenTOSCA ecosystem: profile "opentosca")
+├── docker-compose.yml                   # Docker setup (profiles "opentosca" and "qhana")
 ├── docker-compose.qiskit.yml            # Enables the execution of Qiskit code
 ├── docker-compose.override.example.yml  # Template for local Docker settings
 ├── .env.example                         # Template for .env

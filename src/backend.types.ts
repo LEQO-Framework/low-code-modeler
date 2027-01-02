@@ -705,6 +705,9 @@ export interface components {
       algorithmEnum?: string | null;
       xi?: string | null;
       initEnum?: string | null;
+      parameters?: {
+        [key: string]: string | number | boolean;
+      };
     };
     /** ParameterizedGateNode */
     ParameterizedGateNode: {
